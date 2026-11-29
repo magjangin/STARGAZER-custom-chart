@@ -96,8 +96,8 @@ namespace STARGAZER_custom_chart
                     .GetConstructors(InstanceMemberFlags)
                     .FirstOrDefault(candidate =>
                     {
-                        ParameterInfo[] parameters = candidate.GetParameters();
-                        return parameters.Length == 1
+                        ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(candidate);
+                        return parameters is { Length: 1 }
                             && parameters[0].ParameterType.IsAssignableFrom(key.MetaType);
                     }));
             if (constructor is null)

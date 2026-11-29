@@ -582,7 +582,7 @@ namespace STARGAZER_custom_chart
 
             foreach (MethodInfo method in type.GetMethods(InstanceMemberFlags))
             {
-                if (method.GetParameters().Length != 1)
+                if (PatchResolutionLogic.SafeGetParameterCount(method) != 1)
                 {
                     continue;
                 }

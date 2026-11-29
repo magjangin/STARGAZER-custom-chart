@@ -49,21 +49,31 @@ namespace STARGAZER_custom_chart
                 || name.IndexOf("DisplayClass", StringComparison.Ordinal) >= 0;
         }
 
+        // 깨진 IL2CPP 인터롭 메서드/생성자에서 GetParameters()가 예외를 던져 전체 탐색이 중단되는 것을 격리한다.
+        internal static ParameterInfo[]? SafeGetParameters(MethodBase method)
+        {
+            try
+            {
+                return method.GetParameters();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        internal static int SafeGetParameterCount(MethodBase method)
+        {
+            ParameterInfo[]? parameters = SafeGetParameters(method);
+            return parameters?.Length ?? -1;
+        }
+
         // -1 = 불일치. 파라미터마다 타입 이름이 정확히 같으면(제네릭 arity `1 제외) 2점, 포함만 하면 1점.
         // exactTypeNames면 포함 일치를 허용하지 않는다("Pattern"이 "PatternLoader"에 걸리지 않게).
         internal static int ScoreSignature(MethodInfo method, int expectedParamCount, string[] expectedTypeNames, bool exactTypeNames)
         {
-            ParameterInfo[] parameters;
-            try
-            {
-                parameters = method.GetParameters();
-            }
-            catch
-            {
-                return -1;
-            }
-
-            if (parameters.Length != expectedParamCount)
+            ParameterInfo[]? parameters = SafeGetParameters(method);
+            if (parameters is null || parameters.Length != expectedParamCount)
             {
                 return -1;
             }

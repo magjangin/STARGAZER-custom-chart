@@ -257,8 +257,8 @@ namespace STARGAZER_custom_chart
                 ConstructorInfo? layerCtor = null;
                 foreach (ConstructorInfo ctor in key.AreaType.GetConstructors(InstanceMemberFlags))
                 {
-                    ParameterInfo[] parameters = ctor.GetParameters();
-                    if (parameters.Length != 1)
+                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(ctor);
+                    if (parameters is null || parameters.Length != 1)
                     {
                         continue;
                     }
@@ -294,8 +294,8 @@ namespace STARGAZER_custom_chart
                 ConstructorInfo? ctor3 = null;
                 foreach (ConstructorInfo ctor in type.GetConstructors(InstanceMemberFlags))
                 {
-                    ParameterInfo[] parameters = ctor.GetParameters();
-                    if (parameters.Length == 3
+                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(ctor);
+                    if (parameters is { Length: 3 }
                         && parameters[0].ParameterType.Name.Contains("Area", StringComparison.Ordinal)
                         && parameters[1].ParameterType == typeof(string)
                         && parameters[2].ParameterType.Name.Contains("BeatInfo", StringComparison.Ordinal))

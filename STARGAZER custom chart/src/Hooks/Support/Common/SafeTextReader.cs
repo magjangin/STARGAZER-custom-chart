@@ -143,9 +143,91 @@ namespace STARGAZER_custom_chart
             }
         }
 
+        private const int StreamProbeBytes = 8192;
+
+        // 스트림 앞부분(최대 8KB)만 검사해 BOM 및 UTF-8 유효성을 판별한다.
+        // 대용량 파일에서 헤더 몇 줄만 읽고 break할 때 파일 전체를 메모리에 올리지 않기 위함이다.
+        private static Encoding DetectStreamEncoding(FileStream stream, out int bomLength)
+        {
+            byte[] probe = new byte[Math.Min(StreamProbeBytes, (int)Math.Min(stream.Length, StreamProbeBytes))];
+            int read = 0;
+            while (read < probe.Length)
+            {
+                int chunk = stream.Read(probe, read, probe.Length - read);
+                if (chunk <= 0)
+                {
+                    break;
+                }
+                read += chunk;
+            }
+
+            if (read >= 3 && probe[0] == 0xEF && probe[1] == 0xBB && probe[2] == 0xBF)
+            {
+                bomLength = 3;
+                return Encoding.UTF8;
+            }
+
+            if (read >= 2 && probe[0] == 0xFF && probe[1] == 0xFE)
+            {
+                bomLength = 2;
+                return Encoding.Unicode;
+            }
+
+            if (read >= 2 && probe[0] == 0xFE && probe[1] == 0xFF)
+            {
+                bomLength = 2;
+                return Encoding.BigEndianUnicode;
+            }
+
+            bomLength = 0;
+            int validateLen = read;
+            // 스트림이 프리뷰 버퍼보다 길면 마지막 최대 3바이트가 UTF-8 멀티바이트 중간에서 잘렸을 수 있으므로
+            // 잘린 꼬리 바이트를 제외하고 UTF-8 유효성을 판별한다.
+            if (stream.Length > read)
+            {
+                validateLen = TrimIncompleteUtf8Tail(probe, read);
+            }
+
+            try
+            {
+                Utf8Strict.GetCharCount(probe, 0, validateLen);
+                return Encoding.UTF8;
+            }
+            catch (DecoderFallbackException)
+            {
+                return _chineseEncoding ?? Encoding.Default;
+            }
+        }
+
+        private static int TrimIncompleteUtf8Tail(byte[] buffer, int length)
+        {
+            int checkStart = Math.Max(0, length - 3);
+            for (int i = length - 1; i >= checkStart; i--)
+            {
+                byte b = buffer[i];
+                if ((b & 0x80) == 0)
+                {
+                    // ASCII 바이트를 만나면 그 이전까지 완전함
+                    return length;
+                }
+
+                if ((b & 0xC0) == 0xC0)
+                {
+                    // 멀티바이트 시작 바이트: 필요한 총 바이트 수 계산
+                    int expectedLen = (b & 0xE0) == 0xC0 ? 2
+                        : (b & 0xF0) == 0xE0 ? 3
+                        : (b & 0xF8) == 0xF0 ? 4 : 1;
+                    int available = length - i;
+                    return available < expectedLen ? i : length;
+                }
+            }
+
+            return length;
+        }
+
         /// <summary>
-        /// 텍스트 파일을 한 줄씩 지연 열거합니다. 헤더만 읽고 중간에 break할 때 전체 라인 배열/리스트를
-        /// 메모리에 할당하지 않으므로, 대용량 BMS 차트의 메타데이터 조회 등에 유용합니다.
+        /// 텍스트 파일을 한 줄씩 지연 스트리밍으로 열거합니다. 헤더만 읽고 중간에 break할 때
+        /// 파일 전체를 메모리에 올리지 않고 앞부분 청크만 읽어 대용량 BMS 메타데이터 조회 비용을 최소화합니다.
         /// </summary>
         public static IEnumerable<string> EnumerateLines(string filePath)
         {
@@ -154,29 +236,46 @@ namespace STARGAZER_custom_chart
                 yield break;
             }
 
-            string? content = null;
+            FileStream? stream = null;
+            StreamReader? reader = null;
             try
             {
-                byte[] bytes = File.ReadAllBytes(filePath);
-                if (bytes.Length == 0)
+                stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                if (stream.Length == 0)
                 {
+                    stream.Dispose();
+                    stream = null;
                     yield break;
                 }
 
-                content = DecodeBytes(bytes);
+                Encoding encoding = DetectStreamEncoding(stream, out int bomLength);
+                stream.Seek(bomLength, SeekOrigin.Begin);
+                reader = new StreamReader(stream, encoding, detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: false);
+                stream = null; // reader가 소유권 인계
             }
             catch
             {
-                content = null;
+                reader?.Dispose();
+                stream?.Dispose();
+                reader = null;
             }
 
-            if (content is not null)
+            if (reader is not null)
             {
-                using var reader = new StringReader(content);
-                string? line;
-                while ((line = reader.ReadLine()) != null)
+                using (reader)
                 {
-                    yield return line;
+                    bool firstLine = true;
+                    string? line;
+                    while ((line = reader.ReadLine()) != null)
+                    {
+                        if (firstLine)
+                        {
+                            firstLine = false;
+                            line = line.TrimStart('\uFEFF');
+                        }
+
+                        yield return line;
+                    }
                 }
                 yield break;
             }

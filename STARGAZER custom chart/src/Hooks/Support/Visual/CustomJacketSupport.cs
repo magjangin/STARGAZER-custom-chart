@@ -33,6 +33,9 @@ namespace STARGAZER_custom_chart
             new Dictionary<string, JacketCacheEntry>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, DateTime> CustomJacketFailedCache =
             new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        // 커서 이동 캐시 적중 시 보간 문자열 키 할당을 피하기 위한 전용 1회 로그 집합(메인 스레드 전용).
+        private static readonly HashSet<string> LoggedServedJacketPaths =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static long _jacketAccessSeq;
 
         private static void EvictJacketCacheEntry(string fullPath)
@@ -188,13 +191,16 @@ namespace STARGAZER_custom_chart
                         return true;
                     }
 
-                    if (LogOnce($"CustomJacket.Serve.{path}"))
+                    if (LoggedServedJacketPaths.Add(path))
                     {
                         MelonLogger.Msg($"[CustomJacket] Serving custom jacket for '{album.DisplayName}': {path} (이후 같은 요청은 로그 생략)");
                     }
 
-                    TryInvokeSingleArgCallback(__args[0], sprite, "CustomJacket");
-                    return false;
+                    // 콜백 호출이 실패한 경우 원본 로더를 막으면 UI가 콜백을 기다리며 멈출 수 있으므로 성공 시에만 원본 차단.
+                    if (TryInvokeSingleArgCallback(__args[0], sprite, "CustomJacket"))
+                    {
+                        return false;
+                    }
                 }
                 catch (Exception ex)
                 {
