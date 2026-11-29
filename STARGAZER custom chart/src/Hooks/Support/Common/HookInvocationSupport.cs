@@ -519,7 +519,7 @@ namespace STARGAZER_custom_chart
                 {
                     try
                     {
-                        if (pattern != null)
+                        if (pattern != null && IsCustomChartPlayActive)
                         {
                             ProbeNoteArrayMembers(pattern, PatternLoaderDualWrapperProbeSource);
                         }

@@ -2,6 +2,22 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.8] - 2026-11-29
+v1.2.7 이후 전수 감사·BMS 롱노트 페어링 정확성 수정·진정한 스트리밍 리더·커서 핫패스 할당 제거·업데이트 내성 강화입니다.
+
+- **버그 수정 (BMS 롱노트 페어링 & `#LNOBJ` 보호)**:
+  - **LNTYPE 1 채널(51~59, 61~69) 페어링 정확성 수정**: 기존에는 파일 줄 순서대로 정규화된 4레인 채널(`effectiveChannel`)을 키로 토글해, 마디가 비순차 기록되거나 같은 레인으로 매핑되는 확장 LN 채널(예: 51·58 → 11)이 겹치면 시작/끝 짝이 꼬일 수 있었다. 이제 원본 LN 채널별로 모아 마디·박자 오름차순 정렬 후 독립적으로 `HoldStart`/`HoldEnd`를 교대 부여한다.
+  - **`#LNOBJ` 고아/연속 마커 방어**: `#LNOBJ`가 연속 등장하거나 직전 노트가 이미 `HoldStart`/`HoldEnd`일 때, 더 앞선 일반 노트를 `HoldStart`로 승격해 기존 롱노트를 감싸며 망가뜨리던 문제를 막았다(바로 직전 노트가 `Normal`일 때만 승격).
+  - **BMS 차트 캐시 상한 및 무효화 연동**: `BmsChart.TryGetOrParse` 캐시에 LRU 상한(64개)과 `ClearCache()` API를 추가하고, `CustomAlbumRegistry.Invalidate()` 호출 시 BMS 캐시도 함께 초기화하도록 연동했다.
+- **병목·메모리 개선**:
+  - **`SafeTextReader.EnumerateLines` 진정한 스트리밍 전환**: 기존에는 지연 열거 시에도 `File.ReadAllBytes`로 파일 전체를 메모리에 올려 디코딩했다. 이제 `FileStream` 앞부분 최대 8KB 프리뷰(UTF-8 멀티바이트 경계 보정 포함)로 BOM·인코딩을 판별한 뒤 `StreamReader`로 한 줄씩 스트리밍해, 대용량 BMS 메타데이터 헤더 조회 시 파일 전체 I/O 및 문자열 할당을 제거했다.
+  - **커서 이동 핫패스 문자열 할당 제거 & 콜백 실패 폴백**: `CustomJacketLoaderPatch`·`CustomBgmLoaderPatch` 캐시 히트 경로의 `LogOnce($"...")` 보간 문자열 키 할당을 전용 `HashSet`으로 교체하고, `TryInvokeSingleArgCallback` 실패 시 원본 로더를 차단하지 않고 되돌리도록 안전성을 보강했다.
+  - **DualWrapper 공식 곡 조기 탈출**: 2차 `onCompleted` 래퍼 람다 안에서도 `IsCustomChartPlayActive`를 먼저 확인해 로더 재사용 시 공식 곡의 불필요한 호출을 줄였다.
+- **업데이트 내성 강화 (리플렉션 `GetParameters()` 예외 격리 확장)**:
+  - 공용 `PatchResolutionLogic.SafeGetParameters` / `SafeGetParameterCount`를 도입해 `TrackUnlockAllPatch`, `ReflectionSupport`, `TrackSelectorCollectionSupport`, `TrackSelectorCloningSupport`, `HookNoteProbes.Collection`, `HookNoteProbes.BmsInject` 전역에서 깨진 인터롭 메서드/생성자의 `GetParameters()` 예외를 격리했다.
+- **검증**: Release 빌드(경고 0·오류 0), 단위 테스트 88건(신규 비순차·충돌 LN 채널 페어링, `#LNOBJ` 고아 방어, BMS 캐시 초기화, `SafeTextReader` GB18030 스트리밍·8KB UTF-8 멀티바이트 경계 테스트 5건 추가) 전원 통과, `tools/bodycheck`(게임 인터롭 포함) 통과.
+- **알려진 한계**: 커스텀 곡 실제 인게임 플레이(BMS 주입·SaveGuard·마디별 BPM 변경) 및 곡 선택 화면 서빙 경로는 실기 미확인.
+
 ## [1.2.7] - 2026-11-27
 v1.2.6 이후 BMS 채널 호환성 확장 및 앨범 캐시 핫리로드 API 추가입니다.
 

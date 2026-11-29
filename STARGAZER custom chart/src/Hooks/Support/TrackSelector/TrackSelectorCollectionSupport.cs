@@ -115,12 +115,21 @@ namespace STARGAZER_custom_chart
             {
                 (MethodInfo? insertMethod, Type? targetType) = InsertMethodCache.GetOrAdd(tracks.GetType(), listType =>
                 {
-                    MethodInfo? found = listType
-                        .GetMethods(InstanceMemberFlags)
-                        .FirstOrDefault(method => string.Equals(method.Name, "Insert", StringComparison.Ordinal)
-                            && method.GetParameters().Length == 2
-                            && method.GetParameters()[0].ParameterType == typeof(int));
-                    return (found, found?.GetParameters()[1].ParameterType);
+                    foreach (MethodInfo method in listType.GetMethods(InstanceMemberFlags))
+                    {
+                        if (!string.Equals(method.Name, "Insert", StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+
+                        ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(method);
+                        if (parameters is { Length: 2 } && parameters[0].ParameterType == typeof(int))
+                        {
+                            return (method, parameters[1].ParameterType);
+                        }
+                    }
+
+                    return (null, null);
                 });
 
                 if (insertMethod is null || targetType is null)
@@ -169,7 +178,7 @@ namespace STARGAZER_custom_chart
                         .GetMethods(BindingFlags.Public | BindingFlags.Instance)
                         .FirstOrDefault(m => string.Equals(m.Name, "TryCast", StringComparison.Ordinal)
                             && m.IsGenericMethodDefinition
-                            && m.GetParameters().Length == 0);
+                            && PatchResolutionLogic.SafeGetParameterCount(m) == 0);
                     if (openTryCast is not null)
                     {
                         closedTryCast = openTryCast.MakeGenericMethod(key.Target);

@@ -29,6 +29,8 @@ namespace STARGAZER_custom_chart
             {
                 _albums = null;
             }
+
+            BmsChart.ClearCache();
         }
 
         private static List<CustomAlbum> Scan()

@@ -381,17 +381,7 @@ namespace STARGAZER_custom_chart
             return null;
         }
 
-        private static int SafeGetParameterCount(MethodInfo method)
-        {
-            try
-            {
-                return method.GetParameters().Length;
-            }
-            catch
-            {
-                return -1;
-            }
-        }
+        private static int SafeGetParameterCount(MethodInfo method) => PatchResolutionLogic.SafeGetParameterCount(method);
 
         private static MethodInfo[] GetAllMethods(Type type)
         {
