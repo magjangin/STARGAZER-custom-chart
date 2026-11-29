@@ -50,6 +50,9 @@ namespace STARGAZER_custom_chart
             new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<string> CustomBgmLoadsInProgress = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, List<object>> PendingCustomBgmCallbacks = new Dictionary<string, List<object>>(StringComparer.OrdinalIgnoreCase);
+        // 커서 이동 캐시 적중 시 보간 문자열 키 할당을 피하기 위한 전용 1회 로그 집합(메인 스레드 전용).
+        private static readonly HashSet<(string Path, bool IsPreview)> LoggedServedBgmKeys =
+            new HashSet<(string Path, bool IsPreview)>();
         private static long _bgmAccessSeq;
 
         private static void EvictBgmCacheEntry(string fullPath)
@@ -433,13 +436,17 @@ namespace STARGAZER_custom_chart
                     // 캐시 적중 시에는 수정 시각(핫리로드)만 확인하고 즉시 서빙한다.
                     if (fullPath is not null && TryGetCachedCustomBgm(fullPath, out AudioClip? clip) && clip is not null)
                     {
-                        if (LogOnce($"CustomBgm.Serve.{__originalMethod.Name}.{fullPath}"))
+                        if (LoggedServedBgmKeys.Add((fullPath, isPreview)))
                         {
                             MelonLogger.Msg($"[CustomBgm] Serving cached {__originalMethod.Name} for '{album.DisplayName}': {fullPath} (이후 같은 요청은 로그 생략)");
                         }
 
-                        TryInvokeSingleArgCallback(__args[0], clip, "CustomBgm");
-                        return false;
+                        if (TryInvokeSingleArgCallback(__args[0], clip, "CustomBgm"))
+                        {
+                            return false;
+                        }
+
+                        return true;
                     }
 
                     bool fileExists = fullPath is not null && FileExistsThrottled(fullPath);
@@ -451,8 +458,7 @@ namespace STARGAZER_custom_chart
                             case CustomAudioLoadState.Loading:
                                 return false;
                             case CustomAudioLoadState.Ready when readyClip is not null:
-                                TryInvokeSingleArgCallback(__args[0], readyClip, "CustomBgm");
-                                return false;
+                                return !TryInvokeSingleArgCallback(__args[0], readyClip, "CustomBgm");
                             default:
                                 // 스로틀된 존재 확인과 달리 지금 보니 파일이 없거나 이미 실패한 파일이다 → 원본으로.
                                 startFailed = true;

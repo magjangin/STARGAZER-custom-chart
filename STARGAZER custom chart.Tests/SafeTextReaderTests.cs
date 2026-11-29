@@ -117,5 +117,36 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal("#TITLE Star", lines[0]);
             Assert.Equal("#ARTIST Hwa", lines[1]);
         }
+
+        [Fact]
+        public void EnumerateLines_Gb18030Fallback_StreamsDecodedLines()
+        {
+            string path = Path.Combine(_tempDir, "lazy_gb18030.txt");
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            Encoding gb18030 = Encoding.GetEncoding("GB18030");
+            File.WriteAllBytes(path, gb18030.GetBytes("曲名 : 星海\n艺术家 : 华英王"));
+
+            var lines = new System.Collections.Generic.List<string>(SafeTextReader.EnumerateLines(path));
+
+            Assert.Equal(2, lines.Count);
+            Assert.Equal("曲名 : 星海", lines[0]);
+            Assert.Equal("艺术家 : 华英王", lines[1]);
+        }
+
+        [Fact]
+        public void EnumerateLines_Utf8MultibyteAcrossProbeBoundary_DecodesCorrectly()
+        {
+            string path = Path.Combine(_tempDir, "utf8_boundary.bms");
+            // 8192바이트 프리뷰 경계에 3바이트 UTF-8 한글 문자가 걸치도록 구성
+            string padding = new string('a', 8190);
+            string content = padding + "별빛\n#TITLE 별빛";
+            File.WriteAllBytes(path, new UTF8Encoding(false).GetBytes(content));
+
+            var lines = new System.Collections.Generic.List<string>(SafeTextReader.EnumerateLines(path));
+
+            Assert.Equal(2, lines.Count);
+            Assert.EndsWith("별빛", lines[0]);
+            Assert.Equal("#TITLE 별빛", lines[1]);
+        }
     }
 }

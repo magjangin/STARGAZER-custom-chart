@@ -145,7 +145,7 @@ namespace STARGAZER_custom_chart
                     {
                         if (candidate.DeclaringType == targetType
                             && candidate.Name.StartsWith("get_", StringComparison.Ordinal)
-                            && candidate.GetParameters().Length == 0
+                            && PatchResolutionLogic.SafeGetParameterCount(candidate) == 0
                             && candidate.ReturnType == expectedReturnType)
                         {
                             enumGetters.Add(candidate);
@@ -201,7 +201,7 @@ namespace STARGAZER_custom_chart
             foreach (MethodInfo candidate in targetType.GetMethods(flags))
             {
                 if (string.Equals(candidate.Name, getterName, StringComparison.Ordinal)
-                    && candidate.GetParameters().Length == 0
+                    && PatchResolutionLogic.SafeGetParameterCount(candidate) == 0
                     && candidate.ReturnType == expectedReturnType)
                 {
                     return candidate;
@@ -262,7 +262,7 @@ namespace STARGAZER_custom_chart
                     {
                         foreach (MethodInfo candidate in exactMatches)
                         {
-                            if (candidate.GetParameters().Length == preferredParamCount.Value)
+                            if (PatchResolutionLogic.SafeGetParameterCount(candidate) == preferredParamCount.Value)
                             {
                                 method = candidate;
                                 break;

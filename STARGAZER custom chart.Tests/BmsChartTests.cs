@@ -260,5 +260,73 @@ namespace STARGAZER_custom_chart.Tests
             Assert.NotNull(chart);
             Assert.Empty(chart!.Measures);
         }
+
+        [Fact]
+        public void TryParse_OutOfOrderLnMeasuresAndCollidingNormalizedLnChannels_PairsCorrectly()
+        {
+            // 마디 1이 마디 0보다 먼저 적혀 있고, 51(1P 1번)과 58(1P 6번) 모두 정규화 레인 11에 매핑되지만
+            // 각 원본 LN 채널별로 독립적으로 마디·박자 순 HoldStart/HoldEnd가 짝지어져야 한다.
+            string path = WriteBms("ln_order_and_collision.bms", string.Join("\n",
+                "#BPM 150",
+                "#WAV01 tap.wav",
+                "#00151:0100",     // 채널 51 끝 (마디 1, beat 0)
+                "#00051:0001",     // 채널 51 시작 (마디 0, beat 2)
+                "#00058:01000100")); // 채널 58 시작/끝 (마디 0, beat 0 & 2)
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Equal(2, chart!.Measures.Count);
+
+            var m0Notes = chart.Measures[0].Notes.OrderBy(n => (double)n.BeatNumerator / n.BeatDenominator).ToList();
+            Assert.Equal(3, m0Notes.Count);
+            // 마디 0 beat 0: 채널 58 시작
+            Assert.Equal(BmsNoteKind.HoldStart, m0Notes[0].Kind);
+            // 마디 0 beat 2: 채널 51 시작 + 채널 58 끝 (둘 다 레인 11)
+            Assert.Contains(m0Notes.Skip(1), n => n.Kind == BmsNoteKind.HoldStart);
+            Assert.Contains(m0Notes.Skip(1), n => n.Kind == BmsNoteKind.HoldEnd);
+
+            // 마디 1 beat 0: 채널 51 끝
+            Assert.Single(chart.Measures[1].Notes);
+            Assert.Equal(BmsNoteKind.HoldEnd, chart.Measures[1].Notes[0].Kind);
+        }
+
+        [Fact]
+        public void TryParse_LnObj_ConsecutiveOrphan_DoesNotCorruptEarlierNormalNote()
+        {
+            // 01(일반), 01(일반), 02(LNOBJ 끝), 02(연속 고아 LNOBJ)
+            // 두 번째 02가 첫 번째 01까지 거슬러 올라가 HoldStart로 바꾸면 안 된다.
+            string path = WriteBms("lnobj_orphan.bms", string.Join("\n",
+                "#BPM 150",
+                "#WAV01 normal.wav",
+                "#WAV02 end.wav",
+                "#LNOBJ 02",
+                "#00016:01010202"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            var notes = chart!.Measures[0].Notes;
+            Assert.Equal(4, notes.Count);
+            Assert.Equal(BmsNoteKind.Normal, notes[0].Kind);
+            Assert.Equal(BmsNoteKind.HoldStart, notes[1].Kind);
+            Assert.Equal(BmsNoteKind.HoldEnd, notes[2].Kind);
+            Assert.Equal(BmsNoteKind.Normal, notes[3].Kind);
+        }
+
+        [Fact]
+        public void TryGetOrParse_ClearCache_ForcesFreshParse()
+        {
+            string path = WriteBms("clear_cache.bms", "#BPM 130\n#WAV01 a.wav\n#00016:01");
+            BmsChart? first = BmsChart.TryGetOrParse(path);
+            BmsChart? cached = BmsChart.TryGetOrParse(path);
+            Assert.NotNull(first);
+            Assert.Same(first, cached);
+
+            BmsChart.ClearCache();
+            BmsChart? afterClear = BmsChart.TryGetOrParse(path);
+            Assert.NotNull(afterClear);
+            Assert.NotSame(first, afterClear);
+        }
     }
 }

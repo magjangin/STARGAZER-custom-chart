@@ -81,9 +81,19 @@ namespace STARGAZER_custom_chart
             };
         }
 
+        private const int MaxCachedCharts = 64;
         private static readonly object CacheLock = new object();
-        private static readonly Dictionary<string, (DateTime LastWriteUtc, BmsChart Chart)> ChartCache =
-            new Dictionary<string, (DateTime, BmsChart)>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, (DateTime LastWriteUtc, BmsChart Chart, long AccessSeq)> ChartCache =
+            new Dictionary<string, (DateTime, BmsChart, long)>(StringComparer.OrdinalIgnoreCase);
+        private static long _chartCacheAccessSeq;
+
+        public static void ClearCache()
+        {
+            lock (CacheLock)
+            {
+                ChartCache.Clear();
+            }
+        }
 
         public double Bpm { get; private set; } = 120;
         public List<BmsMeasure> Measures { get; } = new List<BmsMeasure>();
@@ -115,6 +125,7 @@ namespace STARGAZER_custom_chart
             {
                 if (ChartCache.TryGetValue(fullPath, out var cached) && cached.LastWriteUtc == lastWriteUtc)
                 {
+                    ChartCache[fullPath] = (cached.LastWriteUtc, cached.Chart, ++_chartCacheAccessSeq);
                     return cached.Chart;
                 }
             }
@@ -124,7 +135,26 @@ namespace STARGAZER_custom_chart
             {
                 lock (CacheLock)
                 {
-                    ChartCache[fullPath] = (lastWriteUtc, parsed);
+                    if (!ChartCache.ContainsKey(fullPath) && ChartCache.Count >= MaxCachedCharts)
+                    {
+                        string? oldestKey = null;
+                        long oldestSeq = long.MaxValue;
+                        foreach (var kvp in ChartCache)
+                        {
+                            if (kvp.Value.AccessSeq < oldestSeq)
+                            {
+                                oldestSeq = kvp.Value.AccessSeq;
+                                oldestKey = kvp.Key;
+                            }
+                        }
+
+                        if (oldestKey is not null)
+                        {
+                            ChartCache.Remove(oldestKey);
+                        }
+                    }
+
+                    ChartCache[fullPath] = (lastWriteUtc, parsed, ++_chartCacheAccessSeq);
                 }
             }
 
@@ -466,8 +496,11 @@ namespace STARGAZER_custom_chart
                 measureRatioFractions[pair.Key] = ToFraction(pair.Value);
             }
 
-            // 채널 51~69 (LNTYPE 1 / 롱노트 채널)의 시작/끝 상태 추적 (키: 매핑된 정규 채널 번호 11~19)
-            var lnChannelHoldActive = new Dictionary<int, bool>();
+            // 채널 51~69 (LNTYPE 1 / 롱노트 채널) 노트는 원본 LN 채널별로 모아 마디·박자 순 정렬 후
+            // HoldStart/HoldEnd를 교대 부여한다. 이렇게 하면:
+            //  1) BMS 파일에 마디가 비순차 기록되거나 동일 마디에 여러 줄이 겹쳐도 시작/끝이 뒤집히지 않는다.
+            //  2) 7키/2P 확장 LN 채널(예: 51과 58이 둘 다 레인 11로 정규화)이 서로의 토글 상태를 침범하지 않는다.
+            var lnNotesByRawChannel = new Dictionary<int, List<(int MeasureIndex, double Beat, BmsNoteEvent Note)>>();
 
             foreach ((int lineIdx, int measureIndex, int channel) in noteDataLines)
             {
@@ -509,29 +542,40 @@ namespace STARGAZER_custom_chart
                     numerator /= gcd;
                     denominator /= gcd;
 
-                    BmsNoteKind kind;
+                    BmsNoteKind kind = isLnChannel
+                        ? BmsNoteKind.Normal
+                        : (kindBySoundId.TryGetValue(normalized, out BmsNoteKind found)
+                            ? found
+                            : BmsNoteKind.Normal);
+
+                    var noteEvent = new BmsNoteEvent(effectiveChannel, (int)numerator, (int)denominator, normalized, kind);
+                    targetMeasure.Notes.Add(noteEvent);
+
                     if (isLnChannel)
                     {
-                        bool currentlyHolding = lnChannelHoldActive.TryGetValue(effectiveChannel, out bool holding) && holding;
-                        if (!currentlyHolding)
+                        if (!lnNotesByRawChannel.TryGetValue(channel, out var lnList))
                         {
-                            kind = BmsNoteKind.HoldStart;
-                            lnChannelHoldActive[effectiveChannel] = true;
+                            lnList = new List<(int, double, BmsNoteEvent)>();
+                            lnNotesByRawChannel[channel] = lnList;
                         }
-                        else
-                        {
-                            kind = BmsNoteKind.HoldEnd;
-                            lnChannelHoldActive[effectiveChannel] = false;
-                        }
+                        lnList.Add((measureIndex, (double)numerator / Math.Max(1L, denominator), noteEvent));
                     }
-                    else
-                    {
-                        kind = kindBySoundId.TryGetValue(normalized, out BmsNoteKind found)
-                            ? found
-                            : BmsNoteKind.Normal;
-                    }
+                }
+            }
 
-                    targetMeasure.Notes.Add(new BmsNoteEvent(effectiveChannel, (int)numerator, (int)denominator, normalized, kind));
+            foreach (List<(int MeasureIndex, double Beat, BmsNoteEvent Note)> lnList in lnNotesByRawChannel.Values)
+            {
+                lnList.Sort(static (a, b) =>
+                {
+                    int cmp = a.MeasureIndex.CompareTo(b.MeasureIndex);
+                    return cmp != 0 ? cmp : a.Beat.CompareTo(b.Beat);
+                });
+
+                bool holding = false;
+                for (int i = 0; i < lnList.Count; i++)
+                {
+                    lnList[i].Note.Kind = holding ? BmsNoteKind.HoldEnd : BmsNoteKind.HoldStart;
+                    holding = !holding;
                 }
             }
 
@@ -622,17 +666,15 @@ namespace STARGAZER_custom_chart
                 for (int i = 0; i < channelNotes.Count; i++)
                 {
                     BmsNoteEvent current = channelNotes[i];
-                    if (string.Equals(current.SoundId, lnObjNormalizedId, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(current.SoundId, lnObjNormalizedId, StringComparison.OrdinalIgnoreCase)
+                        && current.Kind == BmsNoteKind.Normal)
                     {
-                        current.Kind = BmsNoteKind.HoldEnd;
-                        // 직전 선행 Normal 노트를 찾아 HoldStart로 변환
-                        for (int prev = i - 1; prev >= 0; prev--)
+                        // 바로 직전 노트가 일반(Normal) 노드일 때만 롱노트 쌍으로 승격한다.
+                        // 이전 노트가 이미 HoldEnd/HoldStart이면 기존 롱노트를 감싸며 깨뜨리지 않도록 건너뛴다.
+                        if (i > 0 && channelNotes[i - 1].Kind == BmsNoteKind.Normal)
                         {
-                            if (channelNotes[prev].Kind == BmsNoteKind.Normal)
-                            {
-                                channelNotes[prev].Kind = BmsNoteKind.HoldStart;
-                                break;
-                            }
+                            channelNotes[i - 1].Kind = BmsNoteKind.HoldStart;
+                            current.Kind = BmsNoteKind.HoldEnd;
                         }
                     }
                 }
