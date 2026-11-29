@@ -38,7 +38,8 @@ namespace STARGAZER_custom_chart
                 ?? type.GetProperty("Length", InstanceMemberFlags);
             MethodInfo? getItemMethod = type.GetMethod("get_Item", InstanceMemberFlags, null, new[] { typeof(int) }, null);
             MethodInfo? addMethod = type.GetMethods(InstanceMemberFlags)
-                .FirstOrDefault(m => string.Equals(m.Name, "Add", StringComparison.Ordinal) && m.GetParameters().Length == 1);
+                .FirstOrDefault(m => string.Equals(m.Name, "Add", StringComparison.Ordinal)
+                    && PatchResolutionLogic.SafeGetParameterCount(m) == 1);
             MethodInfo? clearMethod = type.GetMethod("Clear", InstanceMemberFlags, null, Type.EmptyTypes, null);
 
             var resolved = new CollectionAccessor(countProp, getItemMethod, addMethod, clearMethod);
