@@ -68,6 +68,54 @@ namespace STARGAZER_custom_chart
             return parameters?.Length ?? -1;
         }
 
+        internal static PropertyInfo[] SafeGetProperties(Type type, BindingFlags flags)
+        {
+            try
+            {
+                return type.GetProperties(flags);
+            }
+            catch
+            {
+                return Array.Empty<PropertyInfo>();
+            }
+        }
+
+        internal static FieldInfo[] SafeGetFields(Type type, BindingFlags flags)
+        {
+            try
+            {
+                return type.GetFields(flags);
+            }
+            catch
+            {
+                return Array.Empty<FieldInfo>();
+            }
+        }
+
+        internal static MethodInfo[] SafeGetMethods(Type type, BindingFlags flags)
+        {
+            try
+            {
+                return type.GetMethods(flags);
+            }
+            catch
+            {
+                return Array.Empty<MethodInfo>();
+            }
+        }
+
+        internal static ParameterInfo[]? SafeGetIndexParameters(PropertyInfo property)
+        {
+            try
+            {
+                return property.GetIndexParameters();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         // -1 = 불일치. 파라미터마다 타입 이름이 정확히 같으면(제네릭 arity `1 제외) 2점, 포함만 하면 1점.
         // exactTypeNames면 포함 일치를 허용하지 않는다("Pattern"이 "PatternLoader"에 걸리지 않게).
         internal static int ScoreSignature(MethodInfo method, int expectedParamCount, string[] expectedTypeNames, bool exactTypeNames)
@@ -263,7 +311,10 @@ namespace STARGAZER_custom_chart
 
         internal static string DescribeMethod(MethodInfo method)
         {
-            string parameters = string.Join(", ", method.GetParameters().Select(p => $"{p.ParameterType.Name} {p.Name}"));
+            ParameterInfo[]? rawParams = SafeGetParameters(method);
+            string parameters = rawParams is null
+                ? "?"
+                : string.Join(", ", rawParams.Select(p => $"{p.ParameterType.Name} {p.Name}"));
             return $"{method.DeclaringType?.FullName}.{method.Name}({parameters})";
         }
 

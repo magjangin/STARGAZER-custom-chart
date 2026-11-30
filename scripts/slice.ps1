@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory=$false)][string]$Method,
     [Parameter(Mandatory=$false)][string]$Rva,
     [string]$OutFile,
-    [string]$Dll = "H:\steam\steamapps\common\Sixtar Gate STARGAZER\GameAssembly.dll",
+    [string]$Dll = $(if ($env:GAME_PATH) { Join-Path $env:GAME_PATH "GameAssembly.dll" } else { "H:\steam\steamapps\common\Sixtar Gate STARGAZER\GameAssembly.dll" }),
     [string]$ScriptJson = "$PSScriptRoot\..\il2cpp_dump\script.json",
     [string]$ToolPy = "H:\source\repos\rea tool mods\tools\pe_slice.py"
 )

@@ -60,7 +60,7 @@ stellar = 8
 void = 8
 ```
 
-- 구분자는 `:` 와 `=` 둘 다 됩니다. UTF-8(BOM 유무 무관), UTF-16, 한국어(CP949), 중국어(GB18030/GBK) 인코딩을 자동으로 인식합니다.
+- 구분자는 `:` 와 `=` 둘 다 됩니다. UTF-8(BOM 유무 무관), UTF-16, 한국어(CP949), 일본어(Shift-JIS), 중국어(GB18030/GBK) 인코딩을 자동으로 인식합니다.
 - `곡 제목`은 `제목`, `title`, `name`, `曲名`, `歌名`, `标题`로도 씁니다.
 - `아티스트`는 `artist`, `composer`, `작곡`, `艺术家`, `作曲`, `曲师`로도 씁니다.
 - 난이도 키는 `cosmic`(`宇宙`/`星空`), `stellar`(`恒星`), `void`(`虚空`)를 모두 인식합니다.
@@ -95,6 +95,7 @@ void = 8
 | `AllPerfectCustomOnly` | `true` | `AllPerfect=true`일 때 커스텀 곡에서만 적용할지 여부 (`true` = 커스텀 곡 전용, `false` = 공식 곡에도 적용 및 공식 기록 저장 차단) |
 | `UnlockAll` | `true` | 전곡 해금 및 볼트 제한 해제 (`true` = 볼트/DLC/어드벤처 잠금 없이 모든 공식 수록곡 즉시 플레이 가능 및 999,999 볼트 표시, `false` = 기본 잠금 유지) |
 | `BgmCacheMaxEntries` | `24` | 메모리에 유지할 커스텀 BGM `AudioClip` 최대 개수 (`0` = 무제한, 초과 시 가장 오래 안 쓴 클립부터 LRU 해제) |
+| `JacketCacheMaxEntries` | `32` | 메모리에 유지할 커스텀 자켓 `Sprite`/`Texture2D` 최대 개수 (`0` = 무제한, 초과 시 가장 오래 안 쓴 자켓부터 LRU 해제) |
 
 ### 디버그 로그
 

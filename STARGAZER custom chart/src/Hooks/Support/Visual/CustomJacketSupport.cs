@@ -59,13 +59,18 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
+            string? activeLevelSelectorJacket = LevelSelectorAlbum?.JacketPath is { } l ? ToServePath(l) : null;
+            string? activePlayJacket = CurrentPlayAlbum?.JacketPath is { } p ? ToServePath(p) : null;
+
             while (CustomJacketCache.Count >= maxEntries)
             {
                 string? oldestKey = null;
                 long oldestSeq = long.MaxValue;
                 foreach (var kvp in CustomJacketCache)
                 {
-                    if (string.Equals(kvp.Key, keepPath, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(kvp.Key, keepPath, StringComparison.OrdinalIgnoreCase)
+                        || (activeLevelSelectorJacket is not null && string.Equals(kvp.Key, activeLevelSelectorJacket, StringComparison.OrdinalIgnoreCase))
+                        || (activePlayJacket is not null && string.Equals(kvp.Key, activePlayJacket, StringComparison.OrdinalIgnoreCase)))
                     {
                         continue;
                     }
@@ -120,22 +125,25 @@ namespace STARGAZER_custom_chart
                 EvictJacketCacheEntry(fullPath);
             }
 
+            Texture2D? texture = null;
+            Sprite? sprite = null;
             try
             {
                 // 실제로 읽을 때는 지금 값을 다시 본다(캐시에 저장되는 수정 시각과 읽은 내용이 어긋나지 않게).
                 lastWriteUtc = GetLastWriteTimeUtcFresh(fullPath);
                 byte[] bytes = File.ReadAllBytes(fullPath);
-                var texture = new Texture2D(2, 2);
+                texture = new Texture2D(2, 2);
                 if (!ImageConversion.LoadImage(texture, bytes))
                 {
                     CustomJacketFailedCache[fullPath] = lastWriteUtc;
                     MelonLogger.Warning($"[CustomJacket] 이미지 디코딩 실패: {fullPath}");
                     UnityEngine.Object.Destroy(texture);
+                    texture = null;
                     return null;
                 }
                 texture.hideFlags |= HideFlags.DontUnloadUnusedAsset;
 
-                var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+                sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
                 sprite.name = "CustomJacket_" + Path.GetFileNameWithoutExtension(fullPath);
                 sprite.hideFlags |= HideFlags.DontUnloadUnusedAsset;
                 EvictJacketCacheEntry(fullPath);
@@ -147,6 +155,14 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
+                if (sprite != null)
+                {
+                    UnityEngine.Object.Destroy(sprite);
+                }
+                if (texture != null)
+                {
+                    UnityEngine.Object.Destroy(texture);
+                }
                 CustomJacketFailedCache[fullPath] = lastWriteUtc;
                 MelonLogger.Warning($"[CustomJacket] 로드 실패: {fullPath}: {ex.Message}");
                 return null;

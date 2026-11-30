@@ -76,13 +76,18 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
+            string? activeMusicPath = CurrentPlayAlbum?.MusicPath is { } m ? ToServePath(m) : null;
+            string? activePreviewPath = CurrentPlayAlbum?.PreviewPath is { } p ? ToServePath(p) : null;
+
             while (CustomBgmClipCache.Count >= maxEntries)
             {
                 string? oldestKey = null;
                 long oldestSeq = long.MaxValue;
                 foreach (var kvp in CustomBgmClipCache)
                 {
-                    if (string.Equals(kvp.Key, keepPath, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(kvp.Key, keepPath, StringComparison.OrdinalIgnoreCase)
+                        || (activeMusicPath is not null && string.Equals(kvp.Key, activeMusicPath, StringComparison.OrdinalIgnoreCase))
+                        || (activePreviewPath is not null && string.Equals(kvp.Key, activePreviewPath, StringComparison.OrdinalIgnoreCase)))
                     {
                         continue;
                     }
@@ -105,14 +110,29 @@ namespace STARGAZER_custom_chart
 
         // 앨범마다 전용 프리뷰 파일만 미리 디코딩해 둔다. 본 음원은 플레이 진입 시 지연 로딩하여
         // 커스텀 곡이 많아져도 시작 시간과 메모리 사용량이 급증하지 않게 한다.
+        // BgmCacheMaxEntries가 설정된 경우 상한까지만 프리로드해 기동 직후 디코딩 후 즉시 방출되는 낭비를 막는다.
         private static void StartCustomBgmPreload()
         {
+            int maxEntries = CustomConfig.BgmCacheMaxEntries;
+            int started = 0;
+            var queuedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             foreach (CustomAlbum album in CustomAlbumRegistry.GetAlbums())
             {
+                if (maxEntries > 0 && started >= maxEntries)
+                {
+                    break;
+                }
+
                 if (album.PreviewPath is not null
                     && !string.Equals(album.PreviewPath, album.MusicPath, StringComparison.OrdinalIgnoreCase))
                 {
-                    StartCustomAudioClipLoad(album.PreviewPath);
+                    string servePath = ToServePath(album.PreviewPath);
+                    if (queuedPaths.Add(servePath))
+                    {
+                        StartCustomAudioClipLoad(album.PreviewPath);
+                        started++;
+                    }
                 }
             }
         }
@@ -264,7 +284,7 @@ namespace STARGAZER_custom_chart
             MelonLogger.Msg($"[CustomBgm] Starting load from uri: {uri} (audioType={audioType})");
             UnityWebRequest www = UnityWebRequestMultimedia.GetAudioClip(uri, audioType);
             www.disposeDownloadHandlerOnDispose = false;
-            DownloadHandlerAudioClip? downloadHandler = www.downloadHandler as DownloadHandlerAudioClip;
+            DownloadHandlerAudioClip? downloadHandler = www.downloadHandler?.TryCast<DownloadHandlerAudioClip>();
             bool cachedHandler = false;
             AudioClip? completedClip = null;
             try
@@ -284,7 +304,7 @@ namespace STARGAZER_custom_chart
                 else
                 {
                     AudioClip? clip = DownloadHandlerAudioClip.GetContent(www);
-                    if (clip is not null)
+                    if (clip != null)
                     {
                         clip.name = "CustomBGM_" + Path.GetFileNameWithoutExtension(filePath);
                         clip.hideFlags |= HideFlags.DontUnloadUnusedAsset;
@@ -292,7 +312,7 @@ namespace STARGAZER_custom_chart
                         EnforceBgmCacheLimit(filePath);
                         CustomBgmFailedCache.Remove(filePath);
                         CustomBgmClipCache[filePath] = new BgmCacheEntry(clip, lastWriteUtc, ++_bgmAccessSeq);
-                        if (downloadHandler is not null)
+                        if (downloadHandler != null)
                         {
                             CustomBgmDownloadHandlerCache[filePath] = downloadHandler;
                             cachedHandler = true;
@@ -314,6 +334,10 @@ namespace STARGAZER_custom_chart
                 if (!cachedHandler)
                 {
                     downloadHandler?.Dispose();
+                    if (downloadHandler is null)
+                    {
+                        www.downloadHandler?.Dispose();
+                    }
                 }
                 www.Dispose();
             }

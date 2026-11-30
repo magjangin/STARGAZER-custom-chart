@@ -141,6 +141,10 @@ namespace STARGAZER_custom_chart
             {
                 throw new InvalidOperationException($"Default constructor not found or failed allocation for type {metaType.FullName}");
             }
+
+            // CopyFieldsAndProperties는 artistInfos 딕셔너리 참조를 얕은 복사한다.
+            // 복제본마다 새 IL2CPP Dictionary를 만들어 붙여서 Starting Point 원본 사전을 덮어쓰지 않게 한다.
+            DetachArtistInfosDictionary(sourceMeta, newMeta);
             return newMeta;
         }
 
@@ -196,7 +200,7 @@ namespace STARGAZER_custom_chart
                 Type? mt = key.MetaType;
                 var allFields = new List<FieldInfo>();
                 var nonMetaFields = new List<FieldInfo>();
-                foreach (FieldInfo field in t.GetFields(InstanceMemberFlags))
+                foreach (FieldInfo field in PatchResolutionLogic.SafeGetFields(t, InstanceMemberFlags))
                 {
                     if (field.IsInitOnly || IsIl2CppInternalMemberName(field.Name))
                     {
@@ -212,9 +216,9 @@ namespace STARGAZER_custom_chart
 
                 var allProps = new List<PropertyInfo>();
                 var nonMetaProps = new List<PropertyInfo>();
-                foreach (PropertyInfo prop in t.GetProperties(InstanceMemberFlags))
+                foreach (PropertyInfo prop in PatchResolutionLogic.SafeGetProperties(t, InstanceMemberFlags))
                 {
-                    if (!prop.CanRead || !prop.CanWrite || prop.GetIndexParameters().Length > 0 || IsIl2CppInternalMemberName(prop.Name))
+                    if (!prop.CanRead || !prop.CanWrite || PatchResolutionLogic.SafeGetIndexParameters(prop) is not { Length: 0 } || IsIl2CppInternalMemberName(prop.Name))
                     {
                         continue;
                     }
