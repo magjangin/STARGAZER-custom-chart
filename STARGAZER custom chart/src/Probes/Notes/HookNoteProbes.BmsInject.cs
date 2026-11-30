@@ -355,8 +355,8 @@ namespace STARGAZER_custom_chart
             resolvedProp = null;
             resolvedField = null;
 
-            PropertyInfo[] typedProps = ownerType.GetProperties(InstanceMemberFlags)
-                .Where(p => p.CanWrite && p.GetIndexParameters().Length == 0 && !IsCompilerBackingMember(p.Name)
+            PropertyInfo[] typedProps = PatchResolutionLogic.SafeGetProperties(ownerType, InstanceMemberFlags)
+                .Where(p => p.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(p) is { Length: 0 } && !IsCompilerBackingMember(p.Name)
                     && memberTypePredicate(p.PropertyType))
                 .ToArray();
             if (typedProps.Length == 1)
@@ -369,7 +369,7 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
-            FieldInfo[] typedFields = ownerType.GetFields(InstanceMemberFlags)
+            FieldInfo[] typedFields = PatchResolutionLogic.SafeGetFields(ownerType, InstanceMemberFlags)
                 .Where(f => !f.IsInitOnly && !IsCompilerBackingMember(f.Name)
                     && memberTypePredicate(f.FieldType))
                 .ToArray();

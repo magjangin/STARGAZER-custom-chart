@@ -77,5 +77,21 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(SaveGuardDecision.BlockOfficialAutoPlay,
                 SaveGuardLogic.Evaluate(false, false, false, false, false, true, true));
         }
+
+        [Theory]
+        [InlineData("Play", true)]
+        [InlineData("play", true)]
+        [InlineData("ResultClear", true)]
+        [InlineData("ResultFail", true)]
+        [InlineData("TravelMode", false)]
+        [InlineData("Title", false)]
+        [InlineData("ModeSelect", false)]
+        [InlineData("EnterTravel", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void ShouldPreservePlaySession_PreservesPlayAndResultScenesOnly(string? sceneName, bool expected)
+        {
+            Assert.Equal(expected, SaveGuardLogic.ShouldPreservePlaySession(sceneName));
+        }
     }
 }

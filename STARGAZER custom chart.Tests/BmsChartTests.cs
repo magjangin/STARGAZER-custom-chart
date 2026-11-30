@@ -328,5 +328,56 @@ namespace STARGAZER_custom_chart.Tests
             Assert.NotNull(afterClear);
             Assert.NotSame(first, afterClear);
         }
+
+        [Fact]
+        public void TryParse_LnObj_GroupsByOriginalChannelAndRequiresWhitespaceAfterDirective()
+        {
+            // 채널 11과 채널 18(모두 정규화 레인 11로 매핑)이 엇갈릴 때
+            // 채널 18의 #LNOBJ 마커가 채널 11의 일반 노트를 HoldStart로 승격하면 안 된다.
+            // 또한 #LNOBJFOO 같은 접두사 오인식을 무시해야 한다.
+            string path = WriteBms("lnobj_cross_channel.bms", string.Join("\n",
+                "#BPM 150",
+                "#WAV01 normal.wav",
+                "#WAV02 lnend.wav",
+                "#WAV03 other.wav",
+                "#LNOBJ 02",
+                "#LNOBJFOO 03",
+                "#00011:01000000",
+                "#00018:00020000",
+                "#00011:00000300"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            var notes = chart!.Measures[0].Notes;
+            Assert.Equal(3, notes.Count);
+            Assert.All(notes, n => Assert.Equal(BmsNoteKind.Normal, n.Kind));
+        }
+
+        [Fact]
+        public void TryParse_BeatSortedBpm_ExtendedCh08_AndNoTrailingEmptyMeasures()
+        {
+            // 마디 1에 박자 슬롯 0.5(#00103:0096 = 150)가 슬롯 0.0(#00108:001000 = 200)보다 파일상 먼저 적혀 있어도
+            // 박자 순으로 정렬해 슬롯 0.5의 150 BPM이 최종 적용되어야 한다.
+            // 또한 마지막 노트(마디 1) 뒤의 고아 ch 02/03/08 줄(#09902/#09903/#09908)이 빈 마디를 부풀리면 안 된다.
+            string path = WriteBms("bpm_sort_extended_ch08.bms", string.Join("\n",
+                "#BPM 120",
+                "#BPM001 200",
+                "#WAV001 tap.wav",
+                "#00016:001",
+                "#00103:0096",
+                "#00108:001000",
+                "#00116:001",
+                "#09902:0.5",
+                "#09903:78",
+                "#09908:001"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Equal(2, chart!.Measures.Count);
+            Assert.Equal(120.0, chart.Measures[0].Bpm);
+            Assert.Equal(150.0, chart.Measures[1].Bpm);
+        }
     }
 }

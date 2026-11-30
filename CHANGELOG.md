@@ -2,6 +2,26 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.9] - 2026-11-30
+v1.2.8 이후 전수 감사·결과 씬 세션 보존 버그 수정·IL2CPP 캐스트/사전 복제 격리·다국어 인코딩 판별 강화·업데이트 내성 보강입니다.
+
+- **치명적 버그 수정 (결과 씬 세션 상태 보존 & SaveGuard/결과 난이도 복원)**:
+  - `ModEntry.OnSceneWasLoaded`가 `Play` 외의 모든 씬(결과 화면 `ResultClear`·`ResultFail` 포함)에서 `ResetPlaySessionState()`를 호출해, 결과 씬에서 `TrackRecordSaveGuardPatch`의 4개 방어 가드와 `HandleResultPlayInfoLevelDisplay`가 무력화되던 문제를 수정했다. 이제 `SaveGuardLogic.ShouldPreservePlaySession`으로 `Play`·`Result` 씬에서 세션 상태를 유지한다.
+- **높음 버그 수정 (IL2CPP 메타데이터/BGM/노트/자켓 안전성)**:
+  - **독립 `artistInfos` 사전 생성**: `INNER_TrackMetaData` 복제 및 다국어 작곡가 적용(`TrackSelectorCloningSupport`·`TrackSelectorReflectionSupport`) 시 얕은 복사된 `"Starting Point"` 원본 `artistInfos` 사전을 제자리에서 변조하지 않고 새 `Il2CppSystem.Collections.Generic.Dictionary<string, string>`을 생성·할당한다.
+  - **BGM `DownloadHandler` IL2CPP 캐스트 및 캐시 수명 보완 (`CustomBgmSupport`)**: `www.downloadHandler as DownloadHandlerAudioClip`이 IL2CPP 래퍼에서 항상 `null`이 되던 문제를 `TryCast<DownloadHandlerAudioClip>()`(null 가드·미캐시 시 `www.downloadHandler?.Dispose()` 포함)로 교체하고, Unity `clip != null` 검사, 활성 곡(`CurrentPlayAlbum?.MusicPath`/`PreviewPath`) LRU 방출 보호, `StartCustomBgmPreload`의 `BgmCacheMaxEntries` 상한 적용을 추가했다.
+  - **노트 연출 복원 가드 (`NoteMotionSupport`)**: `RestoreNoteBasePosition` Prefix에서 Unity `transform != null` 확인과 `frame - state.LastFrame <= 5` 검사를 추가해 파괴된 `RectTransform` 접근 및 재사용 포인터 오복원을 방지했다.
+  - **자켓 리소스 예외 정리 (`CustomJacketSupport`)**: `Sprite.Create` 이후 예외 시 생성된 `Texture2D`/`Sprite`를 `catch`에서 해제하고, 현재 선택·플레이 중인 앨범 자켓을 LRU 방출에서 보호한다.
+- **BMS 파싱 및 다국어/설정 안정성**:
+  - **`BmsChart`**: `#LNOBJ` 변환을 정규화 레인이 아닌 원본 채널(`OriginalChannel`) 기준으로 묶어 7K/2P 채널 충돌을 방지하고, `#LNOBJ` 뒤 공백 검증을 추가했다. 마디 내 BPM 변경은 파일 줄 순서가 아니라 박자 슬롯 순으로 정렬하며, 확장(3자리) 차트의 채널 `08`(`#BPM001`)을 지원하고, 마지막 노트 마디 뒤 고아 `02`/`03`/`08` 줄이 빈 마디를 부풀리지 않도록 수정했다.
+  - **`SafeTextReader`**: `CodePagesEncodingProvider.Instance` 기반 CP949(949)·Shift-JIS(932)·GB18030 엄격 디코딩 및 스크립트/바이트 휴리스틱 판별을 추가하고, 앞 8KB가 순수 ASCII여도 뒤에 비-ASCII 바이트가 있는 파일에서 거짓 UTF-8로 확정하지 않도록 개선했다.
+  - **`CustomConfig` / `HookHealth`**: `CustomConfig._current` 초기화를 락(`CurrentLock`)으로 보호하고, `AppendMissingEntries`가 기존 파일 인코딩(UTF-16 LE/BE 등)을 보존해 줄바꿈 확인 및 추가 기록을 수행한다. `HookHealth._lastSummary` 읽기/쓰기를 `lock (Gate)` 안으로 이동했다.
+- **업데이트 내성 & 정리**:
+  - `PatchResolutionLogic.DescribeMethod`에 `SafeGetParameters`를 적용하고, `SafeGetProperties`·`SafeGetFields`·`SafeGetMethods`·`SafeGetIndexParameters` 헬퍼로 `ReflectionSupport`·`TrackSelector*`·`HookInvocationSupport`·`HookNoteProbes.BmsInject`의 리플렉션 탐색을 예외 격리했다.
+  - 미사용 `CustomAlbumRegistry.Invalidate()`와 `tools/bodycheck`의 도달 불가 `CS0103` 분기를 제거하고, `.gitignore`(`.agents/`, `.claude/`) 및 `scripts/*.ps1`의 `$env:GAME_PATH` 지원을 정리했다.
+- **검증**: Release 빌드(경고 0·오류 0), 단위 테스트 104건(신규 결과 씬 세션 보존, `#LNOBJ` 원본 채널 분리·지시어 공백, 박자 순 정렬 BPM·확장 `08`·꼬리 빈 마디 방지, CP949/Shift-JIS·8KB 이후 비-ASCII 스트리밍, UTF-16 LE 설정 추가 보존 테스트 추가) 전원 통과, `tools/bodycheck`(자체 검사·게임 인터롭 포함) 통과.
+- **알려진 한계**: 커스텀 곡 실제 인게임 플레이(결과 씬 SaveGuard 방어 가드·난이도 표시, BGM/자켓 서빙, 노트 연출)는 실기 미확인.
+
 ## [1.2.8] - 2026-11-29
 v1.2.7 이후 전수 감사·BMS 롱노트 페어링 정확성 수정·진정한 스트리밍 리더·커서 핫패스 할당 제거·업데이트 내성 강화입니다.
 

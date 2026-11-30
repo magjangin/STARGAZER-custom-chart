@@ -27,3 +27,7 @@ Thumbs.db
 
 # 릴리즈 산출물 (tools/release.ps1)
 dist/
+
+# 로컬 에이전트 설정
+.agents/
+.claude/

@@ -64,21 +64,22 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
+                int frame = CurrentNoteMotionFrame();
                 if (!NoteMotionStates.TryGetValue(note.Pointer, out NoteMotionState? state)
                     || !state.HasBase
-                    || state.LastFrame == CurrentNoteMotionFrame())
+                    || state.LastFrame == frame
+                    || frame - state.LastFrame > 5)
                 {
                     return;
                 }
 
-                // 매 프레임·매 노트 경로: 캐시 확인은 관리 비교(is null)로 한다. Unity == null은 op_Equality IL2CPP 호출이다.
-                // 캐시한 RectTransform은 노트 자신의 것이라, 노트가 살아서 Behaviour가 불리는 동안은 파괴되지 않는다.
+                // 파괴된 RectTransform에 접근하지 않도록 Unity null(== / !=)로 확인한다.
                 RectTransform? transform = state.RectTransform;
-                if (transform is null)
+                if (transform == null)
                 {
                     transform = TryGetNoteRectTransform(note);
                     state.RectTransform = transform;
-                    if (transform is null)
+                    if (transform == null)
                     {
                         return;
                     }

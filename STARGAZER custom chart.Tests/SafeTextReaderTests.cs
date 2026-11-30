@@ -148,5 +148,55 @@ namespace STARGAZER_custom_chart.Tests
             Assert.EndsWith("별빛", lines[0]);
             Assert.Equal("#TITLE 별빛", lines[1]);
         }
+
+        [Fact]
+        public void ReadAllLinesAndEnumerateLines_Cp949Fallback_DecodesKorean()
+        {
+            string path = Path.Combine(_tempDir, "cp949.txt");
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            Encoding cp949 = Encoding.GetEncoding(949);
+            File.WriteAllBytes(path, cp949.GetBytes("제목 : 별빛 노래\n아티스트 : 화영왕"));
+
+            string[] readLines = SafeTextReader.ReadAllLines(path);
+            var enumLines = new System.Collections.Generic.List<string>(SafeTextReader.EnumerateLines(path));
+
+            Assert.Equal(new[] { "제목 : 별빛 노래", "아티스트 : 화영왕" }, readLines);
+            Assert.Equal(readLines, enumLines);
+        }
+
+        [Fact]
+        public void ReadAllLinesAndEnumerateLines_ShiftJisFallback_DecodesJapanese()
+        {
+            string path = Path.Combine(_tempDir, "sjis.bms");
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            Encoding shiftJis = Encoding.GetEncoding(932);
+            File.WriteAllBytes(path, shiftJis.GetBytes("#TITLE 夢と星\n#ARTIST テスト"));
+
+            string[] readLines = SafeTextReader.ReadAllLines(path);
+            var enumLines = new System.Collections.Generic.List<string>(SafeTextReader.EnumerateLines(path));
+
+            Assert.Equal(new[] { "#TITLE 夢と星", "#ARTIST テスト" }, readLines);
+            Assert.Equal(readLines, enumLines);
+        }
+
+        [Fact]
+        public void EnumerateLines_LateNonAsciiAfter8Kb_DetectsCp949WithoutCorruption()
+        {
+            string path = Path.Combine(_tempDir, "late_cp949.bms");
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            Encoding cp949 = Encoding.GetEncoding(949);
+            string asciiPrefix = new string('a', 9000) + "\n";
+            byte[] prefixBytes = Encoding.ASCII.GetBytes(asciiPrefix);
+            byte[] koreanBytes = cp949.GetBytes("#TITLE 별빛 노래");
+            byte[] combined = new byte[prefixBytes.Length + koreanBytes.Length];
+            Buffer.BlockCopy(prefixBytes, 0, combined, 0, prefixBytes.Length);
+            Buffer.BlockCopy(koreanBytes, 0, combined, prefixBytes.Length, koreanBytes.Length);
+            File.WriteAllBytes(path, combined);
+
+            var lines = new System.Collections.Generic.List<string>(SafeTextReader.EnumerateLines(path));
+
+            Assert.Equal(2, lines.Count);
+            Assert.Equal("#TITLE 별빛 노래", lines[1]);
+        }
     }
 }
