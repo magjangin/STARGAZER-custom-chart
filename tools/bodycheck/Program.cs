@@ -114,7 +114,7 @@ internal static class Program
             if (interop == null && MissingSymbolIds.Contains(d.Id))
             {
                 filtered++;
-                if (d.Id is "CS0246" or "CS0234" or "CS0103") missingNames.Add(FirstQuoted(d.GetMessage()));
+                if (d.Id is "CS0246" or "CS0234") missingNames.Add(FirstQuoted(d.GetMessage()));
                 continue;
             }
             if (interop == null && IsUnknownTypeReceiver(d))

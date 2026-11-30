@@ -548,14 +548,14 @@ namespace STARGAZER_custom_chart
         // "targetlayer"가 <TargetLayer>k__BackingField에 걸릴 수 있다. 정확 일치를 먼저 보면 그런 오접속이 없다.
         private static MemberSetter ResolveMemberSetter(Type type, IReadOnlyList<string> names)
         {
-            PropertyInfo[] properties = type.GetProperties(InstanceMemberFlags);
-            FieldInfo[] fields = type.GetFields(InstanceMemberFlags);
+            PropertyInfo[] properties = PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags);
+            FieldInfo[] fields = PatchResolutionLogic.SafeGetFields(type, InstanceMemberFlags);
 
             foreach (bool exact in new[] { true, false })
             {
                 foreach (PropertyInfo property in properties)
                 {
-                    if (!property.CanWrite || property.GetIndexParameters().Length > 0)
+                    if (!property.CanWrite || PatchResolutionLogic.SafeGetIndexParameters(property) is not { Length: 0 })
                     {
                         continue;
                     }
@@ -580,7 +580,7 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            foreach (MethodInfo method in type.GetMethods(InstanceMemberFlags))
+            foreach (MethodInfo method in PatchResolutionLogic.SafeGetMethods(type, InstanceMemberFlags))
             {
                 if (PatchResolutionLogic.SafeGetParameterCount(method) != 1)
                 {

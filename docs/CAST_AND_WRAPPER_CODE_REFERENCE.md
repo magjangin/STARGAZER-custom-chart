@@ -77,7 +77,7 @@ STARGAZER의 게임 타입은 대부분 `Il2Cpp...` 네임스페이스 아래의
 
 1. 원본 트랙을 `CastToConcreteTrackData`로 concrete wrapper에 맞춥니다.
 2. `_metaData`, `metaData`, `m_metaData`, `MetaData` 후보에서 원본 메타데이터를 찾습니다.
-3. `CloneMetaData`로 메타데이터 객체를 복제합니다.
+3. `CloneMetaData`로 메타데이터 객체를 복제하고, 얕은 복사된 `artistInfos` 대신 새 `Il2CppSystem.Collections.Generic.Dictionary<string, string>`을 생성·연결해 원본 `"Starting Point"` 사전이 변조되지 않게 합니다(`TrySetArtistInfos`에서도 동일하게 독립 사전을 유지).
 4. `CreateTrackDataFromMetaData`로 새 메타데이터를 받는 `INNER_TrackData` 생성자를 호출합니다.
 5. 메타데이터 관련 멤버를 제외하고 원본 트랙의 writable 필드/프로퍼티를 새 트랙에 복사합니다.
 6. 새 트랙이 원본 메타데이터가 아니라 새 메타데이터를 가리키는지 검증합니다.
@@ -126,7 +126,9 @@ BMS 차트 주입의 1차 경로(컴파일러 생성 람다 `_Load_b__5_0` Postf
 
 1. `INNER_PatternLoader.Load` Prefix에서 로더 인스턴스의 `onCompleted`(`Il2CppSystem.Action<Pattern>`, 이름 변경 시 타입 기반 유일 멤버 폴백)를 읽습니다.
 2. 관리 람다(`Action<Pattern>`)가 먼저 `ProbeNoteArrayMembers(pattern, "PatternLoader.DualWrapper")`를 실행한 뒤 원래 `origAction.Invoke(pattern)`를 호출하도록 감싸고, 이를 `Il2CppSystem.Action<Pattern>`으로 암시적 변환해 `onCompleted`에 다시 넣습니다.
-3. `WrappedPatternLoaders[loaderPtr] = wrapper.Pointer`로 기록해 두어 이미 감싼 로더를 중복 래핑하지 않으며, 1차 람다 Postfix와 2차 이중래퍼가 모두 실행될 때는 `Pattern`의 네이티브 포인터(`LastProbedPatternPtr`)로 중복 차트 주입을 차단합니다.
+3. `WrappedPatternLoaders[loaderPtr] = wrapper.Pointer`로 기록해 두어 이미 감싼 로더를 중복 래핑하지 않으며, 우리가 만든 래퍼 포인터는 `OwnPatternLoaderWrappers`에도 보관해 로더 재사용 시에도 재래핑을 막습니다. 1차 람다 Postfix와 2차 이중래퍼가 모두 실행될 때는 `Pattern`의 네이티브 포인터(`LastProbedPatternPtr`)로 중복 차트 주입을 차단합니다.
+
+참고로 `CustomBgmSupport.cs`에서 `UnityWebRequest.downloadHandler`를 꺼낼 때도 C# `as DownloadHandlerAudioClip`은 기반 IL2CPP 래퍼에서 항상 `null`이 되므로 `www.downloadHandler?.TryCast<DownloadHandlerAudioClip>()`을 사용합니다.
 
 ## 멤버 접근 helper
 

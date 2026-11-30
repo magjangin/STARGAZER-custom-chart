@@ -20,6 +20,7 @@ namespace STARGAZER_custom_chart
         private static readonly string[] DisplayNameCandidates = { "displayname" };
         private static readonly string[] DisplayNameEnCandidates = { "displaynameen" };
         private static readonly string[] ComposerCandidates = { "composer" };
+        private static readonly string[] ArtistInfosCandidates = { "artistinfos" };
 
         private static readonly ConcurrentDictionary<Type, ConstructorInfo?> IntPtrWrapperCtorCache =
             new ConcurrentDictionary<Type, ConstructorInfo?>();
@@ -94,14 +95,110 @@ namespace STARGAZER_custom_chart
             }
         }
 
+        private static Il2CppSystem.Collections.Generic.Dictionary<string, string> CreateClonedArtistInfosDictionary(object? sourceDict)
+        {
+            var fresh = new Il2CppSystem.Collections.Generic.Dictionary<string, string>();
+            if (sourceDict is Il2CppSystem.Collections.Generic.Dictionary<string, string> src)
+            {
+                var enumerator = src.GetEnumerator();
+                try
+                {
+                    while (enumerator.MoveNext())
+                    {
+                        var entry = enumerator.Current;
+                        if (entry.Key is not null)
+                        {
+                            fresh[entry.Key] = entry.Value;
+                        }
+                    }
+                }
+                finally
+                {
+                    enumerator.Dispose();
+                }
+            }
+
+            return fresh;
+        }
+
+        private static bool TrySetArtistInfosDictionary(object metaObj, Il2CppSystem.Collections.Generic.Dictionary<string, string> dict)
+        {
+            if (TrySetValueByNameCandidates(metaObj, ArtistInfosCandidates, dict))
+            {
+                return true;
+            }
+
+            Type metaType = metaObj.GetType();
+            foreach (PropertyInfo prop in PatchResolutionLogic.SafeGetProperties(metaType, InstanceMemberFlags))
+            {
+                if (!prop.CanWrite || PatchResolutionLogic.SafeGetIndexParameters(prop) is not { Length: 0 } || IsCompilerBackingMember(prop.Name))
+                {
+                    continue;
+                }
+
+                if (MatchesShortTypeName(prop.PropertyType, "Dictionary<String,String>", matchGenericArgs: true))
+                {
+                    prop.SetValue(metaObj, dict);
+                    return true;
+                }
+            }
+
+            foreach (FieldInfo field in PatchResolutionLogic.SafeGetFields(metaType, InstanceMemberFlags))
+            {
+                if (field.IsInitOnly || IsCompilerBackingMember(field.Name))
+                {
+                    continue;
+                }
+
+                if (MatchesShortTypeName(field.FieldType, "Dictionary<String,String>", matchGenericArgs: true))
+                {
+                    field.SetValue(metaObj, dict);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void DetachArtistInfosDictionary(object sourceMeta, object targetMeta)
+        {
+            try
+            {
+                object? sourceDict = TryGetMemberByType(sourceMeta, "Dictionary<String,String>", "artistInfos", "ArtistInfos");
+                var fresh = CreateClonedArtistInfosDictionary(sourceDict);
+                if (!TrySetArtistInfosDictionary(targetMeta, fresh) && LogOnce("TrackSelector.artistInfos.detach"))
+                {
+                    MelonLogger.Warning($"[TrackSelector.Set] {targetMeta.GetType().Name}에 독립 artistInfos 딕셔너리를 연결하지 못했습니다(이후 생략).");
+                }
+            }
+            catch (Exception ex)
+            {
+                if (LogOnce($"TrackSelector.artistInfos.detach.{ex.GetType().Name}"))
+                {
+                    MelonLogger.Warning($"[TrackSelector.Set] 독립 artistInfos 복제 실패(이후 생략): {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+        }
+
         // 영문/중문 클라이언트의 작곡가 표시(artistInfos 사전)를 맞춘다. 실패해도 곡 주입은 계속되지만,
         // 업데이트로 이름이 바뀌면 다른 언어 화면에서만 원곡 작곡가가 보이는 조용한 고장이 되므로 원인을 1회 남긴다.
         private static void TrySetArtistInfos(object metaObj, string artist)
         {
             try
             {
-                object? dict = TryGetMemberByType(metaObj, "Dictionary<String,String>", "artistInfos", "ArtistInfos");
-                if (dict is null)
+                object? existingDict = TryGetMemberByType(metaObj, "Dictionary<String,String>", "artistInfos", "ArtistInfos");
+                var freshDict = CreateClonedArtistInfosDictionary(existingDict);
+                foreach (string lang in ArtistLangCodes)
+                {
+                    freshDict[lang] = artist;
+                }
+
+                if (TrySetArtistInfosDictionary(metaObj, freshDict))
+                {
+                    return;
+                }
+
+                if (existingDict is null)
                 {
                     if (LogOnce("TrackSelector.artistInfos.missing"))
                     {
@@ -111,20 +208,20 @@ namespace STARGAZER_custom_chart
                 }
 
                 MethodInfo? setItem = ArtistDictSetItemCache.GetOrAdd(
-                    dict.GetType(),
+                    existingDict.GetType(),
                     t => t.GetMethod("set_Item", InstanceMemberFlags));
                 if (setItem is null)
                 {
                     if (LogOnce("TrackSelector.artistInfos.setItem"))
                     {
-                        MelonLogger.Warning($"[TrackSelector.Set] artistInfos({dict.GetType().Name})에 set_Item이 없어 다국어 작곡가 표시를 건너뜁니다(이후 생략).");
+                        MelonLogger.Warning($"[TrackSelector.Set] artistInfos({existingDict.GetType().Name})에 set_Item이 없어 다국어 작곡가 표시를 건너뜁니다(이후 생략).");
                     }
                     return;
                 }
 
                 foreach (string lang in ArtistLangCodes)
                 {
-                    setItem.Invoke(dict, new object[] { lang, artist });
+                    setItem.Invoke(existingDict, new object[] { lang, artist });
                 }
             }
             catch (Exception ex)
@@ -153,7 +250,7 @@ namespace STARGAZER_custom_chart
             // 이름에 "meta"를 포함하는 멤버가 복수 INNER_TrackMetaData로 인해 모호했을 때의 캐시된 폴백 스캔
             MemberAccessor fallback = TrackMetaFallbackCache.GetOrAdd(concreteTrack.GetType(), ct =>
             {
-                foreach (FieldInfo candidate in ct.GetFields(InstanceMemberFlags))
+                foreach (FieldInfo candidate in PatchResolutionLogic.SafeGetFields(ct, InstanceMemberFlags))
                 {
                     if (candidate.Name.IndexOf("meta", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
@@ -161,9 +258,9 @@ namespace STARGAZER_custom_chart
                     }
                 }
 
-                foreach (PropertyInfo candidate in ct.GetProperties(InstanceMemberFlags))
+                foreach (PropertyInfo candidate in PatchResolutionLogic.SafeGetProperties(ct, InstanceMemberFlags))
                 {
-                    if (candidate.CanRead && candidate.GetIndexParameters().Length == 0
+                    if (candidate.CanRead && PatchResolutionLogic.SafeGetIndexParameters(candidate) is { Length: 0 }
                         && candidate.Name.IndexOf("meta", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         return new MemberAccessor(candidate.Name, candidate, null, null);

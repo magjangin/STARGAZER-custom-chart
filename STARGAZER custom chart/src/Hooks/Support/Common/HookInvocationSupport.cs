@@ -388,8 +388,8 @@ namespace STARGAZER_custom_chart
             if (prop is null && field is null)
             {
                 Type expectedType = typeof(Il2CppSystem.Action<Il2CppMikazuki.Pattern>);
-                var matchingProps = loaderType.GetProperties(Flags)
-                    .Where(p => p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0 && !IsCompilerBackingMember(p.Name)
+                var matchingProps = PatchResolutionLogic.SafeGetProperties(loaderType, Flags)
+                    .Where(p => p.CanRead && p.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(p) is { Length: 0 } && !IsCompilerBackingMember(p.Name)
                         && (p.PropertyType == expectedType || MatchesShortTypeName(p.PropertyType, "Action<Pattern>", matchGenericArgs: true)))
                     .ToArray();
 
@@ -403,7 +403,7 @@ namespace STARGAZER_custom_chart
                 }
                 else
                 {
-                    var matchingFields = loaderType.GetFields(Flags)
+                    var matchingFields = PatchResolutionLogic.SafeGetFields(loaderType, Flags)
                         .Where(f => !f.IsInitOnly && !IsCompilerBackingMember(f.Name)
                             && (f.FieldType == expectedType || MatchesShortTypeName(f.FieldType, "Action<Pattern>", matchGenericArgs: true)))
                         .ToArray();

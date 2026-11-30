@@ -1,3 +1,5 @@
+using System;
+
 namespace STARGAZER_custom_chart
 {
     internal enum SaveGuardDecision
@@ -13,6 +15,19 @@ namespace STARGAZER_custom_chart
 
     internal static class SaveGuardLogic
     {
+        // Play 씬에서 결과 씬(ResultClear / ResultFail)으로 넘어가는 순간에도 SaveTrackRecord와
+        // Result 화면 난이도 표시가 돌므로 Result 씬까지는 플레이 세션 상태를 유지한다.
+        internal static bool ShouldPreservePlaySession(string? sceneName)
+        {
+            if (string.IsNullOrEmpty(sceneName))
+            {
+                return false;
+            }
+
+            return sceneName.IndexOf("Play", StringComparison.OrdinalIgnoreCase) >= 0
+                || sceneName.IndexOf("Result", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         internal static SaveGuardDecision Evaluate(
             bool hasResult,
             bool hasPlayTrack,

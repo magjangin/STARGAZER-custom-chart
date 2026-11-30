@@ -139,14 +139,14 @@ namespace STARGAZER_custom_chart
                 }
 
                 summary = builder.ToString().TrimEnd('\n');
+                if (string.Equals(summary, _lastSummary, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _lastSummary = summary;
             }
 
-            if (string.Equals(summary, _lastSummary, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            _lastSummary = summary;
             if (anyProblem)
             {
                 MelonLogger.Warning("[Health] 일부 기능이 완전히 적용되지 않았습니다. 게임 업데이트 직후라면 위쪽 [HookPatch][attr] / [HookPatch][resolve] 로그부터 확인하세요.\n" + summary);

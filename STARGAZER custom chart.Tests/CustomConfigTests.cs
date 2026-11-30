@@ -87,5 +87,19 @@ namespace STARGAZER_custom_chart.Tests
             // 예전 버전이 만들던 설정은 오타로 보지 않는다.
             Assert.Empty(CustomConfig.FindUnknownKeys(new[] { "EnableNoiseSuppression" }));
         }
+
+        [Fact]
+        public void LoadFromFolder_Utf16LeWithoutTrailingNewline_AppendsMissingEntriesPreservingEncoding()
+        {
+            string configPath = Path.Combine(_tempDir, "config.txt");
+            File.WriteAllText(configPath, "autoplay = true", System.Text.Encoding.Unicode);
+
+            CustomConfig.Settings settings = CustomConfig.LoadFromFolder(_tempDir);
+            string[] lines = SafeTextReader.ReadAllLines(configPath);
+
+            Assert.True(settings.AutoPlay);
+            Assert.Equal("autoplay = true", lines[0]);
+            Assert.Contains(lines, l => l.StartsWith("UnlockAll=", StringComparison.Ordinal));
+        }
     }
 }

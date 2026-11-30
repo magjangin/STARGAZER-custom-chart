@@ -12,19 +12,59 @@ namespace STARGAZER_custom_chart
     internal static class SafeTextReader
     {
         private static readonly Encoding Utf8Strict = new UTF8Encoding(false, true);
-        private static Encoding? _chineseEncoding;
+        private static readonly Encoding Utf8NoBom = new UTF8Encoding(false);
+        private static readonly Encoding? Gb18030Encoding;
+        private static readonly Encoding? Gb18030Strict;
+        private static readonly Encoding? Cp949Encoding;
+        private static readonly Encoding? Cp949Strict;
+        private static readonly Encoding? ShiftJisEncoding;
+        private static readonly Encoding? ShiftJisStrict;
 
         static SafeTextReader()
         {
             try
             {
                 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-                _chineseEncoding = Encoding.GetEncoding("GB18030");
             }
             catch
             {
-                try { _chineseEncoding = Encoding.GetEncoding("gb2312"); }
-                catch { _chineseEncoding = null; }
+            }
+
+            (Gb18030Encoding, Gb18030Strict) = TryGetEncodingPair("GB18030");
+            if (Gb18030Encoding is null)
+            {
+                (Gb18030Encoding, Gb18030Strict) = TryGetEncodingPair("gb2312");
+            }
+
+            (Cp949Encoding, Cp949Strict) = TryGetEncodingPair(949);
+            (ShiftJisEncoding, ShiftJisStrict) = TryGetEncodingPair(932);
+        }
+
+        private static (Encoding? Standard, Encoding? Strict) TryGetEncodingPair(string name)
+        {
+            try
+            {
+                return (
+                    Encoding.GetEncoding(name),
+                    Encoding.GetEncoding(name, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback));
+            }
+            catch
+            {
+                return (null, null);
+            }
+        }
+
+        private static (Encoding? Standard, Encoding? Strict) TryGetEncodingPair(int codePage)
+        {
+            try
+            {
+                return (
+                    Encoding.GetEncoding(codePage),
+                    Encoding.GetEncoding(codePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback));
+            }
+            catch
+            {
+                return (null, null);
             }
         }
 
@@ -82,19 +122,229 @@ namespace STARGAZER_custom_chart
                 }
                 catch (DecoderFallbackException)
                 {
-                    // 5. UTF-8이 아닌 ANSI(중국어 GB18030/GBK 또는 시스템 기본 인코딩) 폴백
-                    if (_chineseEncoding != null)
-                    {
-                        content = _chineseEncoding.GetString(bytes);
-                    }
-                    else
-                    {
-                        content = Encoding.Default.GetString(bytes);
-                    }
+                    // 5. UTF-8이 아닌 레거시 인코딩(CP949 / Shift-JIS / GB18030) 판별 폴백
+                    Encoding fallback = DetectLegacyEncoding(bytes, 0, bytes.Length, hasMoreBytes: false);
+                    content = fallback.GetString(bytes);
                 }
             }
 
             return content.TrimStart('\uFEFF');
+        }
+
+        private static bool TryDecodeStrict(Encoding? strictEncoding, byte[] bytes, int offset, int length, bool hasMoreBytes, out string? decoded)
+        {
+            decoded = null;
+            if (strictEncoding is null)
+            {
+                return false;
+            }
+
+            int maxTrim = hasMoreBytes ? Math.Min(3, length - 1) : 0;
+            for (int trim = 0; trim <= maxTrim; trim++)
+            {
+                int testLen = length - trim;
+                if (trim > 0 && bytes[offset + testLen] < 0x80)
+                {
+                    break;
+                }
+
+                try
+                {
+                    decoded = strictEncoding.GetString(bytes, offset, testLen);
+                    return true;
+                }
+                catch (DecoderFallbackException)
+                {
+                }
+            }
+
+            return false;
+        }
+
+        private static Encoding DetectLegacyEncoding(byte[] bytes, int offset, int length, bool hasMoreBytes)
+        {
+            string? gbDecoded = null;
+            string? koDecoded = null;
+            string? jaDecoded = null;
+
+            bool gbOk = TryDecodeStrict(Gb18030Strict, bytes, offset, length, hasMoreBytes, out gbDecoded);
+            bool koOk = TryDecodeStrict(Cp949Strict, bytes, offset, length, hasMoreBytes, out koDecoded);
+            bool jaOk = TryDecodeStrict(ShiftJisStrict, bytes, offset, length, hasMoreBytes, out jaDecoded);
+
+            int okCount = (gbOk ? 1 : 0) + (koOk ? 1 : 0) + (jaOk ? 1 : 0);
+            if (okCount == 1)
+            {
+                if (koOk && Cp949Encoding is not null) return Cp949Encoding;
+                if (jaOk && ShiftJisEncoding is not null) return ShiftJisEncoding;
+                if (gbOk && Gb18030Encoding is not null) return Gb18030Encoding;
+            }
+
+            if (okCount > 1)
+            {
+                int bestScore = int.MinValue;
+                Encoding? bestEncoding = null;
+
+                if (koOk && Cp949Encoding is not null)
+                {
+                    int score = ScoreCp949(bytes, offset, length);
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        bestEncoding = Cp949Encoding;
+                    }
+                }
+
+                if (jaOk && ShiftJisEncoding is not null && jaDecoded is not null)
+                {
+                    int score = ScoreShiftJis(bytes, offset, length, jaDecoded);
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        bestEncoding = ShiftJisEncoding;
+                    }
+                }
+
+                if (gbOk && Gb18030Encoding is not null)
+                {
+                    int score = ScoreGb18030(bytes, offset, length);
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        bestEncoding = Gb18030Encoding;
+                    }
+                }
+
+                if (bestEncoding is not null)
+                {
+                    return bestEncoding;
+                }
+            }
+
+            return Gb18030Encoding ?? Cp949Encoding ?? ShiftJisEncoding ?? Encoding.Default;
+        }
+
+        private static int ScoreShiftJis(byte[] bytes, int offset, int length, string decoded)
+        {
+            int score = 0;
+            for (int i = 0; i < decoded.Length; i++)
+            {
+                char ch = decoded[i];
+                if (ch is >= '\u3040' and <= '\u30FF')
+                {
+                    score += 6;
+                }
+                else if (ch is >= '\uFF65' and <= '\uFF9F')
+                {
+                    score += 1;
+                }
+                else if (ch is >= '\u4E00' and <= '\u9FFF')
+                {
+                    score += 2;
+                }
+            }
+
+            int end = offset + length;
+            for (int i = offset; i < end;)
+            {
+                byte b = bytes[i];
+                if (b < 0x80 || b is >= 0xA1 and <= 0xDF)
+                {
+                    i++;
+                }
+                else if (i + 1 < end)
+                {
+                    if (b is >= 0x81 and <= 0x9F)
+                    {
+                        score += 2;
+                    }
+                    i += 2;
+                }
+                else
+                {
+                    i++;
+                }
+            }
+
+            return score;
+        }
+
+        private static int ScoreCp949(byte[] bytes, int offset, int length)
+        {
+            int hangulKs = 0;
+            int hangulUhc = 0;
+            int hanja = 0;
+            int end = offset + length;
+            for (int i = offset; i < end;)
+            {
+                byte b = bytes[i];
+                if (b < 0x80)
+                {
+                    i++;
+                }
+                else if (i + 1 < end)
+                {
+                    byte b2 = bytes[i + 1];
+                    if (b is >= 0xB0 and <= 0xC8 && b2 is >= 0xA1 and <= 0xFE)
+                    {
+                        hangulKs++;
+                    }
+                    else if (b is >= 0xCA and <= 0xFD && b2 is >= 0xA1 and <= 0xFE)
+                    {
+                        hanja++;
+                    }
+                    else if (b is >= 0x81 and <= 0xC6)
+                    {
+                        hangulUhc++;
+                    }
+                    i += 2;
+                }
+                else
+                {
+                    i++;
+                }
+            }
+
+            return hangulKs * 5 + hangulUhc * 2 - hanja * 2;
+        }
+
+        private static int ScoreGb18030(byte[] bytes, int offset, int length)
+        {
+            int gb2312 = 0;
+            int gbkExt = 0;
+            int end = offset + length;
+            for (int i = offset; i < end;)
+            {
+                byte b = bytes[i];
+                if (b < 0x80)
+                {
+                    i++;
+                }
+                else if (i + 1 < end)
+                {
+                    byte b2 = bytes[i + 1];
+                    if (b is >= 0xB0 and <= 0xF7 && b2 is >= 0xA1 and <= 0xFE)
+                    {
+                        gb2312++;
+                    }
+                    else if (b >= 0x81 && b <= 0xFE)
+                    {
+                        if (i + 3 < end && b2 is >= 0x30 and <= 0x39 && bytes[i + 2] is >= 0x81 and <= 0xFE && bytes[i + 3] is >= 0x30 and <= 0x39)
+                        {
+                            gbkExt += 4;
+                            i += 4;
+                            continue;
+                        }
+                        gbkExt++;
+                    }
+                    i += 2;
+                }
+                else
+                {
+                    i++;
+                }
+            }
+
+            return gb2312 * 3 + gbkExt;
         }
 
         /// <summary>
@@ -145,21 +395,36 @@ namespace STARGAZER_custom_chart
 
         private const int StreamProbeBytes = 8192;
 
-        // 스트림 앞부분(최대 8KB)만 검사해 BOM 및 UTF-8 유효성을 판별한다.
-        // 대용량 파일에서 헤더 몇 줄만 읽고 break할 때 파일 전체를 메모리에 올리지 않기 위함이다.
+        internal static Encoding DetectFileEncoding(string filePath)
+        {
+            try
+            {
+                if (!File.Exists(filePath) || IsTooLarge(filePath))
+                {
+                    return Utf8NoBom;
+                }
+
+                using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                if (stream.Length == 0)
+                {
+                    return Utf8NoBom;
+                }
+
+                return DetectStreamEncoding(stream, out _);
+            }
+            catch
+            {
+                return Utf8NoBom;
+            }
+        }
+
+        // 스트림을 8KB 청크로 검사해 BOM 및 인코딩을 판별한다.
+        // 앞 8KB가 순수 ASCII여도 뒤에 비-ASCII(CP949/Shift-JIS/GB18030) 바이트가 나오면 거짓 UTF-8로 확정하지 않고
+        // 첫 비-ASCII 청크가 나올 때까지 스캔한 뒤 판별한다.
         private static Encoding DetectStreamEncoding(FileStream stream, out int bomLength)
         {
-            byte[] probe = new byte[Math.Min(StreamProbeBytes, (int)Math.Min(stream.Length, StreamProbeBytes))];
-            int read = 0;
-            while (read < probe.Length)
-            {
-                int chunk = stream.Read(probe, read, probe.Length - read);
-                if (chunk <= 0)
-                {
-                    break;
-                }
-                read += chunk;
-            }
+            byte[] probe = new byte[StreamProbeBytes + 4];
+            int read = ReadStreamChunk(stream, probe, 0, StreamProbeBytes);
 
             if (read >= 3 && probe[0] == 0xEF && probe[1] == 0xBB && probe[2] == 0xBF)
             {
@@ -180,23 +445,75 @@ namespace STARGAZER_custom_chart
             }
 
             bomLength = 0;
-            int validateLen = read;
-            // 스트림이 프리뷰 버퍼보다 길면 마지막 최대 3바이트가 UTF-8 멀티바이트 중간에서 잘렸을 수 있으므로
-            // 잘린 꼬리 바이트를 제외하고 UTF-8 유효성을 판별한다.
-            if (stream.Length > read)
+
+            while (read > 0)
             {
-                validateLen = TrimIncompleteUtf8Tail(probe, read);
+                if (!ContainsNonAscii(probe, read))
+                {
+                    if (stream.Position >= stream.Length)
+                    {
+                        return Utf8NoBom;
+                    }
+
+                    read = ReadStreamChunk(stream, probe, 0, StreamProbeBytes);
+                    continue;
+                }
+
+                int validateLen = read;
+                bool hasMoreBytes = stream.Position < stream.Length;
+                if (hasMoreBytes)
+                {
+                    int trimmedLen = TrimIncompleteUtf8Tail(probe, read);
+                    if (trimmedLen < read)
+                    {
+                        int extra = ReadStreamChunk(stream, probe, read, Math.Min(3, probe.Length - read));
+                        read += extra;
+                        hasMoreBytes = stream.Position < stream.Length;
+                        validateLen = hasMoreBytes ? TrimIncompleteUtf8Tail(probe, read) : read;
+                    }
+                }
+
+                try
+                {
+                    Utf8Strict.GetCharCount(probe, 0, validateLen);
+                    return Utf8NoBom;
+                }
+                catch (DecoderFallbackException)
+                {
+                    return DetectLegacyEncoding(probe, 0, read, hasMoreBytes);
+                }
             }
 
-            try
+            return Utf8NoBom;
+        }
+
+        private static int ReadStreamChunk(FileStream stream, byte[] buffer, int offset, int maxCount)
+        {
+            int total = 0;
+            while (total < maxCount)
             {
-                Utf8Strict.GetCharCount(probe, 0, validateLen);
-                return Encoding.UTF8;
+                int chunk = stream.Read(buffer, offset + total, maxCount - total);
+                if (chunk <= 0)
+                {
+                    break;
+                }
+                total += chunk;
             }
-            catch (DecoderFallbackException)
+
+            return total;
+        }
+
+        private static bool ContainsNonAscii(byte[] buffer, int length)
+        {
+            for (int i = 0; i < length; i++)
             {
-                return _chineseEncoding ?? Encoding.Default;
+                if (buffer[i] >= 0x80)
+                {
+                    return true;
+                }
             }
+
+            return false;
         }
 
         private static int TrimIncompleteUtf8Tail(byte[] buffer, int length)

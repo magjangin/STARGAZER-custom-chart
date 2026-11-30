@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace STARGAZER_custom_chart
 {
@@ -144,10 +145,33 @@ namespace STARGAZER_custom_chart
         }
 
         // 파일을 한 번만 읽어 만든 값 묶음. 설정은 게임 재시작 시에만 바뀌므로(HeaderText 안내) 다시 읽지 않는다.
-        // 노트 연출/판정 훅이 프레임·노트마다 읽으므로 접근은 null 검사 1회로 끝나야 한다.
+        // 노트 연출/판정 훅이 프레임·노트마다 읽으므로 초기화 후 접근은 잠금 없이 Volatile.Read 1회로 끝난다.
+        private static readonly object CurrentLock = new object();
         private static Settings? _current;
 
-        private static Settings Current => _current ??= Load(FolderPath, FilePath);
+        private static Settings Current
+        {
+            get
+            {
+                Settings? current = Volatile.Read(ref _current);
+                if (current is not null)
+                {
+                    return current;
+                }
+
+                lock (CurrentLock)
+                {
+                    current = _current;
+                    if (current is null)
+                    {
+                        current = Load(FolderPath, FilePath);
+                        Volatile.Write(ref _current, current);
+                    }
+
+                    return current;
+                }
+            }
+        }
 
         public static bool AutoPlay => Current.AutoPlay;
         public static bool AllPerfect => Current.AllPerfect;
@@ -455,13 +479,12 @@ namespace STARGAZER_custom_chart
 
             try
             {
-                // 기존 파일이 줄바꿈으로 끝나지 않으면 마지막 설정 줄에 붙어 버린다.
-                if (!EndsWithNewLine(filePath))
-                {
-                    File.AppendAllText(filePath, "\n");
-                }
+                Encoding fileEncoding = SafeTextReader.DetectFileEncoding(filePath);
+                Encoding appendEncoding = ResolveAppendEncoding(fileEncoding);
+                bool endsWithNewLine = EndsWithNewLine(filePath, fileEncoding);
+                string prefix = endsWithNewLine ? string.Empty : "\n";
 
-                File.AppendAllText(filePath, builder.ToString());
+                File.AppendAllText(filePath, prefix + builder.ToString(), appendEncoding);
                 LogInfo($"[Config] 새로 생긴 설정 {missing.Count}개를 config.txt에 추가했습니다.");
             }
             catch (Exception ex)
@@ -471,16 +494,27 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        private static bool EndsWithNewLine(string path)
+        private static Encoding ResolveAppendEncoding(Encoding fileEncoding)
         {
-            using FileStream stream = File.OpenRead(path);
-            if (stream.Length == 0)
+            return fileEncoding.CodePage switch
+            {
+                1200 => new UnicodeEncoding(bigEndian: false, byteOrderMark: false),
+                1201 => new UnicodeEncoding(bigEndian: true, byteOrderMark: false),
+                65001 => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+                _ => fileEncoding,
+            };
+        }
+
+        private static bool EndsWithNewLine(string path, Encoding encoding)
+        {
+            string existing = File.ReadAllText(path, encoding);
+            if (existing.Length == 0)
             {
                 return true;
             }
 
-            stream.Seek(-1, SeekOrigin.End);
-            return stream.ReadByte() == '\n';
+            char last = existing[existing.Length - 1];
+            return last == '\n' || last == '\r';
         }
 
         private static readonly char[] ConfigSeparators = { '=', ':' };

@@ -1,5 +1,5 @@
-param(
-    [string]$GameDir = "H:\steam\steamapps\common\Sixtar Gate STARGAZER",
+﻿param(
+    [string]$GameDir = $(if ($env:GAME_PATH) { $env:GAME_PATH } else { "H:\steam\steamapps\common\Sixtar Gate STARGAZER" }),
     [string]$OutputDir = "$PSScriptRoot\..\il2cpp_dump",
     [string]$DumperExe = "H:\source\repos\rea tool mods\tools\il2cppdumper\Il2CppDumper.exe"
 )
