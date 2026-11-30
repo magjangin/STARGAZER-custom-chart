@@ -23,16 +23,6 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        public static void Invalidate()
-        {
-            lock (ScanLock)
-            {
-                _albums = null;
-            }
-
-            BmsChart.ClearCache();
-        }
-
         private static List<CustomAlbum> Scan()
         {
             var result = new List<CustomAlbum>();

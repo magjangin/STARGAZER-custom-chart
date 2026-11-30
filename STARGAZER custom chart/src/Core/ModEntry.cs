@@ -77,7 +77,7 @@ namespace STARGAZER_custom_chart
         {
             try
             {
-                if (string.IsNullOrEmpty(sceneName) || sceneName.IndexOf("Play", StringComparison.OrdinalIgnoreCase) < 0)
+                if (!SaveGuardLogic.ShouldPreservePlaySession(sceneName))
                 {
                     ResetPlaySessionState();
                     if (!string.IsNullOrEmpty(sceneName)
