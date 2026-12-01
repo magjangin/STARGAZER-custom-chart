@@ -20,7 +20,7 @@ namespace STARGAZER_custom_chart
         private static CustomAlbum? LevelSelectorAlbum;
 
         // 플레이 중인 앨범과 난이도("Cosmic"/"Stellar"/"Void"). PlayerBase.Play 훅에서 TravelArgs로 채운다.
-        private static CustomAlbum? CurrentPlayAlbum;
+        internal static CustomAlbum? CurrentPlayAlbum;
         private static string? CustomChartPlayLevelKey;
 
         // 로그 1회 판정용(메인 스레드 전용). LogOnce($"…{applied}") 형태는 호출마다 키 문자열을 할당했다.

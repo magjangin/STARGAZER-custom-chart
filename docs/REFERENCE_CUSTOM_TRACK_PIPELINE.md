@@ -110,9 +110,7 @@ Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)> InjectedCustomTrackAlbu
 - **`LevelSelector.Refresh`는 패치하면 안 됩니다.** 호출 빈도가 매우 높고,
   패치하면 `LevelSelector::Refresh`에서 `NullReferenceException`이 초당 수십 번 발생합니다.
   재적용은 `FetchTrackRecord` / `FetchJacektImage`에서 합니다.
-- **`LevelSelector.SetTrack`은 실제로 호출되지 않습니다.** 패치 대상으로 등록은 되지만 불리지 않아
-  플래그가 켜지지 않습니다. 난이도 선택 화면은 지금 포커스된 곡으로만 열리므로,
-  `FocusedTrackViewer.currentTrack`으로 확정한 판정을 재사용합니다.
+- **`LevelSelector.SetTrack`은 실제로 호출되지 않습니다.** 2026-08-08 실측 후 2026-11-15 패치 대상 목록에서 제거했습니다. 난이도 선택 화면은 지금 포커스된 곡으로만 열리므로, `FocusedTrackViewer.currentTrack`으로 확정한 판정을 재사용합니다.
 - **`SelectionItem<T>.selectedValue`는 리플렉션으로 읽으면 enum이 아닙니다.**
   제네릭이라 포인터성 정수가 나옵니다(실측: `847634592`).
   대신 `LevelItem`의 오브젝트 이름(`Cosmic`/`Stellar`/`Void`)을 키로 씁니다.
@@ -161,7 +159,7 @@ Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)> InjectedCustomTrackAlbu
 
 > `TargetMethods()`가 **빈 목록**을 돌려주면 Harmony가 어트리뷰트에서 대상을 찾으려다
 > `"Undefined target method"`로 던집니다. 조건부 패치는 반드시 `Prepare()`로 막아야 합니다.
-> 이 규칙은 노트 연출만이 아니라 **모든 패치 클래스**에 적용됩니다 — 아래 [패치 대상 해석](#패치-대상-해석) 참고.
+> 이 규칙은 노트 연출만이 아니라 **모든 패치 클래스**에 적용됩니다 — 아래 [패치 대상 해석 & 훅 상태 요약 (`HookHealth`)](#패치-대상-해석--훅-상태-요약-hookhealth) 참고.
 
 ### 속도 카오스 — 진행 방향은 직접 잰다
 
@@ -220,12 +218,11 @@ P(t·f) = P(t) + v·t·(f-1)            (f = 속도 배율)
 - 판정 규칙은 순수 로직 `SaveGuardLogic.Evaluate`(단위 테스트 대상)에 있습니다.
 - 구현: [`src/Hooks/Patches/UserData/TrackRecordSaveGuardPatch.cs`](../STARGAZER%20custom%20chart/src/Hooks/Patches/UserData/TrackRecordSaveGuardPatch.cs)
 
-> **범위 밖(덤프 대조 2026-11-20).** 막는 것은 `SaveTrackRecord` 하나뿐입니다. `ITrackRecordModule` 구현체는 현재
+> **범위 밖(덤프 대조 2026-11-20, v1.2.9 현행화).** 막는 것은 `SaveTrackRecord` 하나뿐입니다. `ITrackRecordModule` 구현체는 현재
 > `UserDataLoader+INNER_TrackRecordModule` 하나뿐이라 다른 기록 저장 경로는 없습니다. 다만 결과 화면 `ResultViewer`의
 > `RewardVolts`(볼트 보상 → `INNER_CurrencyModule.AddVolts`), `UpdateStatistics`(통계), `CheckAchievement`(도전과제)는
 > 커스텀 곡에서도 그대로 동작합니다. `UnlockAll`이 켜져 있으면 `GetVolts`가 999,999로 고정돼 볼트 영향은 체감되지 않고,
-> 도전과제는 골드버그 에뮬레이터라 오프라인에 머뭅니다. 차단이 필요해지면 결과 화면이 Play 씬 안에서 열리는지
-> (`IsCustomChartPlayActive`가 살아 있는지) 실기 확인부터 해야 합니다.
+> 도전과제는 골드버그 에뮬레이터라 오프라인에 머뭅니다. 결과 화면(`ResultClear`/`ResultFail`)이 별도 씬이지만 `SaveGuardLogic.ShouldPreservePlaySession`이 결과 씬까지 세션을 유지하므로, 추후 차단이 필요해지면 `INNER_CurrencyModule.AddVolts`/`ResultViewer.UpdateStatistics` Prefix를 커스텀 플레이 판정과 묶으면 됩니다.
 
 ## 패치 대상 해석 & 훅 상태 요약 (`HookHealth`)
 

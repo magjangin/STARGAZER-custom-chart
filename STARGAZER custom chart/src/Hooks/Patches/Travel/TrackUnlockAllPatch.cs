@@ -131,7 +131,10 @@ namespace STARGAZER_custom_chart
                         getter = FindGetterByName(targetType, altName, expectedReturnType, Flags);
                         if (getter != null)
                         {
-                            MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 대체 프로퍼티 '{getter.Name}' 으로 연결합니다.");
+                            if (_warned.Add($"resolve.{key}.{getter.Name}"))
+                            {
+                                MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 대체 프로퍼티 '{getter.Name}' 으로 연결합니다.");
+                            }
                             break;
                         }
                     }
@@ -141,9 +144,10 @@ namespace STARGAZER_custom_chart
                 if (getter == null && expectedReturnType.IsEnum)
                 {
                     var enumGetters = new List<MethodInfo>();
-                    foreach (MethodInfo candidate in targetType.GetMethods(Flags))
+                    foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(targetType, Flags))
                     {
                         if (candidate.DeclaringType == targetType
+                            && !candidate.IsAbstract
                             && candidate.Name.StartsWith("get_", StringComparison.Ordinal)
                             && PatchResolutionLogic.SafeGetParameterCount(candidate) == 0
                             && candidate.ReturnType == expectedReturnType)
@@ -155,19 +159,28 @@ namespace STARGAZER_custom_chart
                     if (enumGetters.Count == 1)
                     {
                         getter = enumGetters[0];
-                        MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 반환 타입({expectedReturnType.Name}) 유일 getter '{getter.Name}' 으로 연결합니다.");
+                        if (_warned.Add($"resolve.enum.{key}.{getter.Name}"))
+                        {
+                            MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 반환 타입({expectedReturnType.Name}) 유일 getter '{getter.Name}' 으로 연결합니다.");
+                        }
                     }
                 }
 
                 if (getter != null)
                 {
                     MethodInfo? prefix = typeof(TrackUnlockAllPatch).GetMethod(prefixMethodName, BindingFlags.Static | BindingFlags.NonPublic);
-                    if (prefix != null)
+                    if (prefix == null)
                     {
-                        harmony.Patch(getter, prefix: new HarmonyMethod(prefix));
-                        _patched.Add(key);
-                        MelonLogger.Msg($"[UnlockAllPatch] ✓ {key} 패치 성공");
+                        if (_warned.Add($"prefix.{prefixMethodName}"))
+                        {
+                            MelonLogger.Warning($"[UnlockAllPatch] 내부 프리픽스 {prefixMethodName} 을(를) 찾지 못했습니다.");
+                        }
+                        return;
                     }
+
+                    harmony.Patch(getter, prefix: new HarmonyMethod(prefix));
+                    _patched.Add(key);
+                    MelonLogger.Msg($"[UnlockAllPatch] ✓ {key} 패치 성공");
                 }
                 else if (_warned.Add(key))
                 {
@@ -188,7 +201,10 @@ namespace STARGAZER_custom_chart
             try
             {
                 MethodInfo? found = AccessTools.PropertyGetter(targetType, propName);
-                if (found != null && found.ReturnType == expectedReturnType)
+                if (found != null
+                    && !found.IsAbstract
+                    && PatchResolutionLogic.SafeGetParameterCount(found) == 0
+                    && found.ReturnType == expectedReturnType)
                 {
                     return found;
                 }
@@ -198,9 +214,10 @@ namespace STARGAZER_custom_chart
             }
 
             string getterName = $"get_{propName}";
-            foreach (MethodInfo candidate in targetType.GetMethods(flags))
+            foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(targetType, flags))
             {
-                if (string.Equals(candidate.Name, getterName, StringComparison.Ordinal)
+                if (!candidate.IsAbstract
+                    && string.Equals(candidate.Name, getterName, StringComparison.Ordinal)
                     && PatchResolutionLogic.SafeGetParameterCount(candidate) == 0
                     && candidate.ReturnType == expectedReturnType)
                 {
@@ -245,7 +262,10 @@ namespace STARGAZER_custom_chart
                         exactMatches = CollectMatchingMethods(targetType, altName, expectedReturnType, Flags);
                         if (exactMatches.Count > 0)
                         {
-                            MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 대체 이름 '{altName}' 후보로 연결합니다.");
+                            if (_warned.Add($"resolve.method.{key}.{altName}"))
+                            {
+                                MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 대체 이름 '{altName}' 후보로 연결합니다.");
+                            }
                             break;
                         }
                     }
@@ -260,12 +280,21 @@ namespace STARGAZER_custom_chart
                 {
                     if (preferredParamCount.HasValue)
                     {
+                        var arityMatches = new List<MethodInfo>();
                         foreach (MethodInfo candidate in exactMatches)
                         {
                             if (PatchResolutionLogic.SafeGetParameterCount(candidate) == preferredParamCount.Value)
                             {
-                                method = candidate;
-                                break;
+                                arityMatches.Add(candidate);
+                            }
+                        }
+
+                        if (arityMatches.Count > 0)
+                        {
+                            method = arityMatches[0];
+                            if (arityMatches.Count > 1 && _warned.Add(key + "#arityAmbiguous"))
+                            {
+                                MelonLogger.Warning($"[UnlockAllPatch] {key} 에 인자 {preferredParamCount.Value}개 오버로드가 {arityMatches.Count}개 있어 첫 후보({method})만 연결합니다.");
                             }
                         }
                     }
@@ -284,12 +313,18 @@ namespace STARGAZER_custom_chart
                 if (method != null)
                 {
                     MethodInfo? prefix = typeof(TrackUnlockAllPatch).GetMethod(prefixMethodName, BindingFlags.Static | BindingFlags.NonPublic);
-                    if (prefix != null)
+                    if (prefix == null)
                     {
-                        harmony.Patch(method, prefix: new HarmonyMethod(prefix));
-                        _patched.Add(key);
-                        MelonLogger.Msg($"[UnlockAllPatch] ✓ {key} 패치 성공");
+                        if (_warned.Add($"prefix.{prefixMethodName}"))
+                        {
+                            MelonLogger.Warning($"[UnlockAllPatch] 내부 프리픽스 {prefixMethodName} 을(를) 찾지 못했습니다.");
+                        }
+                        return;
                     }
+
+                    harmony.Patch(method, prefix: new HarmonyMethod(prefix));
+                    _patched.Add(key);
+                    MelonLogger.Msg($"[UnlockAllPatch] ✓ {key} 패치 성공");
                 }
                 else if (_warned.Add(key))
                 {
@@ -308,9 +343,10 @@ namespace STARGAZER_custom_chart
         private static List<MethodInfo> CollectMatchingMethods(Type targetType, string methodName, Type expectedReturnType, BindingFlags flags)
         {
             var matches = new List<MethodInfo>();
-            foreach (MethodInfo candidate in targetType.GetMethods(flags))
+            foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(targetType, flags))
             {
-                if (string.Equals(candidate.Name, methodName, StringComparison.Ordinal)
+                if (!candidate.IsAbstract
+                    && string.Equals(candidate.Name, methodName, StringComparison.Ordinal)
                     && !candidate.IsGenericMethod
                     && candidate.ReturnType == expectedReturnType)
                 {

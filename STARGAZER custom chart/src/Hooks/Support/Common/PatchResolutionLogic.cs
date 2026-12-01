@@ -14,9 +14,9 @@ namespace STARGAZER_custom_chart
         private const BindingFlags AllDeclaredMethods =
             BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
-        // Il2CppInterop은 <Load>b__5_0 을 _Load_b__5_0 으로, <>c 를 __c 로 바꿔 노출한다. 둘 다 받는다.
+        // Il2CppInterop은 <Load>b__5_0 을 _Load_b__5_0 으로, <>c 를 __c 로 바꿔 노출한다. 람다(b__)와 로컬 함수(g__) 모두 받는다.
         private static readonly Regex LambdaNamePattern = new Regex(
-            @"^(?:<|_)(?<owner>[A-Za-z0-9_]+?)(?:>|_)b__(?<ordinal>\d+)(?:_(?<index>\d+))?$",
+            @"^(?:<|_)(?<owner>[A-Za-z0-9_]+?)(?:>|_)(?:b__(?<ordinal>\d+)(?:_(?<index>\d+))?|g__[A-Za-z0-9_]+(?:\||_)(?<ordinal>\d+)_(?<index>\d+))$",
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         internal static string StripGenericArity(string typeName)
@@ -130,7 +130,12 @@ namespace STARGAZER_custom_chart
             for (int i = 0; i < expectedTypeNames.Length && i < parameters.Length; i++)
             {
                 string required = expectedTypeNames[i];
-                string actual = StripGenericArity(parameters[i].ParameterType.Name);
+                Type paramType = parameters[i].ParameterType;
+                if (paramType.IsByRef)
+                {
+                    paramType = paramType.GetElementType() ?? paramType;
+                }
+                string actual = StripGenericArity(paramType.Name);
                 if (string.Equals(actual, required, StringComparison.OrdinalIgnoreCase))
                 {
                     score += 2;
@@ -324,10 +329,16 @@ namespace STARGAZER_custom_chart
             string fallbackFragment)
         {
             const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic;
-            Type? exact = outerType.GetNestedType(exactName, flags);
-            if (exact is not null)
+            try
             {
-                return (exact, false);
+                Type? exact = outerType.GetNestedType(exactName, flags);
+                if (exact is not null)
+                {
+                    return (exact, false);
+                }
+            }
+            catch
+            {
             }
 
             if (string.IsNullOrEmpty(fallbackFragment))
@@ -336,12 +347,19 @@ namespace STARGAZER_custom_chart
             }
 
             var matches = new List<Type>();
-            foreach (Type candidate in outerType.GetNestedTypes(flags))
+            try
             {
-                if (candidate.Name.IndexOf(fallbackFragment, StringComparison.OrdinalIgnoreCase) >= 0)
+                foreach (Type candidate in outerType.GetNestedTypes(flags))
                 {
-                    matches.Add(candidate);
+                    if (candidate.Name.IndexOf(fallbackFragment, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        matches.Add(candidate);
+                    }
                 }
+            }
+            catch
+            {
+                return (null, false);
             }
 
             return matches.Count == 1 ? (matches[0], true) : (null, false);
@@ -366,32 +384,32 @@ namespace STARGAZER_custom_chart
             string expectedReturnTypeName,
             (string TypeName, bool IsByRef)[] expectedParams)
         {
+            MethodInfo? bestExact = null;
+            int bestExactIndex = int.MaxValue;
             var signatureMatches = new List<MethodInfo>();
             var fragmentMatches = new List<MethodInfo>();
 
-            foreach (MethodInfo method in targetType.GetMethods(flags))
+            foreach (MethodInfo method in SafeGetMethods(targetType, flags))
             {
-                if (method.DeclaringType != targetType || method.IsGenericMethod)
-                {
-                    continue;
-                }
-
-                if (!MatchesTypeShortName(method.ReturnType, expectedReturnTypeName, expectByRef: false))
-                {
-                    continue;
-                }
-
-                ParameterInfo[] parameters;
                 try
                 {
-                    parameters = method.GetParameters();
+                    if (method.DeclaringType != targetType || method.IsGenericMethod || method.IsAbstract)
+                    {
+                        continue;
+                    }
+
+                    if (!MatchesTypeShortName(method.ReturnType, expectedReturnTypeName, expectByRef: false))
+                    {
+                        continue;
+                    }
                 }
                 catch
                 {
                     continue;
                 }
 
-                if (parameters.Length != expectedParams.Length)
+                ParameterInfo[]? parameters = SafeGetParameters(method);
+                if (parameters is null || parameters.Length != expectedParams.Length)
                 {
                     continue;
                 }
@@ -411,13 +429,24 @@ namespace STARGAZER_custom_chart
                     continue;
                 }
 
+                bool matchedExact = false;
                 for (int i = 0; i < exactNames.Length; i++)
                 {
                     if (string.Equals(method.Name, exactNames[i], StringComparison.Ordinal))
                     {
-                        string? reason = i > 0 ? $"대체 이름({method.Name})" : null;
-                        return (method, reason);
+                        if (i < bestExactIndex)
+                        {
+                            bestExact = method;
+                            bestExactIndex = i;
+                        }
+                        matchedExact = true;
+                        break;
                     }
+                }
+
+                if (matchedExact)
+                {
+                    continue;
                 }
 
                 signatureMatches.Add(method);
@@ -426,6 +455,12 @@ namespace STARGAZER_custom_chart
                 {
                     fragmentMatches.Add(method);
                 }
+            }
+
+            if (bestExact is not null)
+            {
+                string? reason = bestExactIndex > 0 ? $"대체 이름({bestExact.Name})" : null;
+                return (bestExact, reason);
             }
 
             if (fragmentMatches.Count == 1)

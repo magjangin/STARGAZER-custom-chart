@@ -88,7 +88,9 @@ namespace STARGAZER_custom_chart
         private static readonly string[] NonGameAssemblyPrefixes =
         {
             "System", "Microsoft", "mscorlib", "netstandard", "MelonLoader", "0Harmony", "Harmony",
-            "Il2CppInterop", "Il2Cppmscorlib", "Il2CppSystem", "Mono.", "UnityEngine", "Unity.",
+            "Il2CppInterop", "Il2Cppmscorlib", "Il2CppSystem", "Il2CppUnity", "Il2CppTMPro",
+            "Il2CppNewtonsoft", "Il2CppDOTween", "Il2CppTextMeshPro",
+            "Mono.", "UnityEngine", "Unity.",
             "AssetRipper", "Iced", "Tomlet", "WebSocket", "bHaptics", "STARGAZER custom chart",
         };
 
@@ -301,21 +303,33 @@ namespace STARGAZER_custom_chart
         // 인터페이스/추상 메서드는 네이티브 구현이 없어 패치해도 아무 일도 하지 않거나 실패한다.
         private static bool IsConcreteIl2CppClass(Type type)
         {
+            if (type.ContainsGenericParameters || type.IsGenericTypeDefinition || type.IsByRef || type.IsPointer)
+            {
+                return false;
+            }
+
             if (!typeof(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase).IsAssignableFrom(type))
             {
                 return false;
             }
 
-            Type store = typeof(Il2CppInterop.Runtime.Il2CppClassPointerStore<>).MakeGenericType(type);
-            object? raw = store.GetField("NativeClassPtr", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null)
-                ?? store.GetProperty("NativeClassPtr", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
-            if (raw is not IntPtr classPtr || classPtr == IntPtr.Zero)
+            try
+            {
+                Type store = typeof(Il2CppInterop.Runtime.Il2CppClassPointerStore<>).MakeGenericType(type);
+                object? raw = store.GetField("NativeClassPtr", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null)
+                    ?? store.GetProperty("NativeClassPtr", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
+                if (raw is not IntPtr classPtr || classPtr == IntPtr.Zero)
+                {
+                    return false;
+                }
+
+                return !Il2CppInterop.Runtime.IL2CPP.il2cpp_class_is_interface(classPtr)
+                    && !Il2CppInterop.Runtime.IL2CPP.il2cpp_class_is_abstract(classPtr);
+            }
+            catch
             {
                 return false;
             }
-
-            return !Il2CppInterop.Runtime.IL2CPP.il2cpp_class_is_interface(classPtr)
-                && !Il2CppInterop.Runtime.IL2CPP.il2cpp_class_is_abstract(classPtr);
         }
 
         private static MethodInfo? ResolveTargetMethodInType(PatchSpec spec)
@@ -385,14 +399,11 @@ namespace STARGAZER_custom_chart
 
         private static MethodInfo[] GetAllMethods(Type type)
         {
-            try
-            {
-                return type.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
-            }
-            catch
-            {
-                return Array.Empty<MethodInfo>();
-            }
+            return PatchResolutionLogic.SafeGetMethods(
+                    type,
+                    BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+                .Where(m => !m.IsAbstract && !m.IsGenericMethod && !m.IsGenericMethodDefinition)
+                .ToArray();
         }
 
         private static MethodInfo? ResolveLambdaMethod(Type ownerType, PatchSpec spec, string lambdaOwner)
@@ -423,16 +434,35 @@ namespace STARGAZER_custom_chart
         // Prepare 공용 진입점 + 논리 이름 등록
         // ─────────────────────────────────────────────────────────────────────────────
 
-        // 실제로 패치된 MethodBase -> PatchSpec 논리 이름(TypeName.MethodName).
-        // HookPrefix/HookPostfix는 이 이름으로 핸들러를 고르므로, 대체 해석된 대상도 원래 역할을 유지한다.
+        // 실제로 패치된 메서드의 (Module, MetadataToken) -> PatchSpec 논리 이름(TypeName.MethodName).
+        // ReflectedType 차이로 상속 메서드가 이중 패치되거나 HookPostfix 조회가 빗나가는 문제를 막는다.
+        private static readonly Dictionary<(Module Module, int Token), string> ResolvedTargetLogicalNamesByToken =
+            new Dictionary<(Module, int), string>();
         private static readonly Dictionary<MethodBase, string> ResolvedTargetLogicalNames = new Dictionary<MethodBase, string>();
         private static readonly object ResolvedTargetLock = new object();
+
+        private static (Module Module, int Token)? TryGetMethodTokenKey(MethodBase method)
+        {
+            try
+            {
+                int token = method.MetadataToken;
+                return token != 0 ? (method.Module, token) : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
 
         private static void RegisterResolvedTarget(MethodBase method, PatchSpec spec)
         {
             lock (ResolvedTargetLock)
             {
                 ResolvedTargetLogicalNames[method] = spec.LogicalName;
+                if (TryGetMethodTokenKey(method) is { } tokenKey)
+                {
+                    ResolvedTargetLogicalNamesByToken[tokenKey] = spec.LogicalName;
+                }
             }
         }
 
@@ -440,7 +470,18 @@ namespace STARGAZER_custom_chart
         {
             lock (ResolvedTargetLock)
             {
-                return ResolvedTargetLogicalNames.TryGetValue(method, out string? name) ? name : null;
+                if (ResolvedTargetLogicalNames.TryGetValue(method, out string? name))
+                {
+                    return name;
+                }
+
+                if (TryGetMethodTokenKey(method) is { } tokenKey
+                    && ResolvedTargetLogicalNamesByToken.TryGetValue(tokenKey, out string? byToken))
+                {
+                    return byToken;
+                }
+
+                return null;
             }
         }
 
@@ -459,6 +500,7 @@ namespace STARGAZER_custom_chart
             }
 
             PatchSpec[] specList = specs as PatchSpec[] ?? specs.ToArray();
+            var resolvedTokenKeys = new HashSet<(Module Module, int Token)>();
             foreach (PatchSpec spec in specList)
             {
                 MethodInfo? target = ResolveTargetMethod(spec);
@@ -468,10 +510,12 @@ namespace STARGAZER_custom_chart
                     continue;
                 }
 
-                // 같은 클래스 안의 중복뿐 아니라, 다른 패치 클래스가 이미 다른 역할(논리 이름)로 등록한 대상도 거른다.
-                // (예: 람다 대체 해석이 Load로 잘못 떨어지면 Prefix 클래스의 Load와 Postfix 클래스의 람다가 같은 메서드가 된다.)
+                // 같은 클래스 안의 중복뿐 아니라(ReflectedType이 다른 상속 메서드 포함), 다른 패치 클래스가 이미 다른 역할(논리 이름)로 등록한 대상도 거른다.
                 string? existingRole = TryGetResolvedTargetLogicalName(target);
-                if (resolved.Contains(target) || (existingRole is not null && !string.Equals(existingRole, spec.LogicalName, StringComparison.Ordinal)))
+                (Module Module, int Token)? tokenKey = TryGetMethodTokenKey(target);
+                if (resolved.Contains(target)
+                    || (tokenKey is { } tk && resolvedTokenKeys.Contains(tk))
+                    || (existingRole is not null && !string.Equals(existingRole, spec.LogicalName, StringComparison.Ordinal)))
                 {
                     MelonLogger.Warning($"[HookPatch][attr] {spec.LogicalName} 가 이미 등록된 대상 {DescribeMethod(target)}(역할: {existingRole ?? spec.LogicalName}) 로 해석돼 중복 등록을 건너뜁니다.");
                     continue;
@@ -479,6 +523,10 @@ namespace STARGAZER_custom_chart
 
                 MelonLogger.Msg($"[HookPatch][attr] target: {target.DeclaringType?.FullName}.{target.Name}");
                 RegisterResolvedTarget(target, spec);
+                if (tokenKey is { } addedKey)
+                {
+                    resolvedTokenKeys.Add(addedKey);
+                }
                 resolved.Add(target);
             }
 

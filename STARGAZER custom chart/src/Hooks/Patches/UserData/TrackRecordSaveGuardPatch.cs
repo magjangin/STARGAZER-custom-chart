@@ -33,6 +33,9 @@ namespace STARGAZER_custom_chart
             // 트랙 객체 추출에 실패했지만 현재 커스텀 곡 플레이 중이면 기록 보호를 위해 방어적으로 차단한다.
             private static bool Prefix(object[]? __args)
             {
+                CustomAlbum? activeAlbum = CurrentPlayAlbum;
+                bool isCustomPlayActive = IsCustomChartPlayActive;
+                string activeAlbumName = activeAlbum?.Name ?? "<unknown>";
                 try
                 {
                     object? result = __args is { Length: > 0 } ? __args[0] : null;
@@ -44,7 +47,7 @@ namespace STARGAZER_custom_chart
                         hasResult: result is not null,
                         hasPlayTrack: playTrack is not null,
                         isCustomTrack: album is not null,
-                        isCustomPlayActive: IsCustomChartPlayActive && CurrentPlayAlbum is not null,
+                        isCustomPlayActive: isCustomPlayActive,
                         allPerfectEnabled: CustomConfig.AllPerfect,
                         allPerfectCustomOnly: CustomConfig.AllPerfectCustomOnly,
                         autoPlayEnabled: CustomConfig.AutoPlay);
@@ -52,13 +55,13 @@ namespace STARGAZER_custom_chart
                     switch (decision)
                     {
                         case SaveGuardDecision.BlockDefensiveNullResult:
-                            MelonLogger.Warning($"[SaveGuard] 결과 인자가 비어 있지만 커스텀 곡({CurrentPlayAlbum!.Name}) 플레이 중이므로 저장을 방어적으로 차단합니다.");
+                            MelonLogger.Warning($"[SaveGuard] 결과 인자가 비어 있지만 커스텀 곡({activeAlbumName}) 플레이 중이므로 저장을 방어적으로 차단합니다.");
                             return false;
                         case SaveGuardDecision.BlockDefensiveMissingTrack:
-                            MelonLogger.Warning($"[SaveGuard] PlayTrack 추출에 실패했으나 커스텀 곡({CurrentPlayAlbum!.Name}) 플레이 중이므로 저장을 방어적으로 차단합니다.");
+                            MelonLogger.Warning($"[SaveGuard] PlayTrack 추출에 실패했으나 커스텀 곡({activeAlbumName}) 플레이 중이므로 저장을 방어적으로 차단합니다.");
                             return false;
                         case SaveGuardDecision.BlockDefensiveTrackMismatch:
-                            MelonLogger.Warning($"[SaveGuard] 결과의 PlayTrack이 주입한 커스텀 트랙으로 식별되지 않지만 커스텀 곡({CurrentPlayAlbum!.Name}) 플레이 중이므로 저장을 방어적으로 차단합니다 — 업데이트로 결과 트랙이 복사/래핑됐는지 확인하세요.");
+                            MelonLogger.Warning($"[SaveGuard] 결과의 PlayTrack이 주입한 커스텀 트랙으로 식별되지 않지만 커스텀 곡({activeAlbumName}) 플레이 중이므로 저장을 방어적으로 차단합니다 — 업데이트로 결과 트랙이 복사/래핑됐는지 확인하세요.");
                             return false;
                         case SaveGuardDecision.BlockCustomTrack:
                             MelonLogger.Msg($"[SaveGuard] 커스텀 트랙({album!.Name}) 저장을 막았습니다 — 공식 Starting Point 기록 보호.");
@@ -81,9 +84,9 @@ namespace STARGAZER_custom_chart
                 }
                 catch (Exception ex)
                 {
-                    if (IsCustomChartPlayActive && CurrentPlayAlbum is not null)
+                    if (isCustomPlayActive)
                     {
-                        MelonLogger.Warning($"[SaveGuard] 저장 차단 판정 중 예외가 발생했지만 커스텀 곡({CurrentPlayAlbum.Name}) 플레이 중이므로 기록 보호를 위해 방어적으로 저장을 차단합니다: {ex.GetType().Name}: {ex.Message}");
+                        MelonLogger.Warning($"[SaveGuard] 저장 차단 판정 중 예외가 발생했지만 커스텀 곡({activeAlbumName}) 플레이 중이므로 기록 보호를 위해 방어적으로 저장을 차단합니다: {ex.GetType().Name}: {ex.Message}");
                         return false;
                     }
 

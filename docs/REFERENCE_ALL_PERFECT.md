@@ -35,6 +35,8 @@
 
 ## 2. 세부 후킹 지점 및 RVA 정보
 
+기준 게임 빌드: Steam Build ID `21205351` (게임 버전 `1.0.7.001`, Unity `2022.3.50f1`, x64 `GameAssembly.dll`).
+
 | 번호 | 클래스 / 메서드 | RVA | 네이티브 VA | 패치 방식 | 역할 및 처리 내용 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **1** | `Stargazer.Play.Extensions.JudgementExtension.FromTimeDiffernce` | `0x437510` | `0x180437510` | **Postfix** | 입력 시간과 노트 시간차 비교 결과에서 `__result = EJudgements.BLUE`, `judgeTiming = 0.0f`로 덮어씀 |
@@ -68,6 +70,12 @@
   3. 반환/파라미터 시그니처가 일치하는 **유일** 후보 (대체 해석 발생 시 `[JudgePatch][resolve]` 경고 출력)
 - 4개 훅 핸들러는 파라미터 이름(`judgeTiming`, `result`, `te`, `t`) 대신 Harmony **위치 기반 바인딩(`__0`, `__2`)**을 사용하여 파라미터 이름 변경이나 메타데이터 스트립에 영향을 받지 않습니다.
 - ⚠️ `FromTimeDiffernce`/`TryJudgeHead`는 `JudgementExtension`의 **인스턴스 메서드**입니다(`dump.cs`: `private EJudgements FromTimeDiffernce(...)`, `public bool TryJudgeHead(...)`). 탐색 플래그는 `JudgementExtensionMethodFlags`(`Instance | Static`)를 씁니다. 2026-11-19 리팩터에서 `Static`만 넘겨 두 훅이 조용히 빠졌고(`[Health] 올 퍼펙트 판정: 일부 (2/4)`), 같은 날 실기 로그로 발견해 복구했습니다. 핸들러는 `__result`와 위치 바인딩만 쓰므로 정적/인스턴스 어느 쪽이든 동작합니다.
+
+### 3.3 커스텀 곡 전용 필터 (`ShouldApplyAllPerfect`)
+4개 훅 핸들러는 매 호출마다 `ShouldApplyAllPerfect()`를 확인합니다:
+- `CustomConfig.AllPerfect == true`여야 동작합니다.
+- `CustomConfig.AllPerfectCustomOnly == true`(기본값)이면 `StargazerCustomChartMod.IsCustomChartPlayActive && StargazerCustomChartMod.CurrentPlayAlbum is not null`일 때만 올 퍼펙트를 적용해 공식 수록곡은 정상 판정으로 플레이할 수 있습니다.
+- `AllPerfectCustomOnly == false`로 공식 곡에도 적용할 경우 `TrackRecordSaveGuardPatch`가 공식 기록 저장을 차단합니다.
 
 ---
 

@@ -139,7 +139,7 @@ namespace STARGAZER_custom_chart
             object? newMeta = CloneIl2CppObject(sourceMeta, metaType);
             if (newMeta is null)
             {
-                throw new InvalidOperationException($"Default constructor not found or failed allocation for type {metaType.FullName}");
+                return null;
             }
 
             // CopyFieldsAndProperties는 artistInfos 딕셔너리 참조를 얕은 복사한다.
@@ -176,13 +176,23 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        private static bool IsIl2CppInternalMemberName(string name)
+        private static bool IsIl2CppInternalMember(MemberInfo member)
         {
+            Type? decl = member.DeclaringType;
+            if (decl == typeof(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+                || decl == typeof(Il2CppSystem.Object)
+                || decl == typeof(object))
+            {
+                return true;
+            }
+
+            string name = member.Name;
             return string.Equals(name, "Pointer", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(name, "m_CachedPtr", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(name, "pooledPtr", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(name, "isWrapped", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(name, "ObjectClass", StringComparison.OrdinalIgnoreCase);
+                || string.Equals(name, "ObjectClass", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "WasCollected", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsTrackMetaDataMember(string memberName, Type memberType, Type? metaType)
@@ -202,7 +212,7 @@ namespace STARGAZER_custom_chart
                 var nonMetaFields = new List<FieldInfo>();
                 foreach (FieldInfo field in PatchResolutionLogic.SafeGetFields(t, InstanceMemberFlags))
                 {
-                    if (field.IsInitOnly || IsIl2CppInternalMemberName(field.Name))
+                    if (field.IsInitOnly || IsIl2CppInternalMember(field))
                     {
                         continue;
                     }
@@ -218,7 +228,7 @@ namespace STARGAZER_custom_chart
                 var nonMetaProps = new List<PropertyInfo>();
                 foreach (PropertyInfo prop in PatchResolutionLogic.SafeGetProperties(t, InstanceMemberFlags))
                 {
-                    if (!prop.CanRead || !prop.CanWrite || PatchResolutionLogic.SafeGetIndexParameters(prop) is not { Length: 0 } || IsIl2CppInternalMemberName(prop.Name))
+                    if (!prop.CanRead || !prop.CanWrite || PatchResolutionLogic.SafeGetIndexParameters(prop) is not { Length: 0 } || IsIl2CppInternalMember(prop))
                     {
                         continue;
                     }
@@ -241,7 +251,17 @@ namespace STARGAZER_custom_chart
         private static void CopyFieldsAndProperties(object source, object target, bool skipMetaDataMembers = false, Type? metaType = null)
         {
             if (source is null || target is null) return;
-            CopyMemberSet members = GetCopyMemberSet(source.GetType(), skipMetaDataMembers ? metaType : null);
+            Type sourceType = source.GetType();
+            Type targetType = target.GetType();
+            if (sourceType != targetType && !sourceType.IsAssignableFrom(targetType))
+            {
+                if (LogOnce($"Clone.TypeMismatch.{sourceType.FullName}.{targetType.FullName}"))
+                {
+                    MelonLogger.Warning($"[TrackSelector.Set] CopyFieldsAndProperties 타입 불일치로 복사를 건너뜁니다: {sourceType.Name} -> {targetType.Name}");
+                }
+                return;
+            }
+            CopyMemberSet members = GetCopyMemberSet(sourceType, skipMetaDataMembers ? metaType : null);
 
             FieldInfo[] fields = skipMetaDataMembers ? members.NonMetaFields : members.AllFields;
             for (int i = 0; i < fields.Length; i++)
