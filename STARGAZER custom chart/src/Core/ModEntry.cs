@@ -14,6 +14,7 @@ namespace STARGAZER_custom_chart
         {
             try
             {
+                SafeTextReader.EnsureInitialized();
                 CustomConfig.ResolveBaseDirectory = HookHealth.ResolveGameDirectory;
                 CustomConfig.AttachLogger(MelonLogger.Msg, MelonLogger.Warning);
             }
@@ -25,30 +26,26 @@ namespace STARGAZER_custom_chart
 
         public override void OnInitializeMelon()
         {
-            try
+            LoggerInstance.Msg("[Mod] OnInitialize called.");
+
+            RunStep("SafeTextReader", SafeTextReader.EnsureInitialized);
+            RunStep("ConfigInit", () =>
             {
-                LoggerInstance.Msg("[Mod] OnInitialize called.");
-
-                SafeTextReader.EnsureInitialized();
                 CustomConfig.ResolveBaseDirectory = HookHealth.ResolveGameDirectory;
-                // 이 전에 Harmony Prepare가 설정을 읽었다면 그때 남긴 [Config] 메시지가 여기서 한꺼번에 나온다.
                 CustomConfig.AttachLogger(MelonLogger.Msg, MelonLogger.Warning);
-                EnsureAlbumRootExists();
-
+            });
+            RunStep("EnsureAlbumRoot", EnsureAlbumRootExists);
+            RunStep("ConfigLog", () =>
+            {
                 // 여기서 한 번 읽어 두면 savecustomkey 폴더와 기본 config.txt가 없을 때 만들어진다.
                 LoggerInstance.Msg($"[Mod] autoplay={CustomConfig.AutoPlay} (설정: {CustomConfig.FilePath})");
                 LoggerInstance.Msg($"[Mod] NoteSway={CustomConfig.NoteSway} NoteSpeedChaos={CustomConfig.NoteSpeedChaos}");
-
-                HookHealth.CheckGameFingerprint();
-                ValidateInvocationHookTable();
-                LogBgmDebugFileInfo();
-                StartCustomBgmPreload();
-                ApplyDeferredPatches();
-            }
-            catch (Exception ex)
-            {
-                LoggerInstance.Warning($"[Mod] initialization failed: {ex.GetType().Name}: {ex.Message}");
-            }
+            });
+            RunStep("GameFingerprint", HookHealth.CheckGameFingerprint);
+            RunStep("HookTable", ValidateInvocationHookTable);
+            RunStep("BgmDebug", LogBgmDebugFileInfo);
+            RunStep("BgmPreload", StartCustomBgmPreload);
+            ApplyDeferredPatches();
         }
 
         public override void OnLateInitializeMelon()
@@ -97,17 +94,28 @@ namespace STARGAZER_custom_chart
         }
 
         // 수동 Patch 계열은 대상 타입이 늦게 로드될 수 있어 초기화/후기 초기화/씬 로드마다 다시 시도한다.
-        // 셋 다 이미 다 걸렸거나 설정으로 꺼져 있으면 즉시 반환하므로 반복 호출 비용은 없다.
+        // 각 단계를 개별 격리해 앞쪽 수동 패치가 예외를 던져도 뒤쪽 패치와 [Health][CRITICAL] 요약이 막히지 않게 한다.
         private void ApplyDeferredPatches()
         {
-            TryApplyFocusedTrackViewerPatches();
-            JudgeAllPerfectPatch.Initialize(RuntimeHarmonyInstance);
-            TrackUnlockAllPatch.Initialize(RuntimeHarmonyInstance);
+            RunStep("FocusedTrackViewerPatch", TryApplyFocusedTrackViewerPatches);
+            RunStep("JudgeAllPerfectPatch", () => JudgeAllPerfectPatch.Initialize(RuntimeHarmonyInstance));
+            RunStep("TrackUnlockAllPatch", () => TrackUnlockAllPatch.Initialize(RuntimeHarmonyInstance));
             // [HarmonyPatch] 클래스(공용 훅)는 OnInitializeMelon 전에 PatchAll로 이미 걸려 있다.
-            ReportBmsInjectPathHealth();
-
+            RunStep("BmsInjectPathHealth", ReportBmsInjectPathHealth);
             // 상태가 바뀐 경우에만 [Health] 요약이 다시 찍힌다(HookHealth.LogSummary 참고).
-            HookHealth.LogSummary();
+            RunStep("HookHealth", HookHealth.LogSummary);
+        }
+
+        private void RunStep(string stepName, Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                LoggerInstance.Warning($"[Mod] {stepName} failed: {ex.GetType().Name}: {ex.Message}");
+            }
         }
 
         // 게임 디렉터리에 'hwa' 폴더(커스텀 곡 루트)를 자동으로 만든다.

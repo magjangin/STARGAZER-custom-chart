@@ -46,4 +46,4 @@
   - **공식 기록 오염/저장 차단 이상** → `[SaveGuard]`, `[Health][CRITICAL]`, `[HookPatch][resolve] … 시그니처 탐색` → `src/Hooks/Patches/UserData/TrackRecordSaveGuardPatch.cs`, `SaveGuardLogic.cs`, `PatchTargetSupport.ResolveTargetMethodByTypeScan` (`트랙 불일치` 경고가 반복되면 결과 데이터의 `PlayTrack`이 주입 객체와 다른 포인터인지부터 확인)
   - **올 퍼펙트 / 전곡 해금 / 오토플레이 미동작** → `[JudgePatch]`, `[UnlockAllPatch]`, `[PlayerBaseAutoPlay]`, `[Health]` → `JudgeAllPerfectPatch.cs`, `TrackUnlockAllPatch.cs`, `HookInvocationSupport.cs`, `HookHealth.cs` (올 퍼펙트 2/4면 Dead End 13 — static/instance 플래그부터)
   - **업데이트 경고가 거짓으로 뜸 / 안 뜸** → `[Health]` → `src/Core/GameVersionLogic.cs`(비교 규칙), `HookHealth.CheckBinaryFingerprint`/`CheckSteamBuild`, `savecustomkey/.game-fingerprint`
-- **변경 이력**: [CHANGELOG.md](CHANGELOG.md) 참고 (과거 작업 일지는 `docs/archive/` 보관).
+- **변경 이력**: [CHANGELOG.md](../../CHANGELOG.md) 참고 (과거 작업 일지는 `docs/archive/` 보관).

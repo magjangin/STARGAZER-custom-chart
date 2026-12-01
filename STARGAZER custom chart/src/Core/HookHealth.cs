@@ -13,7 +13,7 @@ namespace STARGAZER_custom_chart
     // 게임 업데이트 직후 "무엇이 살아 있고 무엇이 죽었는지"를 로그 여러 군데를 뒤져야 알 수 있었다.
     // 이제 각 기능이 Report로 (적용 수 / 기대 수)를 남기고, LogSummary가 [Health] 한 블록으로 요약한다.
     //
-    // 변경 감지: GameAssembly.dll(Il2Cpp 네이티브 본체)의 크기+수정시각을 savecustomkey/.game-fingerprint 에 기록해 두고,
+    // 변경 감지: GameAssembly.dll + global-metadata.dat 의 크기+수정시각을 savecustomkey/.game-fingerprint 에 기록해 두고,
     // 다음 실행에서 다르면 "게임이 업데이트된 것 같다"는 경고와 함께 확인 순서를 안내한다. 판단용 힌트일 뿐 동작은 바꾸지 않는다.
     internal static class HookHealth
     {
@@ -28,6 +28,7 @@ namespace STARGAZER_custom_chart
         private static readonly Dictionary<string, Entry> Entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
         private static string _lastSummary = string.Empty;
         private static bool _startupComplete;
+        private static bool _dirty;
 
         // 기능 이름은 Report 키와 같아야 한다(PrepareTargets의 feature 인자 등).
         public const string SaveGuardFeature = "기록 보호(SaveGuard)";
@@ -45,7 +46,11 @@ namespace STARGAZER_custom_chart
         {
             lock (Gate)
             {
-                _startupComplete = true;
+                if (!_startupComplete)
+                {
+                    _startupComplete = true;
+                    _dirty = true;
+                }
             }
         }
 
@@ -58,11 +63,17 @@ namespace STARGAZER_custom_chart
                 {
                     entry = new Entry();
                     Entries[feature] = entry;
+                    _dirty = true;
                 }
 
-                entry.Applied = Math.Max(entry.Applied, applied);
-                entry.Expected = expected;
-                entry.Note = note;
+                int nextApplied = Math.Max(entry.Applied, applied);
+                if (nextApplied != entry.Applied || entry.Expected != expected || !string.Equals(entry.Note, note, StringComparison.Ordinal))
+                {
+                    entry.Applied = nextApplied;
+                    entry.Expected = expected;
+                    entry.Note = note;
+                    _dirty = true;
+                }
             }
         }
 
@@ -77,6 +88,13 @@ namespace STARGAZER_custom_chart
             var criticalProblems = new List<string>();
             lock (Gate)
             {
+                if (!_dirty)
+                {
+                    return;
+                }
+
+                _dirty = false;
+
                 if (_startupComplete)
                 {
                     foreach (string feature in CriticalFeatures.Keys)
@@ -245,7 +263,12 @@ namespace STARGAZER_custom_chart
                         break;
                 }
 
-                if (!string.Equals(previous, current, StringComparison.Ordinal))
+                bool preservePreviousMeta = metadata is null
+                    && previous is not null
+                    && GameVersionLogic.TryGetPart(previous, "meta") is { Length: > 0 } prevMeta
+                    && !string.Equals(prevMeta, "none", StringComparison.Ordinal);
+
+                if (!preservePreviousMeta && !string.Equals(previous, current, StringComparison.Ordinal))
                 {
                     Directory.CreateDirectory(CustomConfig.FolderPath);
                     File.WriteAllText(stampPath, current);
@@ -262,7 +285,9 @@ namespace STARGAZER_custom_chart
         {
             try
             {
-                foreach (string dataDir in Directory.GetDirectories(gameDir, "*_Data"))
+                string[] dataDirs = Directory.GetDirectories(gameDir, "*_Data");
+                Array.Sort(dataDirs, StringComparer.OrdinalIgnoreCase);
+                foreach (string dataDir in dataDirs)
                 {
                     string path = Path.Combine(dataDir, "il2cpp_data", "Metadata", "global-metadata.dat");
                     if (File.Exists(path))
@@ -298,7 +323,12 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                string acf = File.ReadAllText(acfPath);
+                string acf;
+                using (var acfStream = new FileStream(acfPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var acfReader = new StreamReader(acfStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
+                {
+                    acf = acfReader.ReadToEnd();
+                }
                 string? buildId = GameVersionLogic.TryReadAcfValue(acf, "buildid");
                 string? targetBuildId = GameVersionLogic.TryReadAcfValue(acf, "TargetBuildID");
                 string? autoUpdate = GameVersionLogic.TryReadAcfValue(acf, "AutoUpdateBehavior");
@@ -312,7 +342,7 @@ namespace STARGAZER_custom_chart
                         break;
                     case SteamBuildState.Different:
                         MelonLogger.Warning($"[Health] Steam BuildID {buildId} 가 고정 빌드 {GameVersionLogic.PinnedSteamBuildId} 와 다릅니다. "
-                            + "훅 대상이 바뀌었을 수 있으니 [Health] 요약과 AGENTS.md 의 '게임 업데이트 대응 체크리스트'를 확인하세요.");
+                            + "훅 대상이 바뀌었을 수 있으니 [Health] 요약과 docs/handover/build-and-deploy.md 의 '게임 업데이트 대응 체크리스트'를 확인하세요.");
                         break;
                 }
 
