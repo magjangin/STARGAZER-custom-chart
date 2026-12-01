@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
@@ -52,11 +53,36 @@ namespace STARGAZER_custom_chart
                 return true;
             }
 
+            [ThreadStatic]
+            private static int _noteMotionCallDepth;
+
             private static IEnumerable<MethodBase> TargetMethods() => ResolvedTargets;
 
-            private static void Prefix(object? __instance) => RestoreNoteBasePosition(__instance);
+            private static void Prefix(object? __instance)
+            {
+                if (_noteMotionCallDepth++ == 0)
+                {
+                    RestoreNoteBasePosition(__instance);
+                }
+            }
 
-            private static void Postfix(object? __instance, float __0) => ApplyNoteMotion(__instance, __0);
+            private static void Postfix(object? __instance, float __0)
+            {
+                if (_noteMotionCallDepth == 1)
+                {
+                    ApplyNoteMotion(__instance, __0);
+                }
+            }
+
+            private static Exception? Finalizer(Exception? __exception)
+            {
+                if (_noteMotionCallDepth > 0)
+                {
+                    _noteMotionCallDepth--;
+                }
+
+                return __exception;
+            }
         }
     }
 }

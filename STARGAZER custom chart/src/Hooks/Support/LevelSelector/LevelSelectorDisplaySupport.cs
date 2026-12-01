@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using MelonLoader;
+using UnityEngine;
 
 namespace STARGAZER_custom_chart
 {
@@ -27,19 +29,46 @@ namespace STARGAZER_custom_chart
         private static readonly HashSet<int> LoggedLevelDisplayCounts = new HashSet<int>();
         private static readonly HashSet<int> LoggedFocusedLevelDisplayCounts = new HashSet<int>();
 
-        // TryGetMemberByType의 params 후보 배열을 호출마다 만들지 않도록 커서 이동 경로의 후보를 정적으로 둔다.
+        // TryGetMemberByType의 params 후보 배열을 호출마다 만들지 않도록 후보를 정적으로 둔다.
         private static readonly string[] FocusedCurrentTrackNames = { "currentTrack", "CurrentFocused", "selectedTrack", "focusedTrack" };
         private static readonly string[] FocusedLevelUnitListNames = { "levelItems", "LevelItems", "_levelItems", "levels", "Levels" };
         private static readonly string[] LevelUnitTargetLevelNames = { "targetLevel", "TargetLevel", "level", "Level" };
         private static readonly string[] LevelSelectorLevelsNames = { "levels", "Levels", "_levels", "levelItems", "LevelItems" };
         private static readonly string[] SelectionLevelItemNames = { "item", "Item", "_item", "levelItem", "LevelItem" };
+        private static readonly string[] PlayCurrentLevelTextNames = { "levelText", "LevelText" };
+        private static readonly string[] ResultPlayDataNames = { "PlayData", "playData" };
+        private static readonly string[] ResultPlayTrackNames = { "PlayTrack", "playTrack" };
+        private static readonly string[] ResultPlayLevelNames = { "PlayLevel", "playLevel" };
+        private static readonly Type[] SingleStringParamTypes = { typeof(string) };
+
+        [ThreadStatic]
+        private static bool _isApplyingLevelSelectorDisplay;
+        private static IntPtr _lastFocusedViewerPtr;
+        private static IntPtr _lastFocusedTrackPtr;
+        private static int _lastFocusedViewerFrame = -1;
+
+        private static bool IsKnownLevelKey(string? key) =>
+            !string.IsNullOrEmpty(key)
+            && (string.Equals(key, "Cosmic", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, "Stellar", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, "Void", StringComparison.OrdinalIgnoreCase));
 
         private static void HandleLevelSelectorRefresh(object? instance)
         {
-            // 게임이 표시를 다시 채운 뒤 불리는 훅에서 매번 재적용한다.
-            if (LevelSelectorAlbum is not null)
+            if (_isApplyingLevelSelectorDisplay || LevelSelectorAlbum is null)
             {
+                return;
+            }
+
+            _isApplyingLevelSelectorDisplay = true;
+            try
+            {
+                // 게임이 표시를 다시 채운 뒤 불리는 훅에서 매번 재적용한다.
                 ApplyCustomLevelDisplay(instance);
+            }
+            finally
+            {
+                _isApplyingLevelSelectorDisplay = false;
             }
         }
 
@@ -88,7 +117,7 @@ namespace STARGAZER_custom_chart
                     // 포인터성 정수가 나온다(실측: 847634592). LevelItem의 오브젝트 이름이
                     // "Cosmic"/"Stellar"/"Void"로 정확히 들어있어 그걸 키로 쓰고, 실패 시 순서로 폴백한다.
                     string? levelKey = TryGetMemberValue(levelItem, levelItem.GetType(), "name")?.ToString()?.Trim();
-                    if (levelKey is null || !info.Levels.ContainsKey(levelKey))
+                    if (!IsKnownLevelKey(levelKey) && (levelKey is null || !info.Levels.ContainsKey(levelKey)))
                     {
                         levelKey = seen < LevelOrderFallback.Length ? LevelOrderFallback[seen] : null;
                     }
@@ -126,22 +155,47 @@ namespace STARGAZER_custom_chart
         // 곡 선택 화면(SELECT MUSIC)의 COSMIC/STELLAR/VOID 배지는 LevelSelector가 아니라
         // FocusedTrackViewer가 그린다. LevelUnit.Set(string)이 게임 자체 세터라 그대로 호출한다.
         // 호출 지점은 FocusedTrackViewerProbe의 Postfix(이미 SetTrack/Refresh 전부 후킹 중이고 안정적).
-        private static void ApplyCustomLevelDisplayToFocusedViewer(object viewer)
+        private static void ApplyCustomLevelDisplayToFocusedViewer(object viewer, bool allowSameFrameSkip = false)
         {
             try
             {
                 object? currentTrack = TryGetMemberByType(viewer, "ITrackData", FocusedCurrentTrackNames);
-                CustomAlbum? album = TryGetAlbumForTrack(currentTrack);
+                CustomAlbum? album = currentTrack is not null ? TryGetAlbumForTrack(currentTrack) : null;
 
                 // 난이도 선택 화면(LevelSelector)은 지금 포커스된 곡으로만 열리므로, 여기서 확정된 판정을
                 // 그대로 재사용한다. LevelSelector.SetTrack은 실제로 호출되지 않아 신뢰할 수 없었다.
-                LevelSelectorAlbum = album;
+                if (currentTrack is not null)
+                {
+                    LevelSelectorAlbum = album;
+                }
+                else
+                {
+                    album = LevelSelectorAlbum;
+                }
 
                 CustomTrackInfo? info = album?.Info;
                 if (info is null || info.Levels.Count == 0)
                 {
                     return;
                 }
+
+                // FetchJacketImage/LoadPreviewBGM 같은 보조 콜백이 같은 프레임에 연달아 불릴 때만 중복 UI 세팅을 건너뛴다.
+                // SetTrack/Refresh는 게임이 방금 텍스트를 덮어썼을 수 있으므로 동일 프레임이어도 항상 재적용한다.
+                IntPtr viewerPtr = TryGetIl2CppPointer(viewer);
+                IntPtr trackPtr = currentTrack is null ? IntPtr.Zero : TryGetIl2CppPointer(currentTrack);
+                int frame = Time.frameCount;
+                if (allowSameFrameSkip
+                    && viewerPtr != IntPtr.Zero
+                    && viewerPtr == _lastFocusedViewerPtr
+                    && trackPtr == _lastFocusedTrackPtr
+                    && frame == _lastFocusedViewerFrame)
+                {
+                    return;
+                }
+
+                _lastFocusedViewerPtr = viewerPtr;
+                _lastFocusedTrackPtr = trackPtr;
+                _lastFocusedViewerFrame = frame;
 
                 object? levelUnits = TryGetMemberByType(viewer, "List<LevelUnit>", FocusedLevelUnitListNames);
                 if (levelUnits is null)
@@ -159,12 +213,12 @@ namespace STARGAZER_custom_chart
                     }
 
                     string? levelKey = TryGetMemberByType(levelUnit, "ELevels", LevelUnitTargetLevelNames)?.ToString();
-                    if (levelKey is null || !info.Levels.ContainsKey(levelKey))
+                    if (!IsKnownLevelKey(levelKey) && (levelKey is null || !info.Levels.ContainsKey(levelKey)))
                     {
                         levelKey = TryGetMemberValue(levelUnit, levelUnit.GetType(), "name")?.ToString()?.Trim();
                     }
 
-                    if (levelKey is null || !info.Levels.ContainsKey(levelKey))
+                    if (!IsKnownLevelKey(levelKey) && (levelKey is null || !info.Levels.ContainsKey(levelKey)))
                     {
                         levelKey = seen < LevelOrderFallback.Length ? LevelOrderFallback[seen] : null;
                     }
@@ -199,13 +253,9 @@ namespace STARGAZER_custom_chart
         private static readonly string[] LevelItemSetterCandidates = { "FetchLevelText", "SetLevelText", "Set", "SetText" };
         private static readonly string[] TextProviderSetterCandidates = { "DoTextSetter", "SetText", "Set" };
 
-        private static MethodInfo? _cachedLevelUnitSetMethod;
-        private static Type? _cachedLevelUnitType;
-        private static MethodInfo? _cachedFetchLevelTextMethod;
-        private static Type? _cachedLevelItemType;
-        private static MethodInfo? _cachedDoTextSetterMethod;
-        private static PropertyInfo? _cachedTextProviderTextProp;
-        private static Type? _cachedTextProviderType;
+        private static readonly ConcurrentDictionary<Type, MethodInfo?> LevelUnitSetterCache = new();
+        private static readonly ConcurrentDictionary<Type, MethodInfo?> LevelItemSetterCache = new();
+        private static readonly ConcurrentDictionary<Type, (MethodInfo? Setter, PropertyInfo? TextProp)> TextProviderSetterCache = new();
 
         // 곡 선택 커서 이동마다 불리는 UI 세터 호출에서 매번 object[1]을 할당하지 않도록 재사용한다(메인 스레드 전용).
         private static readonly object?[] LevelDisplayArgBuffer = new object?[1];
@@ -226,12 +276,20 @@ namespace STARGAZER_custom_chart
         private static MethodInfo? ResolveSingleStringSetterMethod(Type type, IReadOnlyList<string> candidates)
         {
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            Type[] stringParam = { typeof(string) };
 
             for (int i = 0; i < candidates.Count; i++)
             {
                 string candidate = candidates[i];
-                MethodInfo? found = type.GetMethod(candidate, flags, null, stringParam, null);
+                MethodInfo? found;
+                try
+                {
+                    found = type.GetMethod(candidate, flags, null, SingleStringParamTypes, null);
+                }
+                catch (AmbiguousMatchException)
+                {
+                    found = type.GetMethod(candidate, flags | BindingFlags.DeclaredOnly, null, SingleStringParamTypes, null);
+                }
+
                 if (found is not null)
                 {
                     if (i > 0 && LogOnce($"setter.resolve.{type.FullName}.{candidates[0]}"))
@@ -246,23 +304,33 @@ namespace STARGAZER_custom_chart
             return null;
         }
 
+        private static PropertyInfo? ResolvePropertySafe(Type type, string name, BindingFlags flags)
+        {
+            try
+            {
+                return type.GetProperty(name, flags);
+            }
+            catch (AmbiguousMatchException)
+            {
+                return type.GetProperty(name, flags | BindingFlags.DeclaredOnly);
+            }
+        }
+
         private static bool TryInvokeLevelUnitSet(object levelUnit, string levelValue)
         {
             try
             {
                 Type type = levelUnit.GetType();
-                if (_cachedLevelUnitType != type)
-                {
-                    _cachedLevelUnitType = type;
-                    _cachedLevelUnitSetMethod = ResolveSingleStringSetterMethod(type, LevelUnitSetterCandidates);
-                }
+                MethodInfo? setter = LevelUnitSetterCache.GetOrAdd(
+                    type,
+                    static t => ResolveSingleStringSetterMethod(t, LevelUnitSetterCandidates));
 
-                if (_cachedLevelUnitSetMethod is null)
+                if (setter is null)
                 {
                     return false;
                 }
 
-                InvokeSingleStringSetter(_cachedLevelUnitSetMethod, levelUnit, levelValue);
+                InvokeSingleStringSetter(setter, levelUnit, levelValue);
                 return true;
             }
             catch (Exception ex)
@@ -293,7 +361,7 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                object? levelText = TryGetMemberByType(viewer, "TextProvider", "levelText", "LevelText");
+                object? levelText = TryGetMemberByType(viewer, "TextProvider", PlayCurrentLevelTextNames);
                 if (levelText is null)
                 {
                     return;
@@ -315,19 +383,18 @@ namespace STARGAZER_custom_chart
         {
             Type type = textProvider.GetType();
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            if (_cachedTextProviderType != type)
-            {
-                _cachedTextProviderType = type;
-                _cachedDoTextSetterMethod = ResolveSingleStringSetterMethod(type, TextProviderSetterCandidates);
-                _cachedTextProviderTextProp = type.GetProperty("Text", flags) ?? type.GetProperty("text", flags);
-            }
+            (MethodInfo? setter, PropertyInfo? textProp) = TextProviderSetterCache.GetOrAdd(
+                type,
+                static t => (
+                    ResolveSingleStringSetterMethod(t, TextProviderSetterCandidates),
+                    ResolvePropertySafe(t, "Text", flags) ?? ResolvePropertySafe(t, "text", flags)));
 
             // textChain까지 전파하는 게임 자체 세터를 우선 사용한다.
             try
             {
-                if (_cachedDoTextSetterMethod is not null)
+                if (setter is not null)
                 {
-                    InvokeSingleStringSetter(_cachedDoTextSetterMethod, textProvider, value);
+                    InvokeSingleStringSetter(setter, textProvider, value);
                     return true;
                 }
             }
@@ -341,9 +408,9 @@ namespace STARGAZER_custom_chart
 
             try
             {
-                if (_cachedTextProviderTextProp is not null && _cachedTextProviderTextProp.CanWrite)
+                if (textProp is not null && textProp.CanWrite)
                 {
-                    _cachedTextProviderTextProp.SetValue(textProvider, value);
+                    textProp.SetValue(textProvider, value);
                     return true;
                 }
             }
@@ -370,24 +437,25 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                object? playData = TryGetMemberByType(resultData, "TravelArgs", "PlayData", "playData");
-                object? playTrack = playData is null ? null : TryGetMemberByType(playData, "ITrackData", "PlayTrack", "playTrack");
-                CustomAlbum? album = (playTrack is not null ? TryGetAlbumForTrack(playTrack) : null)
-                    ?? (IsCustomChartPlayActive ? CurrentPlayAlbum : null);
+                object? playData = TryGetMemberByType(resultData, "TravelArgs", ResultPlayDataNames);
+                object? playTrack = playData is null ? null : TryGetMemberByType(playData, "ITrackData", ResultPlayTrackNames);
+                CustomAlbum? album = playTrack is not null
+                    ? TryGetAlbumForTrack(playTrack)
+                    : (IsCustomChartPlayActive ? CurrentPlayAlbum : null);
                 CustomTrackInfo? info = album?.Info;
                 if (info is null || info.Levels.Count == 0)
                 {
                     return;
                 }
 
-                string? levelKey = (playData is not null ? TryGetMemberByType(playData, "ELevels", "PlayLevel", "playLevel")?.ToString() : null)
+                string? levelKey = (playData is not null ? TryGetMemberByType(playData, "ELevels", ResultPlayLevelNames)?.ToString() : null)
                     ?? CustomChartPlayLevelKey;
                 if (levelKey is null || !info.Levels.TryGetValue(levelKey, out string? levelValue))
                 {
                     return;
                 }
 
-                object? levelItem = TryGetMemberByType(instance, "LevelItem", "levelText", "LevelText");
+                object? levelItem = TryGetMemberByType(instance, "LevelItem", PlayCurrentLevelTextNames);
                 if (levelItem is null)
                 {
                     MelonLogger.Warning("[CustomLevel][Result] PlayInfoViewer.levelText를 찾지 못했습니다.");
@@ -410,18 +478,16 @@ namespace STARGAZER_custom_chart
             try
             {
                 Type type = levelItem.GetType();
-                if (_cachedLevelItemType != type)
-                {
-                    _cachedLevelItemType = type;
-                    _cachedFetchLevelTextMethod = ResolveSingleStringSetterMethod(type, LevelItemSetterCandidates);
-                }
+                MethodInfo? setter = LevelItemSetterCache.GetOrAdd(
+                    type,
+                    static t => ResolveSingleStringSetterMethod(t, LevelItemSetterCandidates));
 
-                if (_cachedFetchLevelTextMethod is null)
+                if (setter is null)
                 {
                     return false;
                 }
 
-                InvokeSingleStringSetter(_cachedFetchLevelTextMethod, levelItem, levelValue);
+                InvokeSingleStringSetter(setter, levelItem, levelValue);
                 return true;
             }
             catch (Exception ex)
