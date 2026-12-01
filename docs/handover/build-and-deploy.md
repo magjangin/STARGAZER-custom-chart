@@ -9,7 +9,8 @@
 
 - **솔루션 / 프로젝트**: `STARGAZER custom chart.slnx` / `STARGAZER custom chart/STARGAZER custom chart.csproj`
 - **테스트 프로젝트**: `STARGAZER custom chart.Tests/STARGAZER custom chart.Tests.csproj` (`net8.0` xUnit, 게임 DLL 불필요)
-- **타깃 프레임워크**: `.NET 6.0` (`net6.0`, 모드 본체) / `.NET 8.0` (`net8.0`, 단위 테스트)
+- **독립 도구 프로젝트** (`.slnx` 외부): `tools/bodycheck/bodycheck.csproj` (`net8.0`)
+- **타깃 프레임워크**: `.NET 6.0` (`net6.0`, 모드 본체) / `.NET 8.0` (`net8.0`, 단위 테스트·도구)
 - **빌드 및 테스트 명령**:
   ```powershell
   .\build.bat Release

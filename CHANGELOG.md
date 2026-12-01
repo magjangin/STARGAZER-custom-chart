@@ -2,6 +2,21 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.12] - 2026-12-01
+v1.2.11 이후 3차 전수 감사: 사운드/자켓/파일스탬프/노트 연출/난이도 UI 런타임 안정성 및 캐시 최적화, 빌드·릴리즈·리버스 엔지니어링 스크립트·CI 하드닝, 사용자 문서 정합성 완성입니다.
+
+- **런타임 서빙·노트 연출·UI 표시 안정성 및 성능 개선**:
+  - **`CustomBgmSupport`**: `LoadCustomAudioClipCoroutine`에서 `Uri`/요청 준비를 `try/finally` 내부로 옮겨 초기 실패 시에도 `CustomBgmLoadsInProgress`와 대기 콜백을 정리하도록 수정하고, `www`/`downloadHandler` 정리를 콜백 통지보다 앞서 수행하게 순서를 바로잡았다. 또한 최근 서빙 경로(`_lastServedBgmPath`/`_lastServedPreviewPath`)와 `LevelSelectorAlbum` 음원을 LRU 방출 보호 대상에 포함했고, `StartCustomBgmPreload`는 실제 시작/준비된 경우에만 카운트를 올리며, `CustomBgmLoaderPatch.Prefix`의 프리뷰 판별 캐시(`BgmTargetIsPreviewCache`) 및 `LoggedMissingBgmKeys` 튜플 집합으로 핫패스 락과 문자열 할당을 제거했다.
+  - **`CustomJacketSupport`**: 최근 서빙한 12개 자켓(`RecentServedJacketPaths`)을 LRU 방출에서 보호하고, 32MB 상한(`MaxJacketFileBytes`)·누락 파일 재검증·`Texture2D(..., mipChain: false)` 비밉맵 할당·일시적 `IOException`/`UnauthorizedAccessException` 실패 캐시 영구 고착 방지를 적용했으며, `LoggedServedJacketPaths` 키를 정규화된 `fullPath`로 통일했다.
+  - **`FileStampSupport`**: `File.Exists` 기반 존재 캐시로 디렉터리 오탐을 막고, `GetLastWriteTimeUtcFresh`/`ToServePath` 예외 격리 및 `..`/혼합 구분자 정규화, `StampRecheckTicks` 정적 캐시·역전 시각 방어·`MaxStampCacheEntries(1024)` 상한을 추가했다.
+  - **`NoteMotionSupport` / `NoteMotionPatches` / `ResetPlaySessionState`**: `ApplyNoteMotion`의 `RectTransform` null 검사를 Unity `== null`로 통일하고, 저속 노이즈(`|vx|+|vy| < 1`)의 레인 속도 덮어쓰기를 막았다. `NoteMotionPatches`에 `[ThreadStatic]` 재진입 깊이 가드(`_noteMotionCallDepth`) + `Finalizer`를 추가하고, `ResetPlaySessionState()`에서 `ResetNoteMotionState()`를 호출해 플레이 종료 시 `RectTransform` 참조가 남지 않게 했다.
+  - **`LevelSelectorDisplaySupport` / `FocusedTrackViewerProbe`**: `IsKnownLevelKey` 분리로 부분 난이도 앨범의 잘못된 순서 폴백 덮어쓰기를 방지하고, `HandleResultPlayInfoLevelDisplay`의 `playTrack` 존재 시 `CurrentPlayAlbum` 오폴백을 막았으며, `ApplyCustomLevelDisplayToFocusedViewer`에 보조 콜백(`FetchJacketImage`/`LoadPreviewBGM`) 전용 동일 프레임 디바운스·`HandleLevelSelectorRefresh` 재진입 가드·`ConcurrentDictionary` 세터 캐시·`AmbiguousMatchException` 방어·정적 후보 배열 추출을 적용했다.
+- **빌드·도구·스크립트·CI 하드닝**:
+  - `STARGAZER custom chart.csproj`(`CopiedFiles` 있을 때만 `[Deploy]` 출력), `STARGAZER custom chart.Tests.csproj`(`<LangVersion>latest</LangVersion>`), `build.bat`(강제 `taskkill` 제거·추가 인자 전달·미설정 `GamePath` 전달 방지), `tools/bodycheck/Program.cs`(CLI 플래그 검증·상대 경로 세그먼트 기반 `obj`/`bin` 필터), `tools/release.ps1`(오프라인 dry-run 시 `git fetch` 경고 폴백), `.github/workflows/test.yml`(`permissions`/`concurrency`)를 개선했다.
+  - `scripts/decompile.ps1`, `dump_il2cpp.ps1`, `disasm.ps1`, `slice.ps1`, `strip_bodies.py`에 `$ErrorActionPreference = 'Stop'`, `$LASTEXITCODE`/경로 검증, `IL2CPP_DUMPER`/`REA_TOOLS_DIR` 환경 변수 폴백, `decompiled/Directory.Build.props` 자동 생성을 추가했다.
+- **문서 정합성 완료**:
+  - `docs/GUIDE_CUSTOM_ALBUM.md`, `README.md`, `docs/handover/build-and-deploy.md`를 현행화했다.
+
 ## [1.2.11] - 2026-12-01
 v1.2.10 이후 2차 전수 감사: IL2CPP/리플렉션 업데이트 내성 전면 강화, 이중래퍼 메모리 누수 해소, BMS 주입 Expression 컴파일 고속화 및 Retry/멀티레이어 안전성 보강, `SafeTextReader` 대용량 LOH 할당 제거, 레퍼런스 문서 6종 현행화입니다.
 

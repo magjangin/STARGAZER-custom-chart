@@ -81,7 +81,14 @@ Write-Host "버전 $version (태그 $tag), csproj·AssemblyInfo.cs·CHANGELOG �
 
 # ---------------------------------------------------------------- 2. git 상태 (게시할 때만 강제)
 Step 'git 상태 확인'
-Invoke-Native 'git fetch' git @('fetch', 'origin', '--tags', '--quiet')
+if ($Publish) {
+    Invoke-Native 'git fetch' git @('fetch', 'origin', '--tags', '--quiet')
+} else {
+    git fetch origin --tags --quiet 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning 'git fetch origin 실패 (오프라인 dry-run으로 계속합니다).'
+    }
+}
 $dirty = git status --porcelain
 $branch = (git rev-parse --abbrev-ref HEAD).Trim()
 $head = (git rev-parse HEAD).Trim()

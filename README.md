@@ -61,7 +61,7 @@ STARGAZER custom chart/
 ├── README.md                            # 본 문서
 ├── build.bat                            # 모드 빌드 및 Mods 폴더 배포 스크립트
 ├── tools/
-│   ├── bodycheck/                       # 게임 DLL 없이 모드 본체 net6 컴파일 검사 (CI)
+│   ├── bodycheck/                       # 게임 DLL 없이 모드 본체 net6 컴파일 검사 (CI, 독립 프로젝트)
 │   └── release.ps1                      # 릴리즈: 버전 확인·빌드·테스트·zip·태그·GitHub 릴리즈
 ├── scripts/
 │   ├── dump_il2cpp.ps1                  # Il2CppDumper 자동 실행
@@ -88,12 +88,12 @@ STARGAZER custom chart/
 
 ## 🛠️ 개발 및 빌드 환경 (Development Environment)
 
-* **언어 및 프레임워크**: C# / .NET 6.0
+* **언어 및 프레임워크**: C# / .NET 6.0 (모드 본체) · .NET 8.0 (단위 테스트·`bodycheck`)
 * **모딩 툴**: MelonLoader, HarmonyLib
 * **타겟 플랫폼**: PC Steam (Sixtar Gate: STARGAZER, IL2CPP)
 
 ### 💻 빌드 및 배포 방법
-1. Visual Studio를 통해 `STARGAZER custom chart.slnx` 솔루션을 열거나 루트의 `build.bat`를 실행합니다.
+1. Visual Studio를 통해 `STARGAZER custom chart.slnx` 솔루션을 열거나 루트의 `build.bat`를 실행합니다. (`tools/bodycheck`는 독립 프로젝트라 필요 시 별도 빌드/실행합니다.)
 2. 빌드 후 `STARGAZER custom chart.csproj`의 배포 타깃이 게임 디렉토리 내 `Mods/` 폴더로 DLL을 자동 복사합니다.
 3. 게임 의존성이 없는 단위 테스트는 `dotnet test "STARGAZER custom chart.Tests/STARGAZER custom chart.Tests.csproj"`로 실행할 수 있습니다.
 4. 게임 DLL 없이 모드 본체가 net6.0으로 컴파일되는지는 `dotnet run --project tools/bodycheck -c Release`로 봅니다(CI에서도 실행).
