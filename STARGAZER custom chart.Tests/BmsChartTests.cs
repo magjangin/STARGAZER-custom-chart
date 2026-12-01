@@ -379,5 +379,89 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(120.0, chart.Measures[0].Bpm);
             Assert.Equal(150.0, chart.Measures[1].Bpm);
         }
+
+        [Fact]
+        public void TryParse_RejectsNonFiniteBpmAndRatio_AndClampsTinyFraction()
+        {
+            string path = WriteBms("nonfinite_and_tiny.bms", string.Join("\n",
+                "#BPM Infinity",
+                "#BPM01 NaN",
+                "#WAV01 tap.wav",
+                "#00002:Infinity",
+                "#00102:0.001",
+                "#00116:01"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Equal(120.0, chart!.Bpm);
+            Assert.Equal(1.0, chart.Measures[0].LengthRatio);
+            Assert.Equal(0.001, chart.Measures[1].LengthRatio, 6);
+
+            (int tinyNum, int tinyDenom) = BmsChart.ToFraction(0.001);
+            Assert.Equal((1, 192), (tinyNum, tinyDenom));
+            Assert.Equal((1, 1), BmsChart.ToFraction(double.PositiveInfinity));
+            Assert.Equal((1, 1), BmsChart.ToFraction(-1.0));
+        }
+
+        [Fact]
+        public void TryParse_IgnoresWavCmdPrefixAndNonPlayableChannels()
+        {
+            string path = WriteBms("wavcmd_and_bga.bms", string.Join("\n",
+                "#BPM 140",
+                "#WAV01 tap.wav",
+                "#WAVCMD 00 01 60",
+                "#00016:0100",
+                "#09904:01",
+                "#09931:01"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            // #WAVCMD가 3자리 확장 포맷으로 오판되지 않아 2자리 노트가 정상 파싱되고,
+            // 마디 99의 BGA(04)/비가시(31) 채널이 꼬리 빈 마디를 부풀리지 않아야 한다.
+            Assert.Single(chart!.Measures);
+            Assert.Single(chart.Measures[0].Notes);
+        }
+
+        [Fact]
+        public void TryParse_BgaOnlyChart_ReturnsNoMeasures()
+        {
+            string path = WriteBms("bga_only.bms", string.Join("\n",
+                "#BPM 140",
+                "#WAV01 bg.bmp",
+                "#00004:01",
+                "#00031:01"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Empty(chart!.Measures);
+        }
+
+        [Fact]
+        public void TryParse_ExtendedChartWith2DigitChannel08_ParsesSixCharLineAsTwoDigitSlots()
+        {
+            string path = WriteBms("ext_2digit_ch08.bms", string.Join("\n",
+                "#BPM 120",
+                "#BPM01 180",
+                "#BPM02 210",
+                "#WAV001 tap.wav",
+                "#00008:010002",
+                "#00016:001"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Single(chart!.Measures);
+            Assert.Equal(210.0, chart.Measures[0].Bpm);
+        }
+
+        [Fact]
+        public void TryGetOrParse_InvalidPath_ReturnsNullWithoutThrowing()
+        {
+            Assert.Null(BmsChart.TryGetOrParse(string.Empty));
+            Assert.Null(BmsChart.TryGetOrParse("bad\0path.bms"));
+        }
     }
 }

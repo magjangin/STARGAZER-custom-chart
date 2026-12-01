@@ -90,5 +90,36 @@ namespace STARGAZER_custom_chart.Tests
             Assert.EndsWith("음원.ogg", album.MusicPath);
             Assert.EndsWith("미리듣기.ogg", album.PreviewPath);
         }
+
+        [Fact]
+        public void TryLoad_DoesNotPickPreviewOggAsMainMusicWhenNonStandardMp3Exists()
+        {
+            File.WriteAllText(Path.Combine(_tempDir, "preview.ogg"), "preview");
+            File.WriteAllText(Path.Combine(_tempDir, "custom_audio_file.mp3"), "music");
+            File.WriteAllText(Path.Combine(_tempDir, "자켓.jpg"), "jacket");
+            File.WriteAllText(Path.Combine(_tempDir, "chart.bms"), "#BPM 120");
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.EndsWith("custom_audio_file.mp3", album!.MusicPath);
+            Assert.EndsWith("preview.ogg", album.PreviewPath);
+            Assert.EndsWith("자켓.jpg", album.JacketPath);
+        }
+
+        [Fact]
+        public void TryLoad_SingleOversizedLevelBms_DoesNotEmitDuplicateSizeWarning()
+        {
+            string bmsPath = Path.Combine(_tempDir, "stellar.bms");
+            using (var stream = new FileStream(bmsPath, FileMode.Create, FileAccess.Write))
+            {
+                stream.SetLength(SafeTextReader.MaxTextFileBytes + 1);
+            }
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.Equal(1, System.Linq.Enumerable.Count(album!.Warnings, w => w.Contains("상한")));
+        }
     }
 }

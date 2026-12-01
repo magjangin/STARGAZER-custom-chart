@@ -34,9 +34,10 @@ namespace STARGAZER_custom_chart
 
         private static void Emit(bool isWarning, string message)
         {
+            Action<string>? sink;
             lock (PendingLogsLock)
             {
-                Action<string>? sink = isWarning ? _logWarningSink : _logInfoSink;
+                sink = isWarning ? _logWarningSink : _logInfoSink;
                 if (sink is null)
                 {
                     // 상한: 로거가 끝내 안 붙는 환경(단위 테스트)에서 무한히 쌓이지 않게.
@@ -47,38 +48,46 @@ namespace STARGAZER_custom_chart
 
                     return;
                 }
-
-                sink(message);
             }
+
+            sink(message);
         }
 
         internal static void AttachLogger(Action<string> info, Action<string> warning)
         {
+            List<(bool IsWarning, string Message)>? flushed;
             lock (PendingLogsLock)
             {
                 _logInfoSink = info;
                 _logWarningSink = warning;
-                if (_pendingLogs is null)
-                {
-                    return;
-                }
-
-                foreach ((bool isWarning, string message) in _pendingLogs)
-                {
-                    (isWarning ? warning : info)(message);
-                }
-
+                flushed = _pendingLogs;
                 _pendingLogs = null;
+            }
+
+            if (flushed is null)
+            {
+                return;
+            }
+
+            foreach ((bool isWarning, string message) in flushed)
+            {
+                (isWarning ? warning : info)(message);
             }
         }
 
         // MelonLoader 0.7(net6)에서는 AppDomain.BaseDirectory가 빈 문자열이므로 ModEntry에서
         // HookHealth.ResolveGameDirectory로 연결한다. 연결 전에 읽혀도 절대 경로가 되도록 현재 디렉터리로 폴백한다
         // (게임은 게임 폴더를 작업 디렉터리로 시작한다). xUnit 테스트는 LoadFromFolder로 폴더를 직접 넘긴다.
-        internal static Func<string> ResolveBaseDirectory = () =>
+        private static volatile Func<string> _resolveBaseDirectory = () =>
             string.IsNullOrWhiteSpace(AppDomain.CurrentDomain.BaseDirectory)
                 ? Environment.CurrentDirectory
                 : AppDomain.CurrentDomain.BaseDirectory;
+
+        internal static Func<string> ResolveBaseDirectory
+        {
+            get => _resolveBaseDirectory;
+            set => _resolveBaseDirectory = value ?? throw new ArgumentNullException(nameof(value));
+        }
 
         // 파일 생성·누락 항목 추가·기본값 조회가 모두 이 단일 정의를 사용한다.
         private static readonly ConfigEntry[] Entries =
@@ -221,9 +230,16 @@ namespace STARGAZER_custom_chart
                     LogInfo($"[Config] 기본 설정 파일을 만들었습니다: {filePath}");
                 }
 
-                Dictionary<string, string> values = ParseFile(filePath);
-                WarnUnknownKeys(values.Keys);
-                AppendMissingEntries(filePath, values);
+                if (SafeTextReader.IsTooLarge(filePath))
+                {
+                    LogWarning($"[Config] 설정 파일 크기가 상한({SafeTextReader.MaxTextFileBytes / (1024 * 1024)}MB)을 넘어 읽지 않고 기본값을 사용합니다: {filePath}");
+                    return settings;
+                }
+
+                var presentKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                Dictionary<string, string> values = ParseFile(filePath, presentKeys);
+                WarnUnknownKeys(presentKeys);
+                AppendMissingEntries(filePath, presentKeys);
 
                 settings.AutoPlay = ReadBool(values, "autoplay", settings.AutoPlay);
                 settings.AllPerfect = ReadBool(values, "AllPerfect", settings.AllPerfect);
@@ -246,8 +262,8 @@ namespace STARGAZER_custom_chart
                 settings.FocusedHarmonyInvocationLogging = ReadBool(values, "FocusedHarmonyInvocationLogging", settings.FocusedHarmonyInvocationLogging);
                 settings.RuntimeProbeLogging = ReadBool(values, "RuntimeProbeLogging", settings.RuntimeProbeLogging);
                 settings.TrackSelectorVerboseLogging = ReadBool(values, "TrackSelectorVerboseLogging", settings.TrackSelectorVerboseLogging);
-                settings.BgmCacheMaxEntries = Math.Max(0, ReadInt(values, "BgmCacheMaxEntries", settings.BgmCacheMaxEntries));
-                settings.JacketCacheMaxEntries = Math.Max(0, ReadInt(values, "JacketCacheMaxEntries", settings.JacketCacheMaxEntries));
+                settings.BgmCacheMaxEntries = ReadNonNegativeCacheLimit(values, "BgmCacheMaxEntries", settings.BgmCacheMaxEntries);
+                settings.JacketCacheMaxEntries = ReadNonNegativeCacheLimit(values, "JacketCacheMaxEntries", settings.JacketCacheMaxEntries);
 
                 LogInfo($"[Config] autoplay={settings.AutoPlay} AllPerfect={settings.AllPerfect}(customOnly={settings.AllPerfectCustomOnly}) UnlockAll={settings.UnlockAll}");
                 LogInfo($"[Config] NoteSway={settings.NoteSway} amplitude={settings.NoteSwayAmplitude} speed={settings.NoteSwaySpeed} damping={settings.NoteSwayDamping}/{settings.NoteSwayDampingTime}s");
@@ -453,12 +469,12 @@ namespace STARGAZER_custom_chart
         }
 
         // 모드를 업데이트해서 설정이 늘어나도 사용자가 파일을 지웠다 다시 만들지 않아도 되게 한다.
-        private static void AppendMissingEntries(string filePath, Dictionary<string, string> values)
+        private static void AppendMissingEntries(string filePath, HashSet<string> presentKeys)
         {
             var missing = new List<ConfigEntry>();
             foreach (ConfigEntry entry in Entries)
             {
-                if (!values.ContainsKey(entry.Key))
+                if (!presentKeys.Contains(entry.Key))
                 {
                     missing.Add(entry);
                 }
@@ -474,7 +490,7 @@ namespace STARGAZER_custom_chart
             AppendEntries(builder, missing);
             foreach (ConfigEntry entry in missing)
             {
-                values[entry.Key] = entry.DefaultValue;
+                presentKeys.Add(entry.Key);
             }
 
             try
@@ -507,18 +523,44 @@ namespace STARGAZER_custom_chart
 
         private static bool EndsWithNewLine(string path, Encoding encoding)
         {
-            string existing = File.ReadAllText(path, encoding);
-            if (existing.Length == 0)
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            long length = stream.Length;
+            if (length == 0)
             {
                 return true;
             }
 
-            char last = existing[existing.Length - 1];
-            return last == '\n' || last == '\r';
+            int tailCount = encoding.CodePage is 1200 or 1201 ? 2 : 1;
+            if (length < tailCount)
+            {
+                return false;
+            }
+
+            stream.Seek(-tailCount, SeekOrigin.End);
+            Span<byte> tail = stackalloc byte[2];
+            int read = stream.Read(tail.Slice(0, tailCount));
+            if (read < tailCount)
+            {
+                return false;
+            }
+
+            if (encoding.CodePage == 1200)
+            {
+                char ch = (char)(tail[0] | (tail[1] << 8));
+                return ch == '\n' || ch == '\r';
+            }
+
+            if (encoding.CodePage == 1201)
+            {
+                char ch = (char)((tail[0] << 8) | tail[1]);
+                return ch == '\n' || ch == '\r';
+            }
+
+            return tail[0] == (byte)'\n' || tail[0] == (byte)'\r';
         }
 
         private static readonly char[] ConfigSeparators = { '=', ':' };
-        private static Dictionary<string, string> ParseFile(string path)
+        private static Dictionary<string, string> ParseFile(string path, HashSet<string> presentKeys)
         {
             var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -531,20 +573,43 @@ namespace STARGAZER_custom_chart
                 }
 
                 int sepIndex = line.IndexOfAny(ConfigSeparators);
-                if (sepIndex <= 0 || sepIndex >= line.Length - 1)
+                if (sepIndex <= 0)
                 {
                     continue;
                 }
 
                 string key = line.Substring(0, sepIndex).Trim();
+                if (key.Length == 0)
+                {
+                    continue;
+                }
+
+                presentKeys.Add(key);
+                if (sepIndex >= line.Length - 1)
+                {
+                    continue;
+                }
+
                 string value = line.Substring(sepIndex + 1).Trim();
-                if (key.Length > 0 && value.Length > 0)
+                if (value.Length > 0)
                 {
                     result[key] = value;
                 }
             }
 
             return result;
+        }
+
+        private static int ReadNonNegativeCacheLimit(Dictionary<string, string> values, string key, int fallback)
+        {
+            int parsed = ReadInt(values, key, fallback);
+            if (parsed < 0)
+            {
+                LogWarning($"[Config] {key} 값은 0 이상이어야 합니다(0=무제한). 음수({parsed})는 무시하고 기본값({fallback})을 씁니다.");
+                return fallback;
+            }
+
+            return parsed;
         }
 
         private static int ReadInt(Dictionary<string, string> values, string key, int fallback)

@@ -5,8 +5,6 @@
 
 ---
 
----
-
 ## 1. 대상 게임 버전 & 영구 보존 (Game Environment & Preservation)
 
 - **게임 명칭**: 식스타 게이트: 스타게이저 (Sixtar Gate: STARGAZER)
@@ -28,8 +26,6 @@
 
 ---
 
----
-
 ## 2. 게임 런타임 백엔드 & 디컴파일 분석 자산
 
 - **런타임 백엔드**: **Unity Il2Cpp (x64)** (`GameAssembly.dll`)
@@ -43,7 +39,7 @@
   - `scripts/dump_il2cpp.ps1`: 게임 바이너리 기반 Il2CppDumper 자동 실행
   - `scripts/disasm.ps1`: `il2cpp_asm.py` 기반 메서드/클래스 심볼 주석 어셈블리 덤프
   - `scripts/slice.ps1`: `pe_slice.py` 기반 REA/Ghidra 분석용 조각 PE 추출
-  - `scripts/decompile.ps1`: `Cpp2IL` / `ilspycmd` 추출 파이프라인
+  - `scripts/decompile.ps1`: `ilspycmd` + `strip_bodies.py` 시그니처 스켈레톤 추출 파이프라인
   - `scripts/strip_bodies.py`: 메서드 바디를 제거하고 `.cs` 시그니처 스켈레톤만 정제 추출하는 툴
   - 주요 분석 어셈블리:
     - `Assembly-CSharp.dll` (게임 코어 루프 및 UI)
@@ -53,13 +49,11 @@
 
 ---
 
----
-
-## 4. 핵심 후킹 타깃 시그니처 & 커스텀 파이프라인
+## 3. 핵심 후킹 타깃 시그니처 & 커스텀 파이프라인
 
 | 파이프라인 단계 | 타깃 클래스 / 메서드 | 후킹 유형 | 동작 및 구현 위치 |
 | :--- | :--- | :--- | :--- |
-| **곡 목록 주입** | `TrackSelector.Set(List<INNER_TrackData>)` | Prefix / Postfix | Starting Point 복제본 생성, `hwa/` 폴더 곡 주입, IntPtr 매핑 등록 (`TrackSelectorCollectionSupport.cs`) |
+| **곡 목록 주입** | `TrackSelector.Set(List<INNER_TrackData>)` | Postfix | Starting Point 복제본 생성, `hwa/` 폴더 곡 주입, IntPtr 매핑 등록 (`TrackSelectorHookSupport.cs` → `TrackSelectorCollectionSupport.cs`) |
 | **자켓 교체** | `INNER_TrackData.LoadJacketSprite(Action<Sprite>)` | Prefix | 커스텀 트랙 판정 시 `return false`로 원본 로딩 차단, 리플렉션 델리게이트 Invoke로 PNG 자켓 전달 |
 | **BGM 음원** | `INNER_TrackData.LoadBGMClip(Action<AudioClip>)` | Prefix | `UnityWebRequestMultimedia.GetAudioClip` 비동기 디코딩 및 메모리 캐싱 후 오디오 클립 주입 |
 | **프리뷰 음원** | `INNER_TrackData.LoadPreviewClip(Action<AudioClip>)` | Prefix | 프리뷰 전용 오디오 클립 주입 |
@@ -67,16 +61,14 @@
 | **공용 디스패처** | `PatchTargetSupport.InvocationPatchSpecs` 전체 | Prefix **또는** Postfix (`PatchSpec.Phase`) | `InvocationPatches.cs`가 단계별로 한쪽에만 걸고, `HookInvocationSupport.cs`의 `HookSite`(MethodBase별 1회 계산: `HookKind` + 로그 자격 + 스로틀)로 switch 디스패치. 핸들러 없는 로그 전용 훅은 두지 않는다 |
 | **난이도 표시 (선택 화면)** | `FocusedTrackViewer.SetTrack/Refresh/FetchJacketImage/LoadPreviewBGM` | Postfix (수동 Patch) | `FocusedTrackViewerProbe.cs`. 화이트리스트 4개만 건다(전 메서드 후킹 금지 — Dead End 9) |
 | **난이도 UI** | `FocusedTrackViewer`, `LevelSelector`, `CurrentTrackViewer`, `PlayInfoViewer` | Postfix | 게임 내부 문자열 변조 없이 각 화면의 텍스트 UI 컴포넌트 세터를 직접 호출하여 표시 오버라이드 |
-| **올 퍼펙트 판정** | `JudgementExtension.FromTimeDiffernce`<br>`JudgementExtension.TryJudgeHead`<br>`TravelPlayer.INNER_Result.BufferProcess`<br>`JudgementWidget.Watch` | Prefix / Postfix (수동 Patch) | 키 입력 타이밍에 상관없이 BLUESTAR 최고 판정 유도 및 점수/콤보 100% 반영 (`REFERENCE_ALL_PERFECT.md`). `AllPerfect=false`면 아예 패치하지 않음 |
+| **올 퍼펙트 판정** | `JudgementExtension.FromTimeDiffernce`<br>`JudgementExtension.TryJudgeHead`<br>`TravelPlayer.INNER_Result.BufferProcess`<br>`JudgementWidget.Watch` | Prefix / Postfix (수동 Patch) | 키 입력 타이밍에 상관없이 BLUESTAR 최고 판정 유도 및 점수/콤보 100% 반영 ([REFERENCE_ALL_PERFECT.md](docs/REFERENCE_ALL_PERFECT.md)). `AllPerfect=false`면 아예 패치하지 않음 |
 | **전곡 해금 (Unlock All)** | `TrackLoader.INNER_TrackData.get_IsUnlocked`<br>`TrackLoader.INNER_TrackData.get_LockType`<br>`TrackLoader.INNER_TrackData.get_UnlockCost`<br>`ITrackData.get_IsUnlocked`<br>`ITrackData.get_LockType`<br>`UserDataLoader.INNER_UnlockDataModule.IsUnlocked`<br>`UserDataLoader.INNER_CurrencyModule.GetVolts` | Prefix | 모든 트랙의 `IsUnlocked`를 `true`로, `LockType`을 `NONE`으로 고정하여 VOLT REQUIRED/DLC/어드벤처 잠금 및 자켓 자물쇠 UI를 제거하고 999,999 볼트 지급 (`TrackUnlockAllPatch.cs`) |
-
----
 
 ---
 
 ## 빌드 및 배포 요약
 
-- **출력 경로:** `H:\steam\steamapps\common\Sixtar Gate STARGAZER\Mods\STARGAZER_CustomChart.dll`
+- **출력 경로:** `H:\steam\steamapps\common\Sixtar Gate STARGAZER\Mods\STARGAZER custom chart.dll`
 - **빠른 빌드:** `dotnet build -c Release`
 - 전체 빌드/테스트/배포 스크립트 및 릴리즈 절차는 [docs/handover/build-and-deploy.md](docs/handover/build-and-deploy.md) 참고.
 
@@ -88,4 +80,4 @@
 |---|---|
 | [rationale.md](docs/handover/rationale.md) | Starting Point 클론 주입, IntPtr 매핑, Save Guard, 이중래퍼, 캐싱·다국어 설계를 볼 때 |
 | [dead-ends.md](docs/handover/dead-ends.md) | IL2CPP 람다 후킹, 에셋, Save Guard, 인코딩 등에서 막혔을 때 |
-| [build-and-deploy.md](docs/handover/build-and-deploy.md) | 전체 빌드·테스트·배포 체크리스트와 명령이 필요할 때 |
+| [build-and-deploy.md](docs/handover/build-and-deploy.md) | 전체 빌드·테스트·배포 체크리스트, 게임 업데이트 대응 체크리스트, 실기 스모크 테스트 절차, 빠른 트러블슈팅 맵이 필요할 때 |
