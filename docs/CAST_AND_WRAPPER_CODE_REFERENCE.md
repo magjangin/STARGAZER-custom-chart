@@ -59,11 +59,9 @@ STARGAZER의 게임 타입은 대부분 `Il2Cpp...` 네임스페이스 아래의
 처리 순서:
 
 1. 이미 `targetType.IsAssignableFrom(obj.GetType())`이면 원본을 그대로 반환합니다.
-2. 객체 타입에 generic `TryCast<T>()` 메서드가 있으면 `MakeGenericMethod(targetType)` 후 호출합니다.
-3. `TryCast<T>()`가 실패하면 `Pointer` 또는 `m_CachedPtr`을 읽고, 대상 타입의 `IntPtr` 생성자로 래퍼를 만듭니다.
-4. 모든 변환이 실패하면 현재 구현은 `null`이 아니라 원본 객체를 반환합니다.
-
-마지막 fallback이 원본 반환인 이유는 일부 IL2CPP 컬렉션/래퍼가 런타임 binder에서 자체적으로 허용되는 경우가 있기 때문입니다. 다만 삽입 실패는 `TryInsertAtStart`의 예외 처리에서 경고 로그로 확인해야 합니다.
+2. 객체 타입에 generic `TryCast<T>()` 메서드가 있으면 `MakeGenericMethod(targetType)` 후 호출해 그 결과를 바로 반환합니다(`TryCast<T>()`가 `null`을 반환하면 호환 불가 타입이므로 `IntPtr` 생성자로 강제 래핑하지 않음).
+3. `TryCast<T>()` 메서드 자체가 없는 경우에만 `Pointer` 또는 `m_CachedPtr`을 읽고, 대상 타입의 `IntPtr` 생성자로 래퍼를 만듭니다.
+4. 모든 변환이 실패하면 `null`을 반환하며, 호출부(`TryInsertAtStart`)는 경고 로그를 남기고 원본 객체를 폴백으로 사용합니다.
 
 ## 래퍼 생성과 복제
 
@@ -152,12 +150,12 @@ IL2CPP 래퍼 타입은 프로퍼티, 필드, getter 메서드 노출 방식이 
 
 - `Pointer`, `m_CachedPtr`, `pooledPtr`, `isWrapped`, `ObjectClass`는 일반 데이터 필드처럼 복사하지 마세요.
 - `IntPtr` 생성자 호출은 네이티브 훅이 아니라 기존 IL2CPP 객체를 가리키는 managed wrapper 재구성입니다.
-- `CastToType`의 최종 fallback은 현재 원본 객체 반환입니다. 이 동작을 `null` 반환으로 바꾸면 `TryInsertAtStart` 흐름과 로그 의미가 달라집니다.
+- `CastToType`은 `TryCast<T>()` 실패나 전체 변환 실패 시 `null`을 반환해 `TryInsertAtStart`가 원인 경고를 남긴 뒤 폴백하도록 동작합니다.
 - `TryCast<T>()` 탐색은 메서드 이름과 generic 정의 여부에 의존합니다. 오버로드가 늘어나는 경우 파라미터 수와 generic 조건을 같이 확인해야 합니다.
 - delegate 래퍼를 호출할 때는 `Invoke` 시그니처가 바뀔 수 있으므로, 호출 전 인자 개수와 타입을 로그로 확인하는 것이 안전합니다.
 - 복제 후에는 `HaveSameIl2CppIdentity`로 원본과 새 객체가 의도대로 분리되었는지 확인하세요.
 
 ## 관련 문서
 
-- `docs/NATIVE_HOOKS_CLARIFICATION.md` - `Pointer`/`IntPtr` 사용이 네이티브 훅을 의미하지 않는다는 설명
-- `docs/TRACK_METADATA_REFERENCE.md` - 트랙 메타데이터 덤프와 주요 멤버 설명
+- [NATIVE_HOOKS_CLARIFICATION.md](NATIVE_HOOKS_CLARIFICATION.md) - `Pointer`/`IntPtr` 사용이 네이티브 훅을 의미하지 않는다는 설명
+- [TRACK_METADATA_REFERENCE.md](TRACK_METADATA_REFERENCE.md) - 트랙 메타데이터 덤프와 주요 멤버 설명

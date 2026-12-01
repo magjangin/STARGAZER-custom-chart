@@ -37,22 +37,53 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            // 시도 1: ScriptableObject.CreateInstance
-            if (typeof(ScriptableObject).IsAssignableFrom(type) && ScriptableObjectCreateInstanceMethod is not null)
+            // 시도 1: ScriptableObject.CreateInstance(Il2CppSystem.Type) / (System.Type)
+            if (typeof(ScriptableObject).IsAssignableFrom(type))
             {
-                try
+                if (ScriptableObjectCreateInstanceIl2CppMethod is not null)
                 {
-                    object? obj = ScriptableObjectCreateInstanceMethod.Invoke(null, new object[] { type });
-                    if (obj is not null)
+                    try
                     {
-                        LogInstantiateStrategyOnce(type, "ScriptableObject.CreateInstance");
-                        InstantiatorCache.TryAdd(type, () => ScriptableObjectCreateInstanceMethod.Invoke(null, new object[] { type }));
-                        return obj;
+                        Il2CppSystem.Type? il2CppType = Il2CppInterop.Runtime.Il2CppType.From(type, throwOnFailure: false);
+                        if (il2CppType is not null)
+                        {
+                            object? obj = ScriptableObjectCreateInstanceIl2CppMethod.Invoke(null, new object[] { il2CppType });
+                            if (obj is not null)
+                            {
+                                LogInstantiateStrategyOnce(type, "ScriptableObject.CreateInstance(Il2CppSystem.Type)");
+                                InstantiatorCache.TryAdd(type, () =>
+                                {
+                                    Il2CppSystem.Type? cachedIl2CppType = Il2CppInterop.Runtime.Il2CppType.From(type, throwOnFailure: false);
+                                    return cachedIl2CppType is null
+                                        ? null
+                                        : ScriptableObjectCreateInstanceIl2CppMethod.Invoke(null, new object[] { cachedIl2CppType });
+                                });
+                                return obj;
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        MelonLogger.Warning($"[Instantiate] ScriptableObject.CreateInstance(Il2CppSystem.Type) failed for {type.Name}: {FormatExceptionMessage(ex)}");
                     }
                 }
-                catch (Exception ex)
+
+                if (ScriptableObjectCreateInstanceManagedMethod is not null)
                 {
-                    MelonLogger.Warning($"[Instantiate] ScriptableObject.CreateInstance failed for {type.Name}: {ex.Message}");
+                    try
+                    {
+                        object? obj = ScriptableObjectCreateInstanceManagedMethod.Invoke(null, new object[] { type });
+                        if (obj is not null)
+                        {
+                            LogInstantiateStrategyOnce(type, "ScriptableObject.CreateInstance(System.Type)");
+                            InstantiatorCache.TryAdd(type, () => ScriptableObjectCreateInstanceManagedMethod.Invoke(null, new object[] { type }));
+                            return obj;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        MelonLogger.Warning($"[Instantiate] ScriptableObject.CreateInstance(System.Type) failed for {type.Name}: {FormatExceptionMessage(ex)}");
+                    }
                 }
             }
 
@@ -96,7 +127,10 @@ namespace STARGAZER_custom_chart
                 MelonLogger.Msg($"[Instantiate] Available constructors for {type.FullName}: {ctors.Length}");
                 foreach (ConstructorInfo ctor in ctors)
                 {
-                    string paramsText = string.Join(", ", ctor.GetParameters().Select(p => $"{p.ParameterType.FullName} {p.Name}"));
+                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(ctor);
+                    string paramsText = parameters is null
+                        ? "?"
+                        : string.Join(", ", parameters.Select(p => $"{p.ParameterType.FullName} {p.Name}"));
                     MelonLogger.Msg($"  Ctor: {type.Name}({paramsText})");
                 }
             }
@@ -120,7 +154,15 @@ namespace STARGAZER_custom_chart
                 Type callbackType = callback.GetType();
                 if (!CallbackInvokeCache.TryGetValue(callbackType, out MethodInfo? invoke))
                 {
-                    invoke = callbackType.GetMethod("Invoke", BindingFlags.Instance | BindingFlags.Public);
+                    foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(callbackType, BindingFlags.Instance | BindingFlags.Public))
+                    {
+                        if (string.Equals(candidate.Name, "Invoke", StringComparison.Ordinal)
+                            && PatchResolutionLogic.SafeGetParameterCount(candidate) == 1)
+                        {
+                            invoke = candidate;
+                            break;
+                        }
+                    }
                     CallbackInvokeCache.TryAdd(callbackType, invoke);
                 }
 
@@ -135,7 +177,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[{logTag}] Failed to invoke callback: {ex.Message}");
+                MelonLogger.Warning($"[{logTag}] Failed to invoke callback: {FormatExceptionMessage(ex)}");
                 return false;
             }
         }

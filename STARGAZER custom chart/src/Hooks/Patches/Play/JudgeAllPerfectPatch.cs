@@ -147,25 +147,33 @@ namespace STARGAZER_custom_chart
 
         private static Type? ResolveInnerResultType()
         {
-            Type? direct = StargazerCustomChartMod.ResolveGameType($"{TravelPlayerTypeName}+INNER_Result");
-            if (direct is not null)
+            try
             {
-                return direct;
-            }
+                Type? direct = StargazerCustomChartMod.ResolveGameType($"{TravelPlayerTypeName}+INNER_Result");
+                if (direct is not null)
+                {
+                    return direct;
+                }
 
-            Type? travelPlayerType = StargazerCustomChartMod.ResolveGameType(TravelPlayerTypeName);
-            if (travelPlayerType is null)
+                Type? travelPlayerType = StargazerCustomChartMod.ResolveGameType(TravelPlayerTypeName);
+                if (travelPlayerType is null)
+                {
+                    return null;
+                }
+
+                var (nested, usedFallback) = PatchResolutionLogic.ResolveNestedType(travelPlayerType, "INNER_Result", "Result");
+                if (nested is not null && usedFallback && WarnOnceKey("resolve.INNER_Result"))
+                {
+                    MelonLogger.Warning($"[JudgePatch][resolve] TravelPlayer+INNER_Result 대신 중첩 타입 '{nested.Name}' 으로 연결합니다.");
+                }
+
+                return nested;
+            }
+            catch (Exception ex)
             {
+                WarnOnce("type.INNER_Result.ex", $"[JudgePatch] INNER_Result 해석 중 예외: {ex.GetType().Name}: {ex.Message}");
                 return null;
             }
-
-            var (nested, usedFallback) = PatchResolutionLogic.ResolveNestedType(travelPlayerType, "INNER_Result", "Result");
-            if (nested is not null && usedFallback && WarnOnceKey("resolve.INNER_Result"))
-            {
-                MelonLogger.Warning($"[JudgePatch][resolve] TravelPlayer+INNER_Result 대신 중첩 타입 '{nested.Name}' 으로 연결합니다.");
-            }
-
-            return nested;
         }
 
         private static void TryPatchJudgeTarget(
@@ -211,6 +219,7 @@ namespace STARGAZER_custom_chart
                 MethodInfo? hookMethod = typeof(JudgeAllPerfectPatch).GetMethod(hookMethodName, BindingFlags.Static | BindingFlags.NonPublic);
                 if (hookMethod is null)
                 {
+                    WarnOnce($"hook.{hookMethodName}", $"[JudgePatch] 내부 훅 메서드 {hookMethodName} 을(를) 찾지 못했습니다.");
                     return;
                 }
 
@@ -245,41 +254,70 @@ namespace STARGAZER_custom_chart
         private static bool ShouldApplyAllPerfect()
         {
             return CustomConfig.AllPerfect
-                && (!CustomConfig.AllPerfectCustomOnly || StargazerCustomChartMod.IsCustomChartPlayActive);
+                && (!CustomConfig.AllPerfectCustomOnly
+                    || (StargazerCustomChartMod.IsCustomChartPlayActive && StargazerCustomChartMod.CurrentPlayAlbum is not null));
         }
 
         // Harmony 위치 기반 바인딩(__0, __2)을 사용해 게임 업데이트로 파라미터 이름이 바뀌거나
         // IL2CPP 메타데이터에서 이름이 스트립돼도 안전하게 바인딩된다.
         private static void FromTimeDiffernce_Postfix(ref EJudgements __result, ref float __2)
         {
-            if (ShouldApplyAllPerfect())
+            try
             {
-                __result = EJudgements.BLUE; // 무조건 최고 판정 (BLUESTAR = 0)
-                __2 = 0.0f; // 오차 0ms (FAST/SLOW 오프셋 제거)
+                if (ShouldApplyAllPerfect())
+                {
+                    __result = EJudgements.BLUE; // 무조건 최고 판정 (BLUESTAR = 0)
+                    __2 = 0.0f; // 오차 0ms (FAST/SLOW 오프셋 제거)
+                }
+            }
+            catch (Exception ex)
+            {
+                WarnOnce("handler.FromTimeDiffernce", $"[JudgePatch] FromTimeDiffernce 핸들러 예외: {ex.GetType().Name}: {ex.Message}");
             }
         }
 
         private static void TryJudgeHead_Postfix(bool __result, ref EJudgements __2)
         {
-            if (ShouldApplyAllPerfect() && __result)
+            try
             {
-                __2 = EJudgements.BLUE;
+                if (ShouldApplyAllPerfect() && __result)
+                {
+                    __2 = EJudgements.BLUE;
+                }
+            }
+            catch (Exception ex)
+            {
+                WarnOnce("handler.TryJudgeHead", $"[JudgePatch] TryJudgeHead 핸들러 예외: {ex.GetType().Name}: {ex.Message}");
             }
         }
 
         private static void BufferProcess_Prefix(TickEventData __0)
         {
-            if (ShouldApplyAllPerfect() && __0 != null)
+            try
             {
-                __0.judge = EJudgements.BLUE;
+                if (ShouldApplyAllPerfect() && __0 != null && __0.Pointer != IntPtr.Zero)
+                {
+                    __0.judge = EJudgements.BLUE;
+                }
+            }
+            catch (Exception ex)
+            {
+                WarnOnce("handler.BufferProcess", $"[JudgePatch] BufferProcess 핸들러 예외: {ex.GetType().Name}: {ex.Message}");
             }
         }
 
         private static void JudgementWidget_Watch_Prefix(TickEventData __0)
         {
-            if (ShouldApplyAllPerfect() && __0 != null)
+            try
             {
-                __0.judge = EJudgements.BLUE;
+                if (ShouldApplyAllPerfect() && __0 != null && __0.Pointer != IntPtr.Zero)
+                {
+                    __0.judge = EJudgements.BLUE;
+                }
+            }
+            catch (Exception ex)
+            {
+                WarnOnce("handler.Watch", $"[JudgePatch] JudgementWidget.Watch 핸들러 예외: {ex.GetType().Name}: {ex.Message}");
             }
         }
     }

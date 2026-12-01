@@ -4,7 +4,7 @@
 ILSpy로 디컴파일한 뒤, 메서드 본문을 걷어내고 **타입/멤버 시그니처만 남긴 읽기 전용 참조 자료**입니다.
 
 빌드 대상이 아니며 **폴더 전체가 `.gitignore`에 등록되어 있습니다.** 저장소에는 이 문서만 들어가고,
-`decompiled/` 안에는 아래 재생성 절차로 만든 결과물만 놓습니다.
+`decompiled/` 안에는 아래 재생성 절차로 만든 결과물만 놓습니다. (로컬에 `decompiled/Directory.Build.props`가 있는 경우 `<EnableDefaultItems>false</EnableDefaultItems>`로 MSBuild가 디컴파일 `.cs` 파일을 빌드 대상으로 오인하지 않게 막습니다.)
 
 ## 폴더 구성
 

@@ -198,5 +198,55 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(2, lines.Count);
             Assert.Equal("#TITLE 별빛 노래", lines[1]);
         }
+
+        [Fact]
+        public void ReadAllLinesAndEnumerateLines_Utf32LeBom_DecodesCorrectly()
+        {
+            string path = Path.Combine(_tempDir, "utf32le.txt");
+            File.WriteAllText(path, "제목 : 별빛\nartist = Star", Encoding.UTF32);
+
+            string[] readLines = SafeTextReader.ReadAllLines(path);
+            var enumLines = new System.Collections.Generic.List<string>(SafeTextReader.EnumerateLines(path));
+
+            Assert.Equal(new[] { "제목 : 별빛", "artist = Star" }, readLines);
+            Assert.Equal(readLines, enumLines);
+        }
+
+        [Fact]
+        public void ReadAllLines_CorruptedByteInCp949_UsesHeuristicInsteadOfForcedGb18030()
+        {
+            string path = Path.Combine(_tempDir, "corrupt_cp949.txt");
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            Encoding cp949 = Encoding.GetEncoding(949);
+            byte[] koBytes = cp949.GetBytes("#TITLE 별빛 노래 가나다라마바사 아자차카타파하\n");
+            byte[] combined = new byte[koBytes.Length + 1];
+            Buffer.BlockCopy(koBytes, 0, combined, 0, koBytes.Length);
+            // 끝부분에 유효하지 않은 단독 선행 바이트(0xFF) 1개 추가해 strict 디코딩 모두 실패 유도
+            combined[koBytes.Length] = 0xFF;
+            File.WriteAllBytes(path, combined);
+
+            string[] lines = SafeTextReader.ReadAllLines(path);
+
+            Assert.Equal(2, lines.Length);
+            Assert.Equal("#TITLE 별빛 노래 가나다라마바사 아자차카타파하", lines[0]);
+        }
+
+        [Fact]
+        public void EnumerateLines_Gb18030FourByteBoundary_StreamsWithoutCorruption()
+        {
+            string path = Path.Combine(_tempDir, "gb18030_4byte_boundary.txt");
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            Encoding gb18030 = Encoding.GetEncoding("GB18030");
+            // 8192바이트 경계에 GB18030 4바이트 문자(𠀀 U+20000)가 걸치도록 구성
+            string padding = new string('a', 8190);
+            string content = padding + "𠀀\n#TITLE 星海";
+            File.WriteAllBytes(path, gb18030.GetBytes(content));
+
+            var lines = new System.Collections.Generic.List<string>(SafeTextReader.EnumerateLines(path));
+
+            Assert.Equal(2, lines.Count);
+            Assert.EndsWith("𠀀", lines[0]);
+            Assert.Equal("#TITLE 星海", lines[1]);
+        }
     }
 }

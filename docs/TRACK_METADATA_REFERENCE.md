@@ -31,7 +31,7 @@
 | **`P:displayName`** (W) | `System.String` | `"Starting Point"` | 게임 내 노출되는 기본 곡 이름 |
 | **`P:displayNameEN`** (W) | `System.String` | `<null>` | 영문 모드에서 표시될 곡 이름 |
 | **`P:composer`** (W) | `System.String` | `"LucaProject"` | 작곡가 이름 |
-| **`P:artistInfos`** (W) | `Il2CppSystem.Collections...` | `Dictionary<string, string>` | 일러스트레이터, BGA 제작자 등 아티스트 크레딧 딕셔너리 |
+| **`P:artistInfos`** (W) | `Il2CppSystem.Collections...` | `Dictionary<string, string>` | 언어 코드(`KR`, `EN`, `JP`, `CN`, `TW`)별 아티스트 표시 딕셔너리 |
 | **`P:category`** (W) | `System.String` | `"Original"` | 곡 카테고리 (예: Original, Licensing 등) |
 | **`P:order`** (W) | `System.Int32` | `20241015` | 정렬 순서값 (주로 출시일 형태) |
 | **`P:bgaOFfset`** (W) | `System.Single` | `0` | 백그라운드 애니메이션(BGA)의 오프셋 시간 싱크 조절용 |
@@ -54,8 +54,8 @@
   `Pointer`는 IL2CPP 래퍼가 가리키는 네이티브 객체 주소입니다. 이 모드는 메모리를 직접 고치지 않고,
   주입한 복제 트랙을 공식 트랙과 구분하는 데(`Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)>`)만 씁니다
   ([REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#커스텀-트랙-식별--객체-동일성)).
-* **딕셔너리 구조 필드**:
-  `artistInfos` 및 `levelString` 같은 구조는 복제 주입 시 단순히 값을 할당하는 것뿐만 아니라 `Il2CppSystem.Collections` 클래스군과의 호환 처리가 필요함을 시사합니다.
+* **딕셔너리 구조 필드 (`artistInfos` 독립 복제)**:
+  `artistInfos`는 `Il2CppSystem.Collections.Generic.Dictionary<string, string>`이므로, 복제 시 얕은 복사를 그대로 쓰면 공식 `"Starting Point"` 사전이 덮어씌워집니다. 현재 코드(`TrackSelectorCloningSupport`·`TrackSelectorReflectionSupport`, v1.2.9~v1.2.10)는 새 `Il2CppSystem.Collections.Generic.Dictionary<string, string>`을 생성해 `KR`/`EN`/`JP`/`CN`/`TW` 키에 커스텀 아티스트를 채우고, 교체에 실패해도 기존 사전을 제자리에서 변조하지 않습니다.
 * **`levelString`은 바꾸면 안 됩니다**: 
   값을 바꾸면 곡 진입 후 로딩이 멈춥니다(2026-08-08 실측). 난이도는 UI 표시만 덮어씁니다
   ([REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#난이도-표시)).
