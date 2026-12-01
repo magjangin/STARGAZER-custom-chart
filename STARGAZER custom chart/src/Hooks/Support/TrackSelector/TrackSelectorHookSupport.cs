@@ -32,26 +32,15 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                // 항상 목록 맨 앞에 주입하므로, 첫 항목이 우리 트랙이면 이미 주입된 것으로 본다.
-                // 공식 startingpoint 트랙도 TrackID가 같아서 ID로는 판정할 수 없다(포인터 등록표로만 판정).
-                object? firstItem = EnumerateCollectionItems(tracks, 1).FirstOrDefault();
-                if (firstItem is null)
+                int? rawTrackCount = TryGetCollectionCount(tracks);
+                if (rawTrackCount == 0 || (rawTrackCount is null && !EnumerateCollectionItems(tracks, 1).Any()))
                 {
                     MelonLogger.Msg("[TrackSelector.Set] 트랙 리스트가 비어 있습니다.");
                     return;
                 }
 
-                if (IsCustomChartTrack(firstItem))
-                {
-                    if (EnableTrackSelectorVerboseLogging)
-                    {
-                        MelonLogger.Msg("[TrackSelector.Set] 이미 커스텀 트랙이 주입되어 있어 추가 주입을 건너뜁니다.");
-                    }
-                    return;
-                }
-
-                int trackCount = TryGetCollectionCount(tracks) ?? 0;
-                int enumerateLimit = Math.Max(8, trackCount > 0 ? trackCount : 256);
+                int trackCount = rawTrackCount ?? 0;
+                int enumerateLimit = Math.Max(8, trackCount > 0 ? trackCount : 2048);
 
                 if (EnableTrackSelectorVerboseLogging)
                 {
@@ -201,6 +190,7 @@ namespace STARGAZER_custom_chart
 
                 // 맨 앞에 하나씩 밀어넣으므로 역순으로 넣어야 앨범 순서대로 보인다.
                 int applied = 0;
+                var insertedNames = new List<string>(pending.Count);
                 for (int i = pending.Count - 1; i >= 0; i--)
                 {
                     try
@@ -208,6 +198,7 @@ namespace STARGAZER_custom_chart
                         if (TryInsertAtStart(tracks, pending[i].Track))
                         {
                             applied++;
+                            insertedNames.Add(pending[i].Album.DisplayName);
                         }
                     }
                     catch (Exception ex)
@@ -218,8 +209,9 @@ namespace STARGAZER_custom_chart
 
                 if (applied > 0)
                 {
+                    insertedNames.Reverse();
                     int updatedCount = TryGetCollectionCount(tracks) ?? (trackCount + applied);
-                    string names = string.Join(", ", pending.Select(p => p.Album.DisplayName));
+                    string names = string.Join(", ", insertedNames);
                     MelonLogger.Msg($"[TrackSelector.Set] 커스텀 트랙을 주입했습니다! 적용={applied}/{albums.Count} (재사용 {reused}) 현재 트랙 수: {updatedCount} ({names})");
                 }
                 else

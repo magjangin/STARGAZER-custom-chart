@@ -101,5 +101,41 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal("autoplay = true", lines[0]);
             Assert.Contains(lines, l => l.StartsWith("UnlockAll=", StringComparison.Ordinal));
         }
+
+        [Fact]
+        public void LoadFromFolder_OversizedConfig_IsNotModifiedAndUsesDefaults()
+        {
+            string configPath = Path.Combine(_tempDir, "config.txt");
+            using (var stream = new FileStream(configPath, FileMode.Create, FileAccess.Write))
+            {
+                stream.SetLength(SafeTextReader.MaxTextFileBytes + 1);
+            }
+
+            long beforeLength = new FileInfo(configPath).Length;
+            CustomConfig.Settings settings = CustomConfig.LoadFromFolder(_tempDir);
+
+            Assert.Equal(beforeLength, new FileInfo(configPath).Length);
+            Assert.False(settings.AutoPlay);
+            Assert.Equal(24, settings.BgmCacheMaxEntries);
+        }
+
+        [Fact]
+        public void LoadFromFolder_NegativeCacheLimits_FallBackToDefaultsAndEmptyValueKeyIsNotDuplicated()
+        {
+            string configPath = Path.Combine(_tempDir, "config.txt");
+            File.WriteAllText(configPath, string.Join("\n",
+                "autoplay =",
+                "BgmCacheMaxEntries = -5",
+                "JacketCacheMaxEntries = -1"));
+
+            CustomConfig.Settings settings = CustomConfig.LoadFromFolder(_tempDir);
+            string[] lines = File.ReadAllLines(configPath);
+
+            Assert.False(settings.AutoPlay);
+            Assert.Equal(24, settings.BgmCacheMaxEntries);
+            Assert.Equal(32, settings.JacketCacheMaxEntries);
+            // 빈 값이라도 이미 있는 autoplay 키는 파일 끝에 중복 추가하지 않는다.
+            Assert.DoesNotContain(lines, l => l.StartsWith("autoplay=", StringComparison.Ordinal));
+        }
     }
 }

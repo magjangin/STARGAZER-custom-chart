@@ -64,6 +64,12 @@ namespace STARGAZER_custom_chart
                     : FingerprintComparison.Changed;
             }
 
+            // 손상된 v2 지문(ga= 누락)은 첫 실행으로 간주해 재기록한다.
+            if (string.IsNullOrEmpty(TryGetPart(previous, "ga")))
+            {
+                return FingerprintComparison.FirstRun;
+            }
+
             // v2끼리: 한쪽이라도 meta=none(파일 못 찾음)이면 meta는 "알 수 없음"으로 보고 ga만 비교한다.
             // (경로 해석 실패로 none이 기록된 다음 실행에서 거짓 업데이트 경고가 뜨는 것을 막는다.)
             return HasPartChanged(previous, current, "ga") || HasPartChanged(previous, current, "meta")
@@ -140,22 +146,24 @@ namespace STARGAZER_custom_chart
                 : SteamBuildState.Different;
         }
 
-        // Steam StateFlags 비트 2(UpdateRequired): 업데이트가 내려와 적용을 기다리는 상태(4 = 설치 완료, 6 = 설치 완료 + 업데이트 필요).
-        private const int SteamStateFlagUpdateRequired = 2;
+        // Steam StateFlags 비트: UpdateRequired(2) | UpdateStarted(512) | UpdateQueued(1024).
+        private const int SteamStateFlagUpdatePendingMask = 2 | 512 | 1024;
 
         // Steam이 업데이트를 대기 중인지(다음 실행 전에 고정 빌드가 깨질 수 있는지) 판정한다.
         //  - TargetBuildID가 비었거나 "0"이면 "대기 없음"이다. Steam은 대기 중인 업데이트가 없을 때 0을 쓰기도 해서,
         //    예전처럼 buildid와 다르기만 하면 경고하면 "BuildID 0 으로 업데이트 대기 중"이라는 거짓 경고가 뜰 수 있었다.
-        //  - StateFlags에 UpdateRequired 비트가 있으면 TargetBuildID와 무관하게 대기 중이다.
+        //  - StateFlags에 UpdateRequired/Started/Queued 비트가 있으면 TargetBuildID와 무관하게 대기 중이다.
         internal static bool IsUpdatePending(string? buildId, string? targetBuildId, string? stateFlags)
         {
+            string? current = buildId?.Trim();
             string? target = targetBuildId?.Trim();
-            bool targetPending = !string.IsNullOrEmpty(target)
+            bool targetPending = !string.IsNullOrEmpty(current)
+                && !string.IsNullOrEmpty(target)
                 && !string.Equals(target, "0", StringComparison.Ordinal)
-                && !string.Equals(target, buildId?.Trim(), StringComparison.Ordinal);
+                && !string.Equals(target, current, StringComparison.Ordinal);
 
             bool flagPending = int.TryParse(stateFlags?.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int flags)
-                && (flags & SteamStateFlagUpdateRequired) != 0;
+                && (flags & SteamStateFlagUpdatePendingMask) != 0;
 
             return targetPending || flagPending;
         }

@@ -7,8 +7,8 @@ using System.Linq;
 namespace STARGAZER_custom_chart
 {
     // BMS 텍스트 파서. 게임/Harmony/Unity 객체는 건드리지 않는다.
-    // 범위: 고정 BPM(#BPM 헤더 하나), 마디 길이 변경(채널 02, 기본 4/4).
-    // 롱노트는 #WAV 파일명으로 구분한다(아래 BmsNoteKind 참고).
+    // 범위: 기본/변속 BPM(#BPM 헤더, 채널 03/08, #BPM<id>), 마디 길이 변경(채널 02, 기본 4/4),
+    // 롱노트(#WAV 키워드, #LNOBJ, 채널 51~59 / 61~69), 7K/9K/2P 채널 정규화.
     internal enum BmsNoteKind
     {
         Normal,
@@ -56,20 +56,19 @@ namespace STARGAZER_custom_chart
         // 기본 마디 길이(4/4 = 4비트). 채널 02(#mmm02)가 있는 마디는 LengthRatio 배율로 스케일한다.
         private const int MeasureBeats = 4;
 
-        // BMS 채널을 게임의 4개 레인(0=16/위, 1=12/오른쪽, 2=13/아래, 3=11/왼쪽)에 매핑하기 위한 정규화.
-        // 1P 7키/5키: 11(스크래치)->11, 12->12, 13->13, 14->16, 15->12, 16(스크래치)->16, 18->11, 19->13
-        // 2P 채널(21~29)도 1P와 동일한 레인 순환 규칙으로 11~16 기본 채널로 정규화한다.
+        // BMS 채널을 게임의 4개 레인(16=위, 12=아래, 13=왼쪽, 11=오른쪽; HookNoteProbes.BmsInject 참고)에 매핑하기 위한 정규화.
+        // 1P 7키/9키 및 2P 채널(21~29)을 1P 기본 4레인 채널(11, 12, 13, 16)로 순환 정규화한다.
         internal static int NormalizeToCoreChannel(int channel)
         {
             return channel switch
             {
-                // 1P 기본 레인 채널 (11=왼쪽, 12=오른쪽, 13=아래, 16=위)
+                // 1P 기본 레인 채널 (16=위, 12=아래, 13=왼쪽, 11=오른쪽)
                 11 or 12 or 13 or 16 => channel,
                 // 1P 7K/9K 확장 건반 및 턴테이블
-                14 => 16, // 위
-                15 => 12, // 오른쪽
-                18 => 11, // 왼쪽
-                19 => 13, // 아래
+                14 => 16,
+                15 => 12,
+                18 => 11,
+                19 => 13,
                 // 2P 1P 대응 (21~29)
                 26 => 16,
                 22 => 12,
@@ -107,12 +106,21 @@ namespace STARGAZER_custom_chart
 
         public static BmsChart? TryGetOrParse(string filePath)
         {
-            if (string.IsNullOrEmpty(filePath))
+            if (string.IsNullOrWhiteSpace(filePath))
             {
                 return null;
             }
 
-            string fullPath = Path.GetFullPath(filePath);
+            string fullPath;
+            try
+            {
+                fullPath = Path.GetFullPath(filePath);
+            }
+            catch
+            {
+                return null;
+            }
+
             if (!File.Exists(fullPath))
             {
                 lock (CacheLock)
@@ -172,6 +180,69 @@ namespace STARGAZER_custom_chart
             }
 
             return id.ToString();
+        }
+
+        // 노트 수천 개를 파싱할 때 동일 사운드 ID("01" 등)를 매번 string으로 할당하지 않기 위한 Span 키 패킹.
+        private static string GetOrInternSoundId(ReadOnlySpan<char> id, bool extended, Dictionary<long, string> pool)
+        {
+            if (extended && id.Length == 3 && id[0] == '0')
+            {
+                id = id.Slice(1);
+            }
+
+            if (id.Length is >= 1 and <= 3 && id[0] <= 0x7F && (id.Length < 2 || id[1] <= 0x7F) && (id.Length < 3 || id[2] <= 0x7F))
+            {
+                long key = id.Length;
+                for (int i = 0; i < id.Length; i++)
+                {
+                    char c = id[i];
+                    if (c is >= 'a' and <= 'z')
+                    {
+                        c = (char)(c - 'a' + 'A');
+                    }
+
+                    key = (key << 8) | c;
+                }
+
+                if (pool.TryGetValue(key, out string? existing))
+                {
+                    return existing;
+                }
+
+                string created = id.ToString();
+                pool[key] = created;
+                return created;
+            }
+
+            return id.ToString();
+        }
+
+        private static bool IsPlayableBmsChannel(int channel)
+        {
+            return (channel is >= 11 and <= 19)
+                || (channel is >= 21 and <= 29)
+                || (channel is >= 51 and <= 59)
+                || (channel is >= 61 and <= 69);
+        }
+
+        private static bool IsAsciiAlphaNumeric(ReadOnlySpan<char> span)
+        {
+            if (span.IsEmpty)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < span.Length; i++)
+            {
+                char c = span[i];
+                bool ok = (c is >= '0' and <= '9') || (c is >= 'A' and <= 'Z') || (c is >= 'a' and <= 'z');
+                if (!ok)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static bool IsZeroSoundChunk(ReadOnlySpan<char> chunk)
@@ -314,13 +385,25 @@ namespace STARGAZER_custom_chart
                     continue;
                 }
 
-                if (line.Length > 4 && line.Slice(0, 4).Equals("#WAV".AsSpan(), StringComparison.OrdinalIgnoreCase))
+                if (line.Length > 4
+                    && line.Slice(0, 4).Equals("#WAV".AsSpan(), StringComparison.OrdinalIgnoreCase)
+                    && !(line.Length >= 7 && line.Slice(0, 7).Equals("#WAVCMD".AsSpan(), StringComparison.OrdinalIgnoreCase)
+                        && (line.Length == 7 || char.IsWhiteSpace(line[7]))))
                 {
                     ReadOnlySpan<char> rest = line.Slice(4);
+                    if (char.IsWhiteSpace(rest[0]))
+                    {
+                        continue;
+                    }
+
                     int spaceIndex = rest.IndexOfAny(' ', '\t');
-                    string idPart = (spaceIndex > 0 ? rest.Slice(0, spaceIndex) : rest).Trim().ToString();
-                    string fileName = spaceIndex >= 0 ? rest.Slice(spaceIndex + 1).Trim().ToString() : string.Empty;
-                    wavDefinitions.Add((idPart, fileName));
+                    ReadOnlySpan<char> idSpan = (spaceIndex > 0 ? rest.Slice(0, spaceIndex) : rest).Trim();
+                    if (idSpan.Length is >= 2 and <= 3 && IsAsciiAlphaNumeric(idSpan))
+                    {
+                        string idPart = idSpan.ToString();
+                        string fileName = spaceIndex >= 0 ? rest.Slice(spaceIndex + 1).Trim().ToString() : string.Empty;
+                        wavDefinitions.Add((idPart, fileName));
+                    }
                     continue;
                 }
 
@@ -342,7 +425,9 @@ namespace STARGAZER_custom_chart
                     if (char.IsWhiteSpace(line[4]))
                     {
                         ReadOnlySpan<char> valueSpan = line.Slice(4).Trim();
-                        if (double.TryParse(valueSpan, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedBpm) && parsedBpm > 0)
+                        if (double.TryParse(valueSpan, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedBpm)
+                            && double.IsFinite(parsedBpm)
+                            && parsedBpm > 0)
                         {
                             bpm = parsedBpm;
                         }
@@ -355,14 +440,17 @@ namespace STARGAZER_custom_chart
                     {
                         string bpmId = afterBpm.Slice(0, spaceIndex).Trim().ToString();
                         ReadOnlySpan<char> bpmValSpan = afterBpm.Slice(spaceIndex + 1).Trim();
-                        if (double.TryParse(bpmValSpan, NumberStyles.Float, CultureInfo.InvariantCulture, out double indexedBpm) && indexedBpm > 0)
+                        if (double.TryParse(bpmValSpan, NumberStyles.Float, CultureInfo.InvariantCulture, out double indexedBpm)
+                            && double.IsFinite(indexedBpm)
+                            && indexedBpm > 0)
                         {
                             rawBpmDefinitions.Add((bpmId, indexedBpm));
                         }
                         continue;
                     }
 
-                    if (double.TryParse(afterBpm, NumberStyles.Float, CultureInfo.InvariantCulture, out _)
+                    if (double.TryParse(afterBpm, NumberStyles.Float, CultureInfo.InvariantCulture, out double spacelessBpm)
+                        && double.IsFinite(spacelessBpm)
                         && !warnedNoSpaceBpm)
                     {
                         warnedNoSpaceBpm = true;
@@ -383,6 +471,10 @@ namespace STARGAZER_custom_chart
             int chunkWidth = extended ? 3 : 2;
             string? lnObjNormalizedId = lnObjRawId is not null ? NormalizeSoundId(lnObjRawId.AsSpan(), extended) : null;
 
+            bool has3CharBpmDef = rawBpmDefinitions.Any(def => def.RawId.Length == 3);
+            bool has2CharBpmDef = rawBpmDefinitions.Any(def => def.RawId.Length == 2);
+            bool prefer2DigitCh08 = extended && !has3CharBpmDef && has2CharBpmDef;
+
             var bpmDefinitions = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             foreach ((string rawBpmId, double indexedBpm) in rawBpmDefinitions)
             {
@@ -391,10 +483,12 @@ namespace STARGAZER_custom_chart
 
             // 사운드 ID -> 노트 종류. 롱노트 여부는 ID 번호가 아니라 #WAV 파일명으로 판단한다
             // (예: "hold 시작.wav" / "hold 끝.wav"). 번호를 바꿔도 의미가 유지되도록.
+            var soundIdPool = new Dictionary<long, string>();
             var kindBySoundId = new Dictionary<string, BmsNoteKind>(StringComparer.OrdinalIgnoreCase);
             foreach ((string rawId, string fileName) in wavDefinitions)
             {
-                kindBySoundId[NormalizeSoundId(rawId.AsSpan(), extended)] = ClassifyNoteKind(fileName);
+                string norm = GetOrInternSoundId(rawId.AsSpan(), extended, soundIdPool);
+                kindBySoundId[norm] = ClassifyNoteKind(fileName);
             }
 
             var chart = new BmsChart { Bpm = bpm, SoundKinds = kindBySoundId };
@@ -424,7 +518,9 @@ namespace STARGAZER_custom_chart
                 if (channel == 2)
                 {
                     ReadOnlySpan<char> dataSpan = line.Slice(7);
-                    if (double.TryParse(dataSpan.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double ratio) && ratio > 0)
+                    if (double.TryParse(dataSpan.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double ratio)
+                        && double.IsFinite(ratio)
+                        && ratio > 0)
                     {
                         measureLengthRatios[measureIndex] = ratio;
                     }
@@ -466,9 +562,22 @@ namespace STARGAZER_custom_chart
                 if (channel == 8)
                 {
                     ReadOnlySpan<char> dataSpan = line.Slice(7);
-                    int ch08Width = (!dataSpan.IsEmpty && dataSpan.Length % chunkWidth == 0)
-                        ? chunkWidth
-                        : (extended && !dataSpan.IsEmpty && dataSpan.Length % 2 == 0 ? 2 : 0);
+                    int ch08Width = 0;
+                    if (!dataSpan.IsEmpty)
+                    {
+                        if (prefer2DigitCh08 && dataSpan.Length % 2 == 0)
+                        {
+                            ch08Width = 2;
+                        }
+                        else if (dataSpan.Length % chunkWidth == 0)
+                        {
+                            ch08Width = chunkWidth;
+                        }
+                        else if (extended && dataSpan.Length % 2 == 0)
+                        {
+                            ch08Width = 2;
+                        }
+                    }
                     if (ch08Width > 0)
                     {
                         int slots = dataSpan.Length / ch08Width;
@@ -479,7 +588,7 @@ namespace STARGAZER_custom_chart
                             {
                                 continue;
                             }
-                            string refKey = NormalizeSoundId(refSpan, extended);
+                            string refKey = GetOrInternSoundId(refSpan, extended, soundIdPool);
                             if (bpmDefinitions.TryGetValue(refKey, out double refBpm) && refBpm > 0)
                             {
                                 if (!measureBpmChanges.TryGetValue(measureIndex, out var bpmList))
@@ -500,6 +609,11 @@ namespace STARGAZER_custom_chart
                     continue;
                 }
 
+                if (!IsPlayableBmsChannel(channel))
+                {
+                    continue;
+                }
+
                 noteDataLines.Add((lineIdx, measureIndex, channel));
             }
 
@@ -514,7 +628,8 @@ namespace STARGAZER_custom_chart
             // HoldStart/HoldEnd를 교대 부여한다. 이렇게 하면:
             //  1) BMS 파일에 마디가 비순차 기록되거나 동일 마디에 여러 줄이 겹쳐도 시작/끝이 뒤집히지 않는다.
             //  2) 7키/2P 확장 LN 채널(예: 51과 58이 둘 다 레인 11로 정규화)이 서로의 토글 상태를 침범하지 않는다.
-            var lnNotesByRawChannel = new Dictionary<int, List<(int MeasureIndex, double Beat, BmsNoteEvent Note)>>();
+            var lnNotesByRawChannel = new Dictionary<int, List<(int MeasureIndex, double Beat, int Order, BmsNoteEvent Note)>>();
+            int lnNoteOrder = 0;
 
             foreach ((int lineIdx, int measureIndex, int channel) in noteDataLines)
             {
@@ -548,13 +663,20 @@ namespace STARGAZER_custom_chart
                         continue;
                     }
 
-                    string normalized = NormalizeSoundId(chunk, extended);
+                    string normalized = GetOrInternSoundId(chunk, extended, soundIdPool);
 
                     long numerator = (long)slot * MeasureBeats * ratioNum;
                     long denominator = (long)slotCount * ratioDenom;
                     long gcd = Gcd(numerator, denominator);
                     numerator /= gcd;
                     denominator /= gcd;
+
+                    if (numerator > int.MaxValue || denominator > int.MaxValue)
+                    {
+                        (int clampedNum, int clampedDenom) = ToFraction((double)numerator / Math.Max(1L, denominator), 10000);
+                        numerator = clampedNum;
+                        denominator = clampedDenom;
+                    }
 
                     BmsNoteKind kind = isLnChannel
                         ? BmsNoteKind.Normal
@@ -569,20 +691,26 @@ namespace STARGAZER_custom_chart
                     {
                         if (!lnNotesByRawChannel.TryGetValue(channel, out var lnList))
                         {
-                            lnList = new List<(int, double, BmsNoteEvent)>();
+                            lnList = new List<(int, double, int, BmsNoteEvent)>();
                             lnNotesByRawChannel[channel] = lnList;
                         }
-                        lnList.Add((measureIndex, (double)numerator / Math.Max(1L, denominator), noteEvent));
+                        lnList.Add((measureIndex, (double)numerator / Math.Max(1L, denominator), lnNoteOrder++, noteEvent));
                     }
                 }
             }
 
-            foreach (List<(int MeasureIndex, double Beat, BmsNoteEvent Note)> lnList in lnNotesByRawChannel.Values)
+            foreach (List<(int MeasureIndex, double Beat, int Order, BmsNoteEvent Note)> lnList in lnNotesByRawChannel.Values)
             {
                 lnList.Sort(static (a, b) =>
                 {
                     int cmp = a.MeasureIndex.CompareTo(b.MeasureIndex);
-                    return cmp != 0 ? cmp : a.Beat.CompareTo(b.Beat);
+                    if (cmp != 0)
+                    {
+                        return cmp;
+                    }
+
+                    cmp = a.Beat.CompareTo(b.Beat);
+                    return cmp != 0 ? cmp : a.Order.CompareTo(b.Order);
                 });
 
                 bool holding = false;
@@ -660,17 +788,25 @@ namespace STARGAZER_custom_chart
         private static void ApplyLnObjConversion(IEnumerable<BmsMeasure> measures, string lnObjNormalizedId)
         {
             var notesByChannel = new Dictionary<int, List<BmsNoteEvent>>();
-            var orderedMeasures = measures.OrderBy(m => m.Index).ToList();
+            var orderedMeasures = new List<BmsMeasure>(measures);
+            orderedMeasures.Sort(static (a, b) => a.Index.CompareTo(b.Index));
 
+            var measureNotesBuffer = new List<BmsNoteEvent>();
             foreach (BmsMeasure measure in orderedMeasures)
             {
-                // 각 마디 내 노트 정렬: 박자 오름차순
-                var sortedNotes = measure.Notes
-                    .OrderBy(n => (double)n.BeatNumerator / Math.Max(1, n.BeatDenominator))
-                    .ToList();
-
-                foreach (BmsNoteEvent note in sortedNotes)
+                measureNotesBuffer.Clear();
+                measureNotesBuffer.AddRange(measure.Notes);
+                // 각 마디 내 노트 정렬: 정확한 분수 교차곱 기준 박자 오름차순 (List<T>.Sort는 동률 순서를 유지할 필요는 없으나 동일 박자 내 삽입순 유지 위해 튜플 또는 비교)
+                measureNotesBuffer.Sort(static (a, b) =>
                 {
+                    long lhs = (long)a.BeatNumerator * Math.Max(1, b.BeatDenominator);
+                    long rhs = (long)b.BeatNumerator * Math.Max(1, a.BeatDenominator);
+                    return lhs.CompareTo(rhs);
+                });
+
+                for (int i = 0; i < measureNotesBuffer.Count; i++)
+                {
+                    BmsNoteEvent note = measureNotesBuffer[i];
                     if (!notesByChannel.TryGetValue(note.OriginalChannel, out var list))
                     {
                         list = new List<BmsNoteEvent>();
@@ -682,12 +818,18 @@ namespace STARGAZER_custom_chart
 
             foreach (KeyValuePair<int, List<BmsNoteEvent>> kvp in notesByChannel)
             {
+                int origChannel = kvp.Key;
+                if ((origChannel is >= 51 and <= 59) || (origChannel is >= 61 and <= 69))
+                {
+                    continue;
+                }
+
                 List<BmsNoteEvent> channelNotes = kvp.Value;
                 for (int i = 0; i < channelNotes.Count; i++)
                 {
                     BmsNoteEvent current = channelNotes[i];
                     if (string.Equals(current.SoundId, lnObjNormalizedId, StringComparison.OrdinalIgnoreCase)
-                        && current.Kind == BmsNoteKind.Normal)
+                        && (current.Kind == BmsNoteKind.Normal || current.Kind == BmsNoteKind.HoldEnd))
                     {
                         // 바로 직전 노트가 일반(Normal) 노드일 때만 롱노트 쌍으로 승격한다.
                         // 이전 노트가 이미 HoldEnd/HoldStart이면 기존 롱노트를 감싸며 깨뜨리지 않도록 건너뛴다.
@@ -703,9 +845,31 @@ namespace STARGAZER_custom_chart
 
         internal static (int Numerator, int Denominator) ToFraction(double value, int maxDenominator = 192)
         {
+            if (!double.IsFinite(value) || value <= 0)
+            {
+                return (1, 1);
+            }
+
             if (Math.Abs(value - 1.0) < 1e-6)
             {
                 return (1, 1);
+            }
+
+            if (maxDenominator < 1)
+            {
+                maxDenominator = 1;
+            }
+
+            const double MaxRatio = 10000.0;
+            if (value > MaxRatio)
+            {
+                value = MaxRatio;
+            }
+
+            double minThreshold = 0.5 / maxDenominator;
+            if (value < minThreshold)
+            {
+                return (1, maxDenominator);
             }
 
             int bestNum = Math.Max(1, (int)Math.Round(value));
