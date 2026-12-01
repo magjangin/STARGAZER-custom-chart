@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -87,33 +88,17 @@ namespace STARGAZER_custom_chart
             public int ThrottleCount;
         }
 
-        private static readonly Dictionary<MethodBase, HookSite> HookSites = new Dictionary<MethodBase, HookSite>();
-        private static readonly object HookSitesLock = new object();
+        private static readonly ConcurrentDictionary<MethodBase, HookSite> HookSites =
+            new ConcurrentDictionary<MethodBase, HookSite>();
 
         private static HookSite GetHookSite(MethodBase method)
         {
-            lock (HookSitesLock)
+            return HookSites.GetOrAdd(method, static m =>
             {
-                if (HookSites.TryGetValue(method, out HookSite? site))
-                {
-                    return site;
-                }
-            }
-
-            string logicalName = TryGetResolvedTargetLogicalName(method) ?? $"{method.DeclaringType?.FullName}.{method.Name}";
-            HookKind kind = HookKindsByLogicalName.TryGetValue(logicalName, out HookKind mapped) ? mapped : HookKind.None;
-            var created = new HookSite(kind, logicalName, FocusedHarmonyInvocationMethods.Contains(logicalName));
-
-            lock (HookSitesLock)
-            {
-                if (HookSites.TryGetValue(method, out HookSite? existing))
-                {
-                    return existing;
-                }
-
-                HookSites[method] = created;
-                return created;
-            }
+                string logicalName = TryGetResolvedTargetLogicalName(m) ?? $"{m.DeclaringType?.FullName}.{m.Name}";
+                HookKind kind = HookKindsByLogicalName.TryGetValue(logicalName, out HookKind mapped) ? mapped : HookKind.None;
+                return new HookSite(kind, logicalName, FocusedHarmonyInvocationMethods.Contains(logicalName));
+            });
         }
 
         private static void HookPrefix(MethodBase __originalMethod, object? __instance, object[]? __args)
@@ -141,7 +126,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[HookInvoke][PRE] handler failed: {ex.GetType().Name}: {ex.Message}");
+                MelonLogger.Warning($"[HookInvoke][PRE] handler failed: {FormatExceptionMessage(ex)}");
             }
         }
 
@@ -202,7 +187,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[HookInvoke][POST] handler failed: {ex.GetType().Name}: {ex.Message}");
+                MelonLogger.Warning($"[HookInvoke][POST] handler failed: {FormatExceptionMessage(ex)}");
             }
         }
 
@@ -224,16 +209,33 @@ namespace STARGAZER_custom_chart
                 if (_autoPlayOwnerType != type)
                 {
                     const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-                    PropertyInfo? prop = type.GetProperty("IsAutoPlay", Flags)
-                        ?? type.GetProperty("AutoPlay", Flags);
+                    PropertyInfo? prop = null;
+                    try
+                    {
+                        prop = type.GetProperty("IsAutoPlay", Flags) ?? type.GetProperty("AutoPlay", Flags);
+                    }
+                    catch (AmbiguousMatchException)
+                    {
+                        prop = PatchResolutionLogic.SafeGetProperties(type, Flags)
+                            .FirstOrDefault(p => string.Equals(p.Name, "IsAutoPlay", StringComparison.Ordinal) || string.Equals(p.Name, "AutoPlay", StringComparison.Ordinal));
+                    }
                     _autoPlayProp = (prop is not null && prop.CanWrite && prop.PropertyType == typeof(bool)) ? prop : null;
 
                     FieldInfo? field = null;
                     if (_autoPlayProp is null)
                     {
-                        FieldInfo? candidate = type.GetField("IsAutoPlay", Flags)
-                            ?? type.GetField("isAutoPlay", Flags)
-                            ?? type.GetField("autoPlay", Flags);
+                        FieldInfo? candidate = null;
+                        try
+                        {
+                            candidate = type.GetField("IsAutoPlay", Flags)
+                                ?? type.GetField("isAutoPlay", Flags)
+                                ?? type.GetField("autoPlay", Flags);
+                        }
+                        catch (AmbiguousMatchException)
+                        {
+                            candidate = PatchResolutionLogic.SafeGetFields(type, Flags)
+                                .FirstOrDefault(f => string.Equals(f.Name, "IsAutoPlay", StringComparison.OrdinalIgnoreCase));
+                        }
                         if (candidate is not null && candidate.FieldType == typeof(bool))
                         {
                             field = candidate;
@@ -279,7 +281,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[PlayerBaseAutoPlay] failed: {ex.GetType().Name}: {ex.Message}");
+                MelonLogger.Warning($"[PlayerBaseAutoPlay] failed: {FormatExceptionMessage(ex)}");
             }
         }
 
@@ -356,16 +358,22 @@ namespace STARGAZER_custom_chart
         // PlayerBase.Play마다 비운다(UpdateCustomChartPlayState).
         private static readonly Dictionary<IntPtr, IntPtr> WrappedPatternLoaders = new Dictionary<IntPtr, IntPtr>();
 
-        // 우리가 만든 래퍼 델리게이트 전부(네이티브 포인터 -> 관리 래퍼). 플레이마다 비우지 않는다.
-        // WrappedPatternLoaders는 Play마다 비워지므로, 게임이 PatternLoader를 재사용하면서 onCompleted를 다시
-        // 대입하지 않으면 다음 커스텀 플레이에서 "지난번 우리 래퍼"를 또 감싸 래퍼가 플레이마다 한 겹씩 쌓였다
-        // (중복 주입은 패턴 포인터 가드가 막지만 호출 깊이와 "[NoteProbe] 이미 처리한 패턴" 로그가 계속 늘어남).
-        // 관리 래퍼를 붙잡아 두므로 네이티브 델리게이트가 GC로 해제돼 주소가 재사용될 걱정은 없다.
-        private static readonly Dictionary<IntPtr, object> OwnPatternLoaderWrappers = new Dictionary<IntPtr, object>();
+        // 우리가 만든 래퍼 델리게이트 포인터 -> 약참조(관리 래퍼).
+        // 현재 진행 중인 플레이의 래퍼만 _activePatternLoaderWrapper로 강참조해 Play 씬 종료 시
+        // 이전 origAction/StargazerPlayer 그래프가 GC되도록 하고, 재사용 로더 중복 래핑은 약참조로 걸러낸다.
+        private static readonly Dictionary<IntPtr, WeakReference<object>> OwnPatternLoaderWrappers =
+            new Dictionary<IntPtr, WeakReference<object>>();
+        private static object? _activePatternLoaderWrapper;
         private const int OwnPatternLoaderWrappersLimit = 64;
         private static PropertyInfo? _patternLoaderOnCompletedProperty;
         private static FieldInfo? _patternLoaderOnCompletedField;
         private static Type? _patternLoaderOnCompletedOwner;
+
+        private static bool IsPatternActionType(Type candidateType)
+        {
+            Type expectedType = typeof(Il2CppSystem.Action<Il2CppMikazuki.Pattern>);
+            return candidateType == expectedType || MatchesShortTypeName(candidateType, "Action<Pattern>", matchGenericArgs: true);
+        }
 
         private static void ResolvePatternLoaderOnCompletedMember(Type loaderType)
         {
@@ -375,22 +383,43 @@ namespace STARGAZER_custom_chart
             }
 
             const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            PropertyInfo? prop = loaderType.GetProperty("onCompleted", Flags);
-            FieldInfo? field = null;
-
-            if (prop is null || !prop.CanRead || !prop.CanWrite)
+            PropertyInfo? prop = null;
+            try
             {
-                prop = null;
-                field = loaderType.GetField("onCompleted", Flags);
+                PropertyInfo? found = loaderType.GetProperty("onCompleted", Flags);
+                if (found is not null && found.CanRead && found.CanWrite
+                    && PatchResolutionLogic.SafeGetIndexParameters(found) is { Length: 0 }
+                    && IsPatternActionType(found.PropertyType))
+                {
+                    prop = found;
+                }
+            }
+            catch
+            {
+            }
+
+            FieldInfo? field = null;
+            if (prop is null)
+            {
+                try
+                {
+                    FieldInfo? found = loaderType.GetField("onCompleted", Flags);
+                    if (found is not null && !found.IsInitOnly && IsPatternActionType(found.FieldType))
+                    {
+                        field = found;
+                    }
+                }
+                catch
+                {
+                }
             }
 
             // 업데이트로 onCompleted 이름이 바뀐 경우 타입(Action<Pattern>)으로 유일 멤버를 찾는다.
             if (prop is null && field is null)
             {
-                Type expectedType = typeof(Il2CppSystem.Action<Il2CppMikazuki.Pattern>);
                 var matchingProps = PatchResolutionLogic.SafeGetProperties(loaderType, Flags)
                     .Where(p => p.CanRead && p.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(p) is { Length: 0 } && !IsCompilerBackingMember(p.Name)
-                        && (p.PropertyType == expectedType || MatchesShortTypeName(p.PropertyType, "Action<Pattern>", matchGenericArgs: true)))
+                        && IsPatternActionType(p.PropertyType))
                     .ToArray();
 
                 if (matchingProps.Length == 1)
@@ -405,7 +434,7 @@ namespace STARGAZER_custom_chart
                 {
                     var matchingFields = PatchResolutionLogic.SafeGetFields(loaderType, Flags)
                         .Where(f => !f.IsInitOnly && !IsCompilerBackingMember(f.Name)
-                            && (f.FieldType == expectedType || MatchesShortTypeName(f.FieldType, "Action<Pattern>", matchGenericArgs: true)))
+                            && IsPatternActionType(f.FieldType))
                         .ToArray();
                     if (matchingFields.Length == 1)
                     {
@@ -492,8 +521,14 @@ namespace STARGAZER_custom_chart
                     ? _patternLoaderOnCompletedProperty.GetValue(instance)
                     : _patternLoaderOnCompletedField!.GetValue(instance);
 
-                if (rawAction is not Il2CppSystem.Action<Il2CppMikazuki.Pattern> origAction)
+                Il2CppSystem.Action<Il2CppMikazuki.Pattern>? origAction = rawAction as Il2CppSystem.Action<Il2CppMikazuki.Pattern>
+                    ?? (rawAction as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<Il2CppSystem.Action<Il2CppMikazuki.Pattern>>();
+                if (origAction is null)
                 {
+                    if (rawAction is not null && LogOnce($"dualwrapper.badtype.{rawAction.GetType().FullName}"))
+                    {
+                        MelonLogger.Warning($"[DualWrapper] onCompleted 값이 Action<Pattern>이 아닙니다({rawAction.GetType().FullName}).");
+                    }
                     return;
                 }
 
@@ -505,8 +540,10 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                // 지난 플레이에서 설치한 우리 래퍼가 그대로 남아 있으면 다시 감싸지 않는다(겹겹이 쌓임 방지).
-                if (origAction.Pointer != IntPtr.Zero && OwnPatternLoaderWrappers.ContainsKey(origAction.Pointer))
+                // 지난 플레이에서 설치한 우리 래퍼가 살아있으면 다시 감싸지 않는다(겹겹이 쌓임 방지).
+                if (origAction.Pointer != IntPtr.Zero
+                    && OwnPatternLoaderWrappers.TryGetValue(origAction.Pointer, out WeakReference<object>? weakRef)
+                    && weakRef.TryGetTarget(out _))
                 {
                     if (loaderPtr != IntPtr.Zero)
                     {
@@ -526,7 +563,7 @@ namespace STARGAZER_custom_chart
                     }
                     catch (Exception ex)
                     {
-                        MelonLogger.Warning($"[DualWrapper] Exception in pattern probe: {ex.Message}");
+                        MelonLogger.Warning($"[DualWrapper] Exception in pattern probe: {FormatExceptionMessage(ex)}");
                     }
 
                     origAction.Invoke(pattern!);
@@ -542,6 +579,8 @@ namespace STARGAZER_custom_chart
                     _patternLoaderOnCompletedField!.SetValue(instance, wrapper);
                 }
 
+                _activePatternLoaderWrapper = wrapper;
+
                 if (loaderPtr != IntPtr.Zero)
                 {
                     WrappedPatternLoaders[loaderPtr] = wrapper.Pointer;
@@ -549,13 +588,16 @@ namespace STARGAZER_custom_chart
 
                 if (wrapper.Pointer != IntPtr.Zero)
                 {
-                    // 상한을 넘으면 비운다(최악의 경우 한 겹 더 감싸질 뿐이고, 무한히 커지지 않는다).
                     if (OwnPatternLoaderWrappers.Count >= OwnPatternLoaderWrappersLimit)
                     {
-                        OwnPatternLoaderWrappers.Clear();
+                        PruneDeadPatternLoaderWrappers();
+                        if (OwnPatternLoaderWrappers.Count >= OwnPatternLoaderWrappersLimit)
+                        {
+                            OwnPatternLoaderWrappers.Clear();
+                        }
                     }
 
-                    OwnPatternLoaderWrappers[wrapper.Pointer] = wrapper;
+                    OwnPatternLoaderWrappers[wrapper.Pointer] = new WeakReference<object>(wrapper);
                 }
 
                 if (LogOnce("dualwrapper.installed"))
@@ -565,7 +607,29 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[DualWrapper] 이중래퍼 설치 실패: {ex.GetType().Name}: {ex.Message}");
+                MelonLogger.Warning($"[DualWrapper] 이중래퍼 설치 실패: {FormatExceptionMessage(ex)}");
+            }
+        }
+
+        private static void PruneDeadPatternLoaderWrappers()
+        {
+            List<IntPtr>? dead = null;
+            foreach (KeyValuePair<IntPtr, WeakReference<object>> pair in OwnPatternLoaderWrappers)
+            {
+                if (!pair.Value.TryGetTarget(out _))
+                {
+                    (dead ??= new List<IntPtr>()).Add(pair.Key);
+                }
+            }
+
+            if (dead is null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < dead.Count; i++)
+            {
+                OwnPatternLoaderWrappers.Remove(dead[i]);
             }
         }
     }

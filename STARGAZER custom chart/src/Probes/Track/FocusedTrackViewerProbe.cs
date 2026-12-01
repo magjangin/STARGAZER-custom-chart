@@ -60,10 +60,11 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                // 예전에는 getter/setter를 뺀 "모든" 선언 메서드를 걸었다. 그러면 업데이트로 Update/LateUpdate 같은
-                // 매 프레임 메서드가 생기는 순간 매 프레임 리플렉션 열거가 돌게 된다. 실측상 필요한 4개만 명시적으로 건다.
-                MethodInfo[] declaredMethods = type.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
-                    .Where(m => !m.IsGenericMethod && !m.IsAbstract && m.DeclaringType == type)
+                MethodInfo[] declaredMethods = PatchResolutionLogic.SafeGetMethods(type, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                    .Where(m => !m.IsGenericMethod
+                        && !m.IsAbstract
+                        && m.DeclaringType != typeof(object)
+                        && !IsBaseUnityOrIl2CppType(m.DeclaringType))
                     .ToArray();
 
                 int newlyPatched = 0;
@@ -71,9 +72,12 @@ namespace STARGAZER_custom_chart
 
                 foreach (string expectedRole in FocusedTrackViewerHookMethodNames)
                 {
-                    MethodInfo[] roleMatches = declaredMethods
-                        .Where(m => MatchesExpectedHookName(m.Name, expectedRole))
+                    MethodInfo[] exactMatches = declaredMethods
+                        .Where(m => string.Equals(m.Name, expectedRole, StringComparison.Ordinal))
                         .ToArray();
+                    MethodInfo[] roleMatches = exactMatches.Length > 0
+                        ? exactMatches
+                        : declaredMethods.Where(m => MatchesAlternateHookName(m.Name, expectedRole)).ToArray();
 
                     if (roleMatches.Length == 0)
                     {
@@ -131,13 +135,25 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        private static bool MatchesExpectedHookName(string actual, string expected)
+        private static bool IsBaseUnityOrIl2CppType(Type? decl)
         {
-            if (string.Equals(actual, expected, StringComparison.Ordinal))
+            if (decl is null)
             {
                 return true;
             }
 
+            if (decl == typeof(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+                || decl == typeof(Il2CppSystem.Object))
+            {
+                return true;
+            }
+
+            string? ns = decl.Namespace;
+            return ns is not null && ns.StartsWith("UnityEngine", StringComparison.Ordinal);
+        }
+
+        private static bool MatchesAlternateHookName(string actual, string expected)
+        {
             if (FocusedTrackViewerAlternateNames.TryGetValue(expected, out string[]? alternates))
             {
                 foreach (string alternate in alternates)

@@ -17,9 +17,18 @@ namespace STARGAZER_custom_chart
     {
         // Play 씬에서 결과 씬(ResultClear / ResultFail)으로 넘어가는 순간에도 SaveTrackRecord와
         // Result 화면 난이도 표시가 돌므로 Result 씬까지는 플레이 세션 상태를 유지한다.
+        // Playlist/Replay/Display/HowToPlay 같은 비플레이 UI 씬 오탐은 제외한다.
         internal static bool ShouldPreservePlaySession(string? sceneName)
         {
             if (string.IsNullOrEmpty(sceneName))
+            {
+                return false;
+            }
+
+            if (sceneName.IndexOf("Playlist", StringComparison.OrdinalIgnoreCase) >= 0
+                || sceneName.IndexOf("Replay", StringComparison.OrdinalIgnoreCase) >= 0
+                || sceneName.IndexOf("Display", StringComparison.OrdinalIgnoreCase) >= 0
+                || sceneName.IndexOf("HowToPlay", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 return false;
             }

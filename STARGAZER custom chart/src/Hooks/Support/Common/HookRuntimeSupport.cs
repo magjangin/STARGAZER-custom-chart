@@ -10,6 +10,7 @@ namespace STARGAZER_custom_chart
         private static bool EnableRuntimeProbeLogging => CustomConfig.RuntimeProbeLogging;
         private static bool EnableTrackSelectorVerboseLogging => CustomConfig.TrackSelectorVerboseLogging;
 
+        private const int MaxLoggedOnceEntries = 4096;
         private static readonly HashSet<string> LoggedOnceCache = new HashSet<string>(StringComparer.Ordinal);
         private static readonly object LoggedOnceLock = new object();
 
@@ -17,6 +18,11 @@ namespace STARGAZER_custom_chart
         {
             lock (LoggedOnceLock)
             {
+                if (LoggedOnceCache.Count >= MaxLoggedOnceEntries)
+                {
+                    return !LoggedOnceCache.Contains(key);
+                }
+
                 return LoggedOnceCache.Add(key);
             }
         }
@@ -25,7 +31,7 @@ namespace STARGAZER_custom_chart
         private static readonly HashSet<string> FocusedHarmonyInvocationMethods = new HashSet<string>(StringComparer.Ordinal)
         {
             "Il2CppStargazer.Play.PlayerBase.Play",
-            "Il2CppStargazer.Play.StargazerPlayer+INNER_PatternLoader.Load",
+            PatternLoaderTypeName + ".Load",
             PatternLoaderTypeName + "." + PatternLoaderLambdaName,
             "Il2CppStargazer.Play.Widgets.CurrentTrackViewer.Listen",
             "Il2CppStargazer.Travel.Result.PlayInfoViewer.ShowPlayInfo",
