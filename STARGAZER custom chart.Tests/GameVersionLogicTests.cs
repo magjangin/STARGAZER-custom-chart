@@ -88,9 +88,21 @@ namespace STARGAZER_custom_chart.Tests
         [InlineData("21205351", "21205351", " 6 ", true)]
         // 숫자가 아니면 플래그는 무시한다.
         [InlineData("21205351", "21205351", "abc", false)]
+        // buildId가 비어 있을 때는 TargetBuildID 불일치만으로 대기 중으로 오판하지 않는다.
+        [InlineData(null, "21205351", "4", false)]
+        [InlineData("", "21205351", "4", false)]
+        [InlineData("21205351", "21205351", "1028", true)] // UpdateQueued(1024) | Installed(4)
         public void IsUpdatePending_IgnoresZeroTargetAndReadsStateFlags(string? buildId, string? target, string? flags, bool expected)
         {
             Assert.Equal(expected, GameVersionLogic.IsUpdatePending(buildId, target, flags));
+        }
+
+        [Fact]
+        public void Compare_CorruptedV2WithoutGaPart_TreatedAsFirstRun()
+        {
+            string current = GameVersionLogic.BuildFingerprint(100, 200, 300, 400);
+            Assert.Equal(FingerprintComparison.FirstRun, GameVersionLogic.Compare("v2|corrupted", current));
+            Assert.Equal(FingerprintComparison.FirstRun, GameVersionLogic.Compare("v2|ga=|meta=300:400", current));
         }
 
         [Fact]

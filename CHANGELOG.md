@@ -2,6 +2,22 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.10] - 2026-12-01
+v1.2.9 이후 1차 전수 감사: BMS·설정·앨범·트랙정보 데이터 무결성 보강, TrackSelector 원본 오염 차단 및 부분 주입 누락 수정, 초기화 단계 예외 격리, 핵심 문서 정합성 복구입니다.
+
+- **치명적/높음 버그 수정**:
+  - **공식 `"Starting Point"` `artistInfos` 원본 오염 폴백 제거 (`TrackSelectorReflectionSupport`)**: `TrySetArtistInfosDictionary` 실패 시 `existingDict`에 `set_Item`을 인플레이스로 호출해 원본 작곡가를 덮어쓰던 폴백을 제거하고, 타입 기반 `Dictionary<String,String>` 폴백 탐색을 캐시 및 유일성 검사로 제한했다.
+  - **정렬/필터 목록에서 커스텀 곡 부분 누락 수정 (`TrackSelectorHookSupport`)**: 첫 항목만 보고 조기 반환하던 `IsCustomChartTrack(firstItem)` 단축 검사를 제거하고 전체 목록 스캔(`FindAlbumsMissingFromList`)과 `2048` 폴백 상한을 적용했으며, 성공 로그가 실제 `Insert` 성공 곡만 출력하도록 고쳤다.
+  - **`BmsChart` 파서 무결성·오버플로·채널 필터링**: `#BPM`/`#BPM<id>`/채널 `02`에 `double.IsFinite` 검사를 추가하고, `ToFraction`의 초소형(`0.001`)·거대 비율 오근사 및 `int` 캐스트 오버플로를 방어했다. `#WAVCMD` 접두가 3자리 확장 모드로 오판되던 문제를 차단하고, BGA(`04`/`06`/`07`)·비가시(`31..49`) 등 비플레이 채널이 꼬리 빈 마디를 만들거나 0노트 차트로 덮어쓰지 않도록 필터링했다. 또한 확장(3자리) 차트의 2자리 채널 `08` 폭 판정, LN 채널 결정적 정렬(`Order`), `#LNOBJ` 교차곱 분수 정렬, 사운드 ID 인턴 풀, `TryGetOrParse` 경로 예외 격리를 적용했다.
+  - **대용량 `config.txt` 변조 차단 및 설정 안정성 (`CustomConfig`)**: 16MB 초과 `config.txt`에 대한 `EndsWithNewLine`의 `File.ReadAllText` 전체 읽기·강제 append를 차단하고 `FileStream` 끝 바이트만 검사하도록 바꿨다. 음수 캐시 상한(`BgmCacheMaxEntries`/`JacketCacheMaxEntries`)은 `0`(무제한) 대신 경고를 남기고 기본값으로 복원하며, 빈 값 키 중복 append 방지 및 `PendingLogsLock` 밖 콜백 호출·`ResolveBaseDirectory` volatile 보호를 추가했다.
+- **엔트리포인트·헬스·앨범·트랙정보 개선**:
+  - **`ModEntry` 단계별 예외 격리**: `OnEarlyInitializeMelon`에서 `SafeTextReader.EnsureInitialized()`를 먼저 호출하고, `OnInitializeMelon`·`ApplyDeferredPatches`의 각 단계를 `RunStep`으로 개별 격리해 앞 단계 예외가 `TrackUnlockAllPatch`나 `SaveGuard` `[Health][CRITICAL]` 요약을 막지 않도록 했다.
+  - **`HookHealth` & `GameVersionLogic`**: `_dirty` 플래그로 미변경 시 씬 전환마다 불필요한 요약 정렬·할당을 건너뛰고, `global-metadata.dat` 일시 미발견 시 기존 지문을 `meta=none`으로 덮어쓰지 않도록 보호했으며, `appmanifest` 읽기에 `FileShare.ReadWrite`를 적용하고 경고의 체크리스트 경로(`docs/handover/build-and-deploy.md`)를 정정했다. 손상된 `v2|` 지문(`ga=` 누락)을 `FirstRun`으로 복구하고 `IsUpdatePending`의 빈 `buildId` 오탐을 막았다.
+  - **`CustomAlbum` / `CustomTrackInfo`**: `preview.ogg`가 `MusicPath`로 오인식되는 문제를 수정하고, 한국어 자켓 `.jpg`/`.jpeg` 후보 추가, 난이도 BMS 단독 + 16MB 초과 중복 경고 제거, 결정적 난이도 폴백(`stellar` → `cosmic` → `void`), 전각 구분자(`：`/`＝`) 및 16MB 초과 `null` 반환, `IReadOnlyDictionary` 노출을 적용했다.
+- **문서 정합성 복구 & 잔여물 청소**:
+  - `AGENTS.md`(DLL 파일명 `STARGAZER custom chart.dll`, `TrackSelector.Set` Postfix/구현 파일, `scripts/decompile.ps1` 설명, 섹션 번호·중복 구분선 정리), `docs/handover/build-and-deploy.md`(깨진 `CHANGELOG.md` 링크), `docs/handover/rationale.md`(결과 씬 현행화), `docs/README.md`(`docs/handover/` 인덱스 추가)를 정정했다.
+  - 로컬 잔여 슬라이스(`slices/JudgementExtension.*`) 및 오래된 `dist/` 산출물(`v1.1.0`~`v1.2.7`)을 정리했다.
+
 ## [1.2.9] - 2026-11-30
 v1.2.8 이후 전수 감사·결과 씬 세션 보존 버그 수정·IL2CPP 캐스트/사전 복제 격리·다국어 인코딩 판별 강화·업데이트 내성 보강입니다.
 

@@ -8,7 +8,7 @@ namespace STARGAZER_custom_chart
     // 형식: 한 줄에 "키 : 값" 또는 "키 = 값". 곡 제목/아티스트/난이도(cosmic,stellar,void)를 인식한다.
     internal sealed class CustomTrackInfo
     {
-        private static readonly char[] InfoSeparators = { ':', '=' };
+        private static readonly char[] InfoSeparators = { ':', '=', '：', '＝' };
 
         private static readonly HashSet<string> TitleKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -31,13 +31,15 @@ namespace STARGAZER_custom_chart
             { "虚空", "void" },
         };
 
+        private readonly Dictionary<string, string> _levels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
         public string? Title { get; private set; }
         public string? Artist { get; private set; }
-        public Dictionary<string, string> Levels { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public IReadOnlyDictionary<string, string> Levels => _levels;
 
         public static CustomTrackInfo? TryParse(string filePath)
         {
-            if (!File.Exists(filePath))
+            if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath) || SafeTextReader.IsTooLarge(filePath))
             {
                 return null;
             }
@@ -74,7 +76,7 @@ namespace STARGAZER_custom_chart
                 }
                 else if (LevelKeyMap.TryGetValue(key, out string? canonicalLevel))
                 {
-                    info.Levels[canonicalLevel] = value;
+                    info._levels[canonicalLevel] = value;
                 }
             }
 

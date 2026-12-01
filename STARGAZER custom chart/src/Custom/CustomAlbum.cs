@@ -16,7 +16,10 @@ namespace STARGAZER_custom_chart
             "thumbnail.png", "thumbnail.jpg", "thumbnail.jpeg",
             "illust.png", "illust.jpg", "illust.jpeg",
             "illustration.png", "illustration.jpg", "illustration.jpeg",
-            "자켓.png", "커버.png", "썸네일.png", "일러스트.png",
+            "자켓.png", "자켓.jpg", "자켓.jpeg",
+            "커버.png", "커버.jpg", "커버.jpeg",
+            "썸네일.png", "썸네일.jpg", "썸네일.jpeg",
+            "일러스트.png", "일러스트.jpg", "일러스트.jpeg",
             "封面.png", "封面.jpg", "封面.jpeg",
             "封套.png", "封套.jpg", "封套.jpeg",
             "曲绘.png", "曲绘.jpg", "曲绘.jpeg",
@@ -44,6 +47,9 @@ namespace STARGAZER_custom_chart
             "프리뷰.ogg", "프리뷰.mp3", "프리뷰.wav",
             "试听.ogg", "试听.mp3", "试听.wav",
         };
+
+        private static readonly HashSet<string> PreviewNameCandidateSet =
+            new HashSet<string>(PreviewNameCandidates, StringComparer.OrdinalIgnoreCase);
 
         private static readonly string[] ImageExtensions = { ".png", ".jpg", ".jpeg" };
 
@@ -144,11 +150,15 @@ namespace STARGAZER_custom_chart
             var byExtension = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (string file in files)
             {
-                byName.TryAdd(Path.GetFileName(file), file);
-                string ext = Path.GetExtension(file);
-                if (!string.IsNullOrEmpty(ext))
+                string fileName = Path.GetFileName(file);
+                byName.TryAdd(fileName, file);
+                if (!PreviewNameCandidateSet.Contains(fileName))
                 {
-                    byExtension.TryAdd(ext, file);
+                    string ext = Path.GetExtension(file);
+                    if (!string.IsNullOrEmpty(ext))
+                    {
+                        byExtension.TryAdd(ext, file);
+                    }
                 }
             }
 
@@ -166,21 +176,22 @@ namespace STARGAZER_custom_chart
             string? infoPath = album.ResolveInfoPath(files, byName);
             album.Info = infoPath is null ? null : CustomTrackInfo.TryParse(infoPath);
 
-            album.WarnIfTooLarge(album.BmsPath, "BMS");
+            var warnedLargePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            album.WarnIfTooLarge(album.BmsPath, "BMS", warnedLargePaths);
             foreach (string levelBms in album._levelBmsPaths.Values)
             {
-                album.WarnIfTooLarge(levelBms, "BMS");
+                album.WarnIfTooLarge(levelBms, "BMS", warnedLargePaths);
             }
-            album.WarnIfTooLarge(infoPath, "info");
+            album.WarnIfTooLarge(infoPath, "info", warnedLargePaths);
 
             album.LoadBmsHeaderFallback();
 
             return album;
         }
 
-        private void WarnIfTooLarge(string? path, string label)
+        private void WarnIfTooLarge(string? path, string label, HashSet<string> warnedPaths)
         {
-            if (path is not null && SafeTextReader.IsTooLarge(path))
+            if (path is not null && warnedPaths.Add(path) && SafeTextReader.IsTooLarge(path))
             {
                 _warnings.Add($"{label} 파일 '{Path.GetFileName(path)}' 이(가) {SafeTextReader.MaxTextFileBytes / (1024 * 1024)}MB 상한을 넘어 읽지 않습니다.");
             }
@@ -248,9 +259,10 @@ namespace STARGAZER_custom_chart
 
             BmsPath = generalBms.Count > 0
                 ? generalBms[0]
-                : (_levelBmsPaths.TryGetValue("stellar", out string? stellar)
-                    ? stellar
-                    : _levelBmsPaths.Values.FirstOrDefault());
+                : (_levelBmsPaths.TryGetValue("stellar", out string? stellar) ? stellar
+                    : _levelBmsPaths.TryGetValue("cosmic", out string? cosmic) ? cosmic
+                    : _levelBmsPaths.TryGetValue("void", out string? @void) ? @void
+                    : null);
         }
 
         private static string? MatchLevelFromStem(string stem)
