@@ -168,7 +168,7 @@ namespace STARGAZER_custom_chart
             return false;
         }
 
-        private static void FocusedTrackViewerPostfix(object? __instance)
+        private static void FocusedTrackViewerPostfix(MethodBase? __originalMethod, object? __instance)
         {
             if (_isProbingFocusedTrackViewer || __instance is null)
             {
@@ -178,8 +178,10 @@ namespace STARGAZER_custom_chart
             _isProbingFocusedTrackViewer = true;
             try
             {
+                string? methodName = __originalMethod?.Name;
+                bool allowSameFrameSkip = !(methodName is "SetTrack" or "Refresh" or "SetTrackData" or "SetData" or "Set" or "RefreshView" or "UpdateView" or "UpdateUI");
                 // 게임이 난이도 표시를 채운 뒤에 덮어쓴다(표시 전용 — 메타데이터는 건드리지 않는다).
-                ApplyCustomLevelDisplayToFocusedViewer(__instance);
+                ApplyCustomLevelDisplayToFocusedViewer(__instance, allowSameFrameSkip);
             }
             catch (Exception ex)
             {

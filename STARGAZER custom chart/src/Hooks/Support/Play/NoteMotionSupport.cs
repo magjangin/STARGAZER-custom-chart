@@ -119,11 +119,12 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
+                // 파괴된 RectTransform에 접근하지 않도록 Unity null(== / !=)로 확인한다.
                 RectTransform? transform = !isNewNote ? known!.RectTransform : null;
-                if (transform is null)
+                if (transform == null)
                 {
                     transform = TryGetNoteRectTransform(note);
-                    if (transform is null)
+                    if (transform == null)
                     {
                         return;
                     }
@@ -233,7 +234,10 @@ namespace STARGAZER_custom_chart
                 LogNoteMotionVelocityOnce(state, basePosition, deltatime);
             }
 
-            StoreLaneMotion(state);
+            if (MathF.Abs(velocityX) + MathF.Abs(velocityY) >= 1f)
+            {
+                StoreLaneMotion(state);
+            }
         }
 
         private static NoteMotionState CreateNoteMotionState(RectTransform transform)

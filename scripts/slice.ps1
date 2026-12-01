@@ -1,12 +1,18 @@
-param(
+﻿param(
     [Parameter(Mandatory=$false)][string]$Class,
     [Parameter(Mandatory=$false)][string]$Method,
     [Parameter(Mandatory=$false)][string]$Rva,
     [string]$OutFile,
     [string]$Dll = $(if ($env:GAME_PATH) { Join-Path $env:GAME_PATH "GameAssembly.dll" } else { "H:\steam\steamapps\common\Sixtar Gate STARGAZER\GameAssembly.dll" }),
     [string]$ScriptJson = "$PSScriptRoot\..\il2cpp_dump\script.json",
-    [string]$ToolPy = "H:\source\repos\rea tool mods\tools\pe_slice.py"
+    [string]$ToolPy = $(if ($env:REA_TOOLS_DIR) { Join-Path $env:REA_TOOLS_DIR "pe_slice.py" } else { "H:\source\repos\rea tool mods\tools\pe_slice.py" })
 )
+
+$ErrorActionPreference = "Stop"
+if (-not (Test-Path $ToolPy)) { throw "pe_slice.py를 찾을 수 없습니다: $ToolPy (REA_TOOLS_DIR 또는 -ToolPy 지정)" }
+if (-not (Test-Path $Dll)) { throw "GameAssembly.dll을 찾을 수 없습니다: $Dll" }
+if (-not (Test-Path $ScriptJson)) { throw "script.json을 찾을 수 없습니다: $ScriptJson (scripts/dump_il2cpp.ps1 먼저 실행)" }
+if (-not $Class -and -not $Method -and -not $Rva) { throw "-Class, -Method 또는 -Rva 중 하나는 지정해야 합니다." }
 
 $cmdArgs = @(
     $ToolPy,
@@ -20,3 +26,6 @@ if ($Rva) { $cmdArgs += @("--rva", $Rva) }
 if ($OutFile) { $cmdArgs += @("--out", $OutFile) }
 
 & python $cmdArgs
+if ($LASTEXITCODE -ne 0) {
+    throw "pe_slice.py 실행 실패 (exit=$LASTEXITCODE)"
+}
