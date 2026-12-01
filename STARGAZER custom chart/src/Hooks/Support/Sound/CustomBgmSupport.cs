@@ -144,6 +144,7 @@ namespace STARGAZER_custom_chart
             CustomChartPlayLevelKey = null;
             LastProbedPatternPtr = IntPtr.Zero;
             WrappedPatternLoaders.Clear();
+            _activePatternLoaderWrapper = null;
         }
 
         private static void UpdateCustomChartPlayState(object? travelArgs)

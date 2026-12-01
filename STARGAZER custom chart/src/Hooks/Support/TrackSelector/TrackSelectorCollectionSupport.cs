@@ -201,14 +201,11 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    object? casted = strategy.TryCast.Invoke(obj, null);
-                    if (casted is not null)
-                    {
-                        return casted;
-                    }
+                    return strategy.TryCast.Invoke(obj, null);
                 }
                 catch
                 {
+                    return null;
                 }
             }
 
@@ -227,7 +224,7 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            return obj; // Return original if all casting fails
+            return null;
         }
     }
 }

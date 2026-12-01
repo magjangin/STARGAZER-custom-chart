@@ -42,7 +42,44 @@ namespace STARGAZER_custom_chart.Tests
             Assert.True(PatchResolutionLogic.TryParseLambdaName("<Load>b__12_3", out string owner2));
             Assert.Equal("Load", owner2);
 
+            Assert.True(PatchResolutionLogic.TryParseLambdaName("<Load>g__OnPattern|5_0", out string owner3));
+            Assert.Equal("Load", owner3);
+
             Assert.False(PatchResolutionLogic.TryParseLambdaName("Load", out _));
+        }
+
+        private sealed class FakeByRefTarget
+        {
+            public void ExactTarget(ref Pattern p) { }
+        }
+
+        private sealed class FakeAlternateOrderTarget
+        {
+            public void AlternateName() { }
+            public void PrimaryName() { }
+        }
+
+        [Fact]
+        public void ScoreSignature_UnwrapsByRefParameterTypeName()
+        {
+            MethodInfo method = typeof(FakeByRefTarget).GetMethod(nameof(FakeByRefTarget.ExactTarget))!;
+            Assert.Equal(2, PatchResolutionLogic.ScoreSignature(method, 1, new[] { "Pattern" }, exactTypeNames: true));
+        }
+
+        [Fact]
+        public void ResolveMethodByShortSignature_PrefersPrimaryExactNameEvenIfAlternateEnumeratedFirst()
+        {
+            var (method, reason) = PatchResolutionLogic.ResolveMethodByShortSignature(
+                typeof(FakeAlternateOrderTarget),
+                BindingFlags.Public | BindingFlags.Instance,
+                new[] { "PrimaryName", "AlternateName" },
+                "Name",
+                "Void",
+                System.Array.Empty<(string, bool)>());
+
+            Assert.NotNull(method);
+            Assert.Equal("PrimaryName", method!.Name);
+            Assert.Null(reason);
         }
 
         [Fact]

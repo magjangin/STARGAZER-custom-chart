@@ -34,13 +34,43 @@ namespace STARGAZER_custom_chart
                 return cached;
             }
 
-            PropertyInfo? countProp = type.GetProperty("Count", InstanceMemberFlags)
-                ?? type.GetProperty("Length", InstanceMemberFlags);
-            MethodInfo? getItemMethod = type.GetMethod("get_Item", InstanceMemberFlags, null, new[] { typeof(int) }, null);
-            MethodInfo? addMethod = type.GetMethods(InstanceMemberFlags)
+            PropertyInfo? countProp = null;
+            try
+            {
+                countProp = type.GetProperty("Count", InstanceMemberFlags)
+                    ?? type.GetProperty("Length", InstanceMemberFlags);
+            }
+            catch
+            {
+                countProp = PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags)
+                    .FirstOrDefault(p => p.CanRead && PatchResolutionLogic.SafeGetIndexParameters(p) is { Length: 0 }
+                        && (string.Equals(p.Name, "Count", StringComparison.Ordinal) || string.Equals(p.Name, "Length", StringComparison.Ordinal)));
+            }
+
+            MethodInfo? getItemMethod = null;
+            try
+            {
+                getItemMethod = type.GetMethod("get_Item", InstanceMemberFlags, null, new[] { typeof(int) }, null);
+            }
+            catch
+            {
+            }
+
+            MethodInfo[] methods = PatchResolutionLogic.SafeGetMethods(type, InstanceMemberFlags);
+            MethodInfo? addMethod = methods
                 .FirstOrDefault(m => string.Equals(m.Name, "Add", StringComparison.Ordinal)
                     && PatchResolutionLogic.SafeGetParameterCount(m) == 1);
-            MethodInfo? clearMethod = type.GetMethod("Clear", InstanceMemberFlags, null, Type.EmptyTypes, null);
+
+            MethodInfo? clearMethod = null;
+            try
+            {
+                clearMethod = type.GetMethod("Clear", InstanceMemberFlags, null, Type.EmptyTypes, null);
+            }
+            catch
+            {
+                clearMethod = methods.FirstOrDefault(m => string.Equals(m.Name, "Clear", StringComparison.Ordinal)
+                    && PatchResolutionLogic.SafeGetParameterCount(m) == 0);
+            }
 
             var resolved = new CollectionAccessor(countProp, getItemMethod, addMethod, clearMethod);
             CollectionAccessorCache.TryAdd(type, resolved);
@@ -69,41 +99,45 @@ namespace STARGAZER_custom_chart
 
                 if (enumerator is not null)
                 {
-                    while (count < maxCount)
+                    try
                     {
-                        bool moved;
-                        try
+                        while (count < maxCount)
                         {
-                            moved = enumerator.MoveNext();
-                        }
-                        catch
-                        {
-                            break;
-                        }
+                            bool moved;
+                            try
+                            {
+                                moved = enumerator.MoveNext();
+                            }
+                            catch
+                            {
+                                break;
+                            }
 
-                        if (!moved)
-                        {
-                            break;
-                        }
+                            if (!moved)
+                            {
+                                break;
+                            }
 
-                        object? current;
-                        try
-                        {
-                            current = enumerator.Current;
-                        }
-                        catch
-                        {
-                            break;
-                        }
+                            object? current;
+                            try
+                            {
+                                current = enumerator.Current;
+                            }
+                            catch
+                            {
+                                break;
+                            }
 
-                        count++;
-                        yield return current;
+                            count++;
+                            yield return current;
+                        }
+                    }
+                    finally
+                    {
+                        (enumerator as IDisposable)?.Dispose();
                     }
 
-                    if (count > 0)
-                    {
-                        yield break;
-                    }
+                    yield break;
                 }
             }
 
@@ -139,6 +173,11 @@ namespace STARGAZER_custom_chart
             }
 
             int limit = Math.Min(maxCount, reflectedCount);
+            if (limit <= 0)
+            {
+                yield break;
+            }
+
             object[] indexArgs = new object[1];
             for (int i = 0; i < limit; i++)
             {

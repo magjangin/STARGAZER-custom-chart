@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using MelonLoader;
 
 namespace STARGAZER_custom_chart
@@ -19,18 +20,15 @@ namespace STARGAZER_custom_chart
 
                 // 1차(람다 Postfix)와 2차(onCompleted 래퍼)가 둘 다 살아 있으면 같은 Pattern이 두 번 들어온다.
                 // 관리 래퍼 객체는 호출마다 새로 만들어질 수 있어 ReferenceEquals가 아니라 IL2CPP 네이티브 포인터로 비교한다.
-                if (source.StartsWith("PatternLoader.", StringComparison.Ordinal))
+                IntPtr patternPtr = IntPtr.Zero;
+                bool trackPatternDedupe = source.StartsWith("PatternLoader.", StringComparison.Ordinal);
+                if (trackPatternDedupe)
                 {
-                    IntPtr patternPtr = TryGetIl2CppPointer(instance);
-                    if (patternPtr != IntPtr.Zero)
+                    patternPtr = TryGetIl2CppPointer(instance);
+                    if (patternPtr != IntPtr.Zero && patternPtr == LastProbedPatternPtr)
                     {
-                        if (patternPtr == LastProbedPatternPtr)
-                        {
-                            MelonLogger.Msg($"[NoteProbe] 이미 처리한 패턴 인스턴스({source})이므로 중복 BMS 주입을 건너뜁니다.");
-                            return;
-                        }
-
-                        LastProbedPatternPtr = patternPtr;
+                        MelonLogger.Msg($"[NoteProbe] 이미 처리한 패턴 인스턴스({source})이므로 중복 BMS 주입을 건너뜁니다.");
+                        return;
                     }
                 }
 
@@ -45,6 +43,7 @@ namespace STARGAZER_custom_chart
                 object? firstAreasValue = null;
                 object? templateArea = null;
                 object? templateNote = null;
+                var extraLayerAreas = new List<object>();
 
                 foreach (object? layer in EnumerateCollectionItems(layersValue, 12))
                 {
@@ -56,6 +55,12 @@ namespace STARGAZER_custom_chart
                     object? areasValue = TryGetMemberByType(layer, "List<Area>", "Areas", "_Areas_k__BackingField", "areas");
                     if (areasValue is null)
                     {
+                        continue;
+                    }
+
+                    if (templateNote is not null)
+                    {
+                        extraLayerAreas.Add(areasValue);
                         continue;
                     }
 
@@ -89,11 +94,6 @@ namespace STARGAZER_custom_chart
                             break;
                         }
                     }
-
-                    if (templateNote is not null)
-                    {
-                        break;
-                    }
                 }
 
                 if (firstLayer is null || firstAreasValue is null || templateArea is null || templateNote is null)
@@ -102,7 +102,12 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                TryInjectBmsChart(firstLayer, firstAreasValue, templateArea, templateNote);
+                if (TryInjectBmsChart(firstLayer, firstAreasValue, templateArea, templateNote, extraLayerAreas)
+                    && trackPatternDedupe
+                    && patternPtr != IntPtr.Zero)
+                {
+                    LastProbedPatternPtr = patternPtr;
+                }
             }
             catch (Exception ex)
             {

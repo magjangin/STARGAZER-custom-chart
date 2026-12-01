@@ -29,12 +29,17 @@ namespace STARGAZER_custom_chart
         private static readonly string[] TargetLayerNames = { "targetlayer" };
 
         // templateArea/templateNote는 위치 정보용이 아니라, Area/Note/BeatInfo/NoteProperty의 실제 IL2CPP 타입과
-        // length 및 NoteProperty.expressionHolder 샘플 값을 얻기 위한 템플릿으로만 쓰인다.
-        private static void TryInjectBmsChart(object layer, object areasValue, object templateArea, object templateNote)
+        // NoteProperty.expressionHolder 샘플 값을 얻기 위한 템플릿으로만 쓰인다.
+        private static bool TryInjectBmsChart(
+            object layer,
+            object areasValue,
+            object templateArea,
+            object templateNote,
+            List<object>? extraLayerAreas = null)
         {
             try
             {
-                // 노트 수천 개를 리플렉션 Invoke로 만드는 구간이라, 곡 로딩 지연이 어디서 나는지 로그로 바로 볼 수 있게 시간을 잰다.
+                // 노트 수천 개를 만드는 구간이라, 곡 로딩 지연이 어디서 나는지 로그로 바로 볼 수 있게 시간을 잰다.
                 long injectStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
 
                 // 방어적 재확인: Layer.Areas를 통째로 지우는 파괴적 작업이라, 호출부 가드가 뚫려도
@@ -42,28 +47,28 @@ namespace STARGAZER_custom_chart
                 CustomAlbum? album = CurrentPlayAlbum;
                 if (!IsCustomChartPlayActive || album is null)
                 {
-                    return;
+                    return false;
                 }
 
                 string[] laneUids = ResolveLaneUidsInOrder(layer, BmsChannelLaneOrder.Length);
                 if (laneUids.Length == 0)
                 {
                     MelonLogger.Warning("[BmsInject] Layer에서 레인 UID를 하나도 못 찾았습니다.");
-                    return;
+                    return false;
                 }
 
                 string? bmsPath = album.GetBmsPath(CustomChartPlayLevelKey);
                 if (bmsPath is null)
                 {
                     MelonLogger.Msg($"[BmsInject] .bms 파일이 없어 건너뜁니다: {album.Name} (level={CustomChartPlayLevelKey ?? "<none>"})");
-                    return;
+                    return false;
                 }
 
                 BmsChart? chart = BmsChart.TryGetOrParse(bmsPath);
                 if (chart is null || chart.Measures.Count == 0)
                 {
                     MelonLogger.Warning($"[BmsInject] BMS 파싱 실패 또는 노트 없음: {bmsPath}");
-                    return;
+                    return false;
                 }
 
                 foreach (string warning in chart.Warnings)
@@ -81,7 +86,7 @@ namespace STARGAZER_custom_chart
                 if (templateLength is null || beatInfoType is null)
                 {
                     MelonLogger.Warning("[BmsInject] 템플릿의 length/BeatInfo 타입을 찾지 못했습니다.");
-                    return;
+                    return false;
                 }
 
                 CollectionAccessor areasAccessor = GetCollectionAccessor(areasValue.GetType());
@@ -89,7 +94,7 @@ namespace STARGAZER_custom_chart
                 if (areasAccessor.ClearMethod is null || areasAddMethod is null)
                 {
                     MelonLogger.Warning("[BmsInject] Layer.Areas의 Clear/Add 메서드를 찾지 못해 원본 차트를 유지합니다.");
-                    return;
+                    return false;
                 }
 
                 int notesCreated = 0, notesSkippedChannel = 0;
@@ -101,7 +106,7 @@ namespace STARGAZER_custom_chart
                     : string.Join(", ", chart.SoundKinds.Select(kvp => $"{kvp.Key}={kvp.Value}"));
                 MelonLogger.Msg($"[BmsInject] 사운드 ID 분류: {soundKinds}");
 
-                // 루프 진입 전 타입별 리플렉션 메타를 캐시해 노트 수천 개 생성 시 병목을 제거한다.
+                // 루프 진입 전 타입별 리플렉션 메타·컴파일 델리게이트를 캐시해 노트 수천 개 생성 시 병목을 제거한다.
                 Type areaType = templateArea.GetType();
                 Type layerType = layer.GetType();
                 AreaInjectorMetadata areaMeta = GetOrBuildAreaMeta(areaType, layerType);
@@ -123,32 +128,43 @@ namespace STARGAZER_custom_chart
 
                 MethodInfo? notesAddMethod = areaMeta.NotesAddMethod;
 
-                // 먼저 임시 리스트에 새 Area를 모두 조립한다. 1개도 못 만들면 원본 Areas를 지우지 않고 보존한다.
+                // 먼저 임시 리스트에 새 Area를 모두 조립한다. 1개라도 마디가 빠지면 뒤 마디 싱크가 밀리므로 원본을 보존한다.
                 var builtAreas = new List<object>(chart.Measures.Count);
-                int templateLengthIndex = TryGetIntMember(templateLength, "BeatIndex", "beatIndex") ?? 4;
-                int templateLengthSplit = TryGetIntMember(templateLength, "BeatSplit", "beatSplit") ?? 1;
+                // Retry 시 Pattern 인스턴스가 재사용되면 이전 주입 차트의 0번 마디가 templateArea가 될 수 있다.
+                // 0번 마디가 비-4/4(#00002:0.5)였더라도 마디 길이 기준은 항상 표준 4/4(4/1)를 쓴다.
+                const int BaseMeasureBeats = 4;
+                const int BaseMeasureSplit = 1;
 
                 foreach (BmsMeasure measure in chart.Measures)
                 {
                     object? newArea = TryInstantiateArea(areaType, layer, areaMeta);
                     if (newArea is null)
                     {
-                        MelonLogger.Warning($"[BmsInject] 마디 {measure.Index} Area 생성 실패, 건너뜁니다.");
-                        continue;
+                        MelonLogger.Warning($"[BmsInject] 마디 {measure.Index} Area 생성 실패, 원본 차트를 보존합니다.");
+                        return false;
                     }
 
                     object areaLength = templateLength;
+                    int lengthNum = BaseMeasureBeats;
+                    int lengthDenom = BaseMeasureSplit;
                     if (Math.Abs(measure.LengthRatio - 1.0) >= 1e-6)
                     {
                         (int ratioNum, int ratioDenom) = BmsChart.ToFraction(measure.LengthRatio);
-                        object? customLength = beatInfoMeta.DefaultCtor is not null
-                            ? beatInfoMeta.DefaultCtor.Invoke(null)
-                            : InstantiateIl2CppObject(beatInfoType);
-                        if (customLength is not null
-                            && TryWriteBeatInfoPosition(customLength, beatInfoMeta, templateLengthIndex * ratioNum, templateLengthSplit * ratioDenom))
-                        {
-                            areaLength = customLength;
-                        }
+                        long rawNum = (long)BaseMeasureBeats * ratioNum;
+                        long rawDenom = (long)BaseMeasureSplit * ratioDenom;
+                        long gcd = BmsMeasureGcd(rawNum, rawDenom);
+                        lengthNum = (int)Math.Clamp(rawNum / gcd, 1, int.MaxValue);
+                        lengthDenom = (int)Math.Clamp(rawDenom / gcd, 1, int.MaxValue);
+                    }
+
+                    object? customLength = CreateBeatInfo(beatInfoType, beatInfoMeta);
+                    if (customLength is not null && TryWriteBeatInfoPosition(customLength, beatInfoMeta, lengthNum, lengthDenom))
+                    {
+                        areaLength = customLength;
+                    }
+                    else if (LogOnce($"BmsInject.AreaLengthFallback.{areaType.FullName}"))
+                    {
+                        MelonLogger.Warning($"[BmsInject] 마디 {measure.Index} 전용 length BeatInfo 생성/기록에 실패해 템플릿 길이를 사용합니다.");
                     }
 
                     TrySetValueByNameCandidates(newArea, AreaBpmNames, measure.Bpm);
@@ -158,8 +174,8 @@ namespace STARGAZER_custom_chart
                     object? notesValue = TryGetMemberByType(newArea, "List<Note>", "notes", "Notes");
                     if (notesValue is null)
                     {
-                        MelonLogger.Warning($"[BmsInject] 마디 {measure.Index} 새 Area의 notes 컬렉션을 찾지 못했습니다.");
-                        continue;
+                        MelonLogger.Warning($"[BmsInject] 마디 {measure.Index} 새 Area의 notes 컬렉션을 찾지 못해 원본 차트를 보존합니다.");
+                        return false;
                     }
 
                     if (notesAddMethod is null)
@@ -170,7 +186,7 @@ namespace STARGAZER_custom_chart
 
                     foreach (BmsNoteEvent noteEvent in measure.Notes)
                     {
-                        int laneIndex = Array.IndexOf(BmsChannelLaneOrder, noteEvent.Channel);
+                        int laneIndex = GetLaneIndex(noteEvent.Channel);
                         if (laneIndex < 0 || laneIndex >= laneUids.Length)
                         {
                             notesSkippedChannel++;
@@ -178,9 +194,7 @@ namespace STARGAZER_custom_chart
                             continue;
                         }
 
-                        object? beatInfo = beatInfoMeta.DefaultCtor is not null
-                            ? beatInfoMeta.DefaultCtor.Invoke(null)
-                            : InstantiateIl2CppObject(beatInfoType);
+                        object? beatInfo = CreateBeatInfo(beatInfoType, beatInfoMeta);
                         if (beatInfo is null)
                         {
                             continue;
@@ -216,13 +230,22 @@ namespace STARGAZER_custom_chart
                 if (builtAreas.Count == 0)
                 {
                     MelonLogger.Warning($"[BmsInject] 생성된 Area가 없어 원본 차트를 보존합니다: {Path.GetFileName(bmsPath)}");
-                    return;
+                    return false;
                 }
 
                 if (!TryClearCollection(areasValue, areasAccessor))
                 {
                     MelonLogger.Warning("[BmsInject] 기존 Areas를 비우지 못했습니다.");
-                    return;
+                    return false;
+                }
+
+                if (extraLayerAreas is { Count: > 0 })
+                {
+                    for (int i = 0; i < extraLayerAreas.Count; i++)
+                    {
+                        object extraAreas = extraLayerAreas[i];
+                        TryClearCollection(extraAreas, GetCollectionAccessor(extraAreas.GetType()));
+                    }
                 }
 
                 int areasCreated = 0;
@@ -243,11 +266,59 @@ namespace STARGAZER_custom_chart
                 {
                     MelonLogger.Warning($"[BmsInject] 롱노트 시작/끝 개수가 맞지 않습니다: 시작={holdStarts} 끝={holdEnds}");
                 }
+
+                return areasCreated > 0;
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[BmsInject] 실패: {ex.GetType().Name} {ex.Message}");
+                MelonLogger.Warning($"[BmsInject] 실패: {FormatExceptionMessage(ex)}");
+                return false;
             }
+        }
+
+        private static int GetLaneIndex(int channel) => channel switch
+        {
+            16 => 0,
+            12 => 1,
+            13 => 2,
+            11 => 3,
+            _ => -1,
+        };
+
+        private static long BmsMeasureGcd(long a, long b)
+        {
+            while (b != 0)
+            {
+                (a, b) = (b, a % b);
+            }
+            return Math.Max(a, 1);
+        }
+
+        private static object? CreateBeatInfo(Type beatInfoType, BeatInfoInjectorMetadata meta)
+        {
+            if (meta.FastDefaultCtor is not null)
+            {
+                try
+                {
+                    return meta.FastDefaultCtor();
+                }
+                catch
+                {
+                }
+            }
+
+            if (meta.DefaultCtor is not null)
+            {
+                try
+                {
+                    return meta.DefaultCtor.Invoke(null);
+                }
+                catch
+                {
+                }
+            }
+
+            return InstantiateIl2CppObject(beatInfoType);
         }
 
         private static AreaInjectorMetadata GetOrBuildAreaMeta(Type areaType, Type layerType)
@@ -271,19 +342,35 @@ namespace STARGAZER_custom_chart
                     }
                 }
 
-                return new AreaInjectorMetadata { LayerCtor = layerCtor };
+                return new AreaInjectorMetadata
+                {
+                    LayerCtor = layerCtor,
+                    FastLayerCtor = CompiledMemberHelper.BuildSingleArgCtor(layerCtor),
+                };
             });
         }
 
         private static BeatInfoInjectorMetadata GetOrBuildBeatInfoMeta(Type beatInfoType)
         {
-            return BeatInfoMetaCache.GetOrAdd(beatInfoType, type => new BeatInfoInjectorMetadata
+            return BeatInfoMetaCache.GetOrAdd(beatInfoType, type =>
             {
-                DefaultCtor = type.GetConstructor(InstanceMemberFlags, null, Type.EmptyTypes, null),
-                BeatSplitField = type.GetField("BeatSplit", InstanceMemberFlags) ?? type.GetField("beatSplit", InstanceMemberFlags),
-                BeatSplitProp = type.GetProperty("BeatSplit", InstanceMemberFlags) ?? type.GetProperty("beatSplit", InstanceMemberFlags),
-                BeatIndexField = type.GetField("BeatIndex", InstanceMemberFlags) ?? type.GetField("beatIndex", InstanceMemberFlags),
-                BeatIndexProp = type.GetProperty("BeatIndex", InstanceMemberFlags) ?? type.GetProperty("beatIndex", InstanceMemberFlags),
+                ConstructorInfo? defaultCtor = type.GetConstructor(InstanceMemberFlags, null, Type.EmptyTypes, null);
+                FieldInfo? splitField = type.GetField("BeatSplit", InstanceMemberFlags) ?? type.GetField("beatSplit", InstanceMemberFlags);
+                PropertyInfo? splitProp = type.GetProperty("BeatSplit", InstanceMemberFlags) ?? type.GetProperty("beatSplit", InstanceMemberFlags);
+                FieldInfo? indexField = type.GetField("BeatIndex", InstanceMemberFlags) ?? type.GetField("beatIndex", InstanceMemberFlags);
+                PropertyInfo? indexProp = type.GetProperty("BeatIndex", InstanceMemberFlags) ?? type.GetProperty("beatIndex", InstanceMemberFlags);
+
+                return new BeatInfoInjectorMetadata
+                {
+                    DefaultCtor = defaultCtor,
+                    FastDefaultCtor = CompiledMemberHelper.BuildDefaultCtor(defaultCtor),
+                    BeatSplitField = splitField,
+                    BeatSplitProp = splitProp,
+                    BeatIndexField = indexField,
+                    BeatIndexProp = indexProp,
+                    FastSplitSetter = CompiledMemberHelper.BuildIntSetter(splitProp, splitField),
+                    FastIndexSetter = CompiledMemberHelper.BuildIntSetter(indexProp, indexField),
+                };
             });
         }
 
@@ -309,7 +396,7 @@ namespace STARGAZER_custom_chart
                     ?? type.GetProperty("Property", InstanceMemberFlags)
                     ?? type.GetProperty("noteProperty", InstanceMemberFlags)
                     ?? type.GetProperty("NoteProperty", InstanceMemberFlags);
-                FieldInfo? propField = propProp is null
+                FieldInfo? propField = (propProp is null || !propProp.CanWrite)
                     ? (type.GetField("property", InstanceMemberFlags)
                         ?? type.GetField("_property", InstanceMemberFlags)
                         ?? type.GetField("noteProperty", InstanceMemberFlags))
@@ -330,8 +417,10 @@ namespace STARGAZER_custom_chart
                 return new NoteInjectorMetadata
                 {
                     Ctor3 = ctor3,
+                    FastCtor3 = CompiledMemberHelper.BuildNoteCtor3(ctor3),
                     PropertyProp = propProp,
                     PropertyField = propField,
+                    FastPropertySetter = CompiledMemberHelper.BuildObjectSetter(propProp, propField),
                 };
             });
         }
@@ -390,13 +479,13 @@ namespace STARGAZER_custom_chart
                 ConstructorInfo? defaultCtor = type.GetConstructor(InstanceMemberFlags, null, Type.EmptyTypes, null);
                 PropertyInfo? exprProp = type.GetProperty("expressionHolder", InstanceMemberFlags)
                     ?? type.GetProperty("ExpressionHolder", InstanceMemberFlags);
-                FieldInfo? exprField = exprProp is null
+                FieldInfo? exprField = (exprProp is null || !exprProp.CanWrite)
                     ? (type.GetField("expressionHolder", InstanceMemberFlags) ?? type.GetField("ExpressionHolder", InstanceMemberFlags))
                     : null;
 
                 PropertyInfo? linkedProp = type.GetProperty("linked", InstanceMemberFlags)
                     ?? type.GetProperty("Linked", InstanceMemberFlags);
-                FieldInfo? linkedField = linkedProp is null
+                FieldInfo? linkedField = (linkedProp is null || !linkedProp.CanWrite)
                     ? (type.GetField("linked", InstanceMemberFlags) ?? type.GetField("Linked", InstanceMemberFlags))
                     : null;
 
@@ -436,10 +525,13 @@ namespace STARGAZER_custom_chart
                 return new NotePropertyInjectorMetadata
                 {
                     DefaultCtor = defaultCtor,
+                    FastDefaultCtor = CompiledMemberHelper.BuildDefaultCtor(defaultCtor),
                     ExprProp = exprProp,
                     ExprField = exprField,
                     LinkedProp = linkedProp,
                     LinkedField = linkedField,
+                    FastExprSetter = CompiledMemberHelper.BuildObjectSetter(exprProp, exprField),
+                    FastLinkedSetter = CompiledMemberHelper.BuildObjectSetter(linkedProp, linkedField),
                     LinkedNone = linkedNone,
                     LinkedStart = linkedStart,
                     LinkedEnd = linkedEnd,
@@ -449,11 +541,27 @@ namespace STARGAZER_custom_chart
 
         private static object? TryInstantiateArea(Type areaType, object layer, AreaInjectorMetadata areaMeta)
         {
+            if (areaMeta.FastLayerCtor is not null)
+            {
+                try
+                {
+                    object? created = areaMeta.FastLayerCtor(layer);
+                    if (created is not null)
+                    {
+                        return created;
+                    }
+                }
+                catch
+                {
+                }
+            }
+
             if (areaMeta.LayerCtor is not null)
             {
                 try
                 {
-                    object? created = areaMeta.LayerCtor.Invoke(new[] { layer });
+                    SingleArgBuffer[0] = layer;
+                    object? created = areaMeta.LayerCtor.Invoke(SingleArgBuffer);
                     if (created is not null)
                     {
                         return created;
@@ -463,8 +571,12 @@ namespace STARGAZER_custom_chart
                 {
                     if (LogOnce($"BmsInject.AreaCtor.{areaType.FullName}"))
                     {
-                        MelonLogger.Warning($"[BmsInject] Area(Layer) 생성자 호출 실패, 폴백 생성으로 전환합니다: {ex.Message}");
+                        MelonLogger.Warning($"[BmsInject] Area(Layer) 생성자 호출 실패, 폴백 생성으로 전환합니다: {FormatExceptionMessage(ex)}");
                     }
+                }
+                finally
+                {
+                    SingleArgBuffer[0] = null;
                 }
             }
 
@@ -516,8 +628,12 @@ namespace STARGAZER_custom_chart
                 accessor.ClearMethod.Invoke(collection, Array.Empty<object>());
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                if (LogOnce($"BmsInject.ClearFail.{collection.GetType().FullName}"))
+                {
+                    MelonLogger.Warning($"[BmsInject] 컬렉션 Clear 실패: {FormatExceptionMessage(ex)}");
+                }
                 return false;
             }
         }
@@ -541,20 +657,18 @@ namespace STARGAZER_custom_chart
                 addMethod.Invoke(collection, SingleArgBuffer);
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                if (LogOnce($"BmsInject.AddFail.{collection.GetType().FullName}"))
+                {
+                    MelonLogger.Warning($"[BmsInject] 컬렉션 Add 실패: {FormatExceptionMessage(ex)}");
+                }
                 return false;
             }
             finally
             {
                 SingleArgBuffer[0] = null;
             }
-        }
-
-        private static int? TryGetIntMember(object instance, params string[] names)
-        {
-            object? value = TryGetMemberValue(instance, names);
-            return value is int intVal ? intVal : null;
         }
 
         private static bool TryWriteBeatInfoPosition(object beatInfo, BeatInfoInjectorMetadata meta, int beatNumerator, int beatDenominator)
@@ -570,7 +684,7 @@ namespace STARGAZER_custom_chart
                 {
                     if (LogOnce($"BmsInject.WriteBeatInfo.{beatInfo.GetType().FullName}"))
                     {
-                        MelonLogger.Warning($"[BmsInject] BeatInfo 직접 쓰기 실패, 이름 기반 폴백으로 전환합니다: {ex.Message}");
+                        MelonLogger.Warning($"[BmsInject] BeatInfo 직접 쓰기 실패, 이름 기반 폴백으로 전환합니다: {FormatExceptionMessage(ex)}");
                     }
                 }
             }
@@ -590,6 +704,21 @@ namespace STARGAZER_custom_chart
         {
             newNote = null;
 
+            if (noteMeta.FastCtor3 is not null)
+            {
+                try
+                {
+                    newNote = noteMeta.FastCtor3(area, laneUid, beatInfo);
+                    if (newNote is not null)
+                    {
+                        return true;
+                    }
+                }
+                catch
+                {
+                }
+            }
+
             if (noteMeta.Ctor3 is not null)
             {
                 try
@@ -607,7 +736,7 @@ namespace STARGAZER_custom_chart
                 {
                     if (LogOnce($"BmsInject.Ctor3Fail.{noteType.FullName}"))
                     {
-                        MelonLogger.Warning($"[BmsInject] Note(Area, string, BeatInfo) 생성자 호출 실패, 폴백 생성으로 전환합니다: {ex.Message}");
+                        MelonLogger.Warning($"[BmsInject] Note(Area, string, BeatInfo) 생성자 호출 실패, 폴백 생성으로 전환합니다: {FormatExceptionMessage(ex)}");
                     }
                 }
                 finally
@@ -645,20 +774,26 @@ namespace STARGAZER_custom_chart
                     _ => propMeta.LinkedNone,
                 };
 
-            if (propMeta?.DefaultCtor is not null && linkedEnumVal is not null && noteMeta.CanSetProperty)
+            if (propMeta is not null && linkedEnumVal is not null && noteMeta.CanSetProperty
+                && (propMeta.FastDefaultCtor is not null || propMeta.DefaultCtor is not null))
             {
                 try
                 {
-                    object propObj = propMeta.DefaultCtor.Invoke(null);
-                    propMeta.Apply(propObj, templateExprHolder, linkedEnumVal);
-                    noteMeta.SetProperty(newNote, propObj);
-                    return;
+                    object? propObj = propMeta.FastDefaultCtor is not null
+                        ? propMeta.FastDefaultCtor()
+                        : propMeta.DefaultCtor!.Invoke(null);
+                    if (propObj is not null)
+                    {
+                        propMeta.Apply(propObj, templateExprHolder, linkedEnumVal);
+                        noteMeta.SetProperty(newNote, propObj);
+                        return;
+                    }
                 }
                 catch (Exception ex)
                 {
                     if (LogOnce($"BmsInject.NoteProp.{newNote.GetType().FullName}"))
                     {
-                        MelonLogger.Warning($"[BmsInject] NoteProperty 직접 생성 실패, 폴백으로 전환합니다: {ex.Message}");
+                        MelonLogger.Warning($"[BmsInject] NoteProperty 직접 생성 실패, 폴백으로 전환합니다: {FormatExceptionMessage(ex)}");
                     }
                 }
             }
@@ -693,38 +828,61 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            if (targetProp is not null && linkedEnumVal is not null)
+            if (targetProp is not null)
             {
-                TrySetValueByNameCandidates(targetProp, LinkedNames, linkedEnumVal);
-            }
-            else if (targetProp is null)
-            {
-                // 마지막 방어: templateNote의 property 타입에서 enum 값을 직접 파싱해 설정 시도
-                object? fallbackTemplateProp = TryGetMemberByType(templateNote, "NoteProperty", "property", "Property");
-                if (fallbackTemplateProp is not null)
+                if (linkedEnumVal is not null)
                 {
-                    object? cloned = InstantiateIl2CppObject(fallbackTemplateProp.GetType());
-                    if (cloned is not null)
+                    TrySetValueByNameCandidates(targetProp, LinkedNames, linkedEnumVal);
+                    return;
+                }
+
+                object? linkedValue = TryGetMemberValue(targetProp, "linked", "Linked");
+                if (linkedValue is Enum enumVal)
+                {
+                    try
                     {
-                        if (templateExprHolder is not null)
-                        {
-                            TrySetValueByNameCandidates(cloned, ExpressionHolderNames, templateExprHolder);
-                        }
-
-                        object? linkedValue = TryGetMemberValue(cloned, "linked", "Linked");
-                        if (linkedValue is Enum enumVal)
-                        {
-                            try
-                            {
-                                TrySetValueByNameCandidates(cloned, LinkedNames, Enum.Parse(enumVal.GetType(), linkedState));
-                            }
-                            catch
-                            {
-                            }
-                        }
-
-                        TrySetValueByNameCandidates(newNote, NotePropertyNames, cloned);
+                        TrySetValueByNameCandidates(targetProp, LinkedNames, Enum.Parse(enumVal.GetType(), linkedState));
                     }
+                    catch (Exception ex)
+                    {
+                        if (LogOnce($"BmsInject.LinkedFallback.{enumVal.GetType().FullName}"))
+                        {
+                            MelonLogger.Warning($"[BmsInject] 홀드 속성({linkedState}) 설정 실패: {FormatExceptionMessage(ex)}");
+                        }
+                    }
+                }
+                return;
+            }
+
+            // 마지막 방어: templateNote의 property 타입에서 enum 값을 직접 파싱해 설정 시도
+            object? fallbackTemplateProp = TryGetMemberByType(templateNote, "NoteProperty", "property", "Property");
+            if (fallbackTemplateProp is not null)
+            {
+                object? cloned = InstantiateIl2CppObject(fallbackTemplateProp.GetType());
+                if (cloned is not null)
+                {
+                    if (templateExprHolder is not null)
+                    {
+                        TrySetValueByNameCandidates(cloned, ExpressionHolderNames, templateExprHolder);
+                    }
+
+                    object? linkedValue = TryGetMemberValue(cloned, "linked", "Linked");
+                    if (linkedValue is Enum enumVal)
+                    {
+                        try
+                        {
+                            TrySetValueByNameCandidates(cloned, LinkedNames, Enum.Parse(enumVal.GetType(), linkedState));
+                        }
+                        catch (Exception ex)
+                        {
+                            if (LogOnce($"BmsInject.LinkedFallback2.{enumVal.GetType().FullName}"))
+                            {
+                                MelonLogger.Warning($"[BmsInject] 폴백 NoteProperty 홀드 속성({linkedState}) 설정 실패: {FormatExceptionMessage(ex)}");
+                            }
+                        }
+                    }
+
+                    TrySetValueByNameCandidates(newNote, NotePropertyNames, cloned);
                 }
             }
         }

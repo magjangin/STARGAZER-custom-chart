@@ -2,6 +2,22 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.11] - 2026-12-01
+v1.2.10 이후 2차 전수 감사: IL2CPP/리플렉션 업데이트 내성 전면 강화, 이중래퍼 메모리 누수 해소, BMS 주입 Expression 컴파일 고속화 및 Retry/멀티레이어 안전성 보강, `SafeTextReader` 대용량 LOH 할당 제거, 레퍼런스 문서 6종 현행화입니다.
+
+- **업데이트 내성 전면 강화 (패치·리플렉션·IL2CPP)**:
+  - **`PatchTargetSupport` / `PatchResolutionLogic`**: `(Module, MetadataToken)` 정규화 키로 상속 메서드의 `ReflectedType` 차이로 인한 이중 패치·디스패치 누락을 방지하고, `GetAllMethods`에서 `IsAbstract`/`IsGenericMethod`/`IsGenericMethodDefinition`을 제외했으며, `IsConcreteIl2CppClass`에 제네릭·포인터 가드 및 예외 격리를 추가했다. `NonGameAssemblyPrefixes`에 서드파티 IL2CPP 어셈블리(`Il2CppUnity`, `Il2CppTMPro` 등)를 추가했다. 또한 `ResolveNestedType` 예외 격리, `ResolveMethodByShortSignature`의 기본 이름 우선순위 보장, `ScoreSignature` ByRef 언래핑, C# 로컬 함수(`g__`) 매칭을 구현했다.
+  - **`ReflectionSupport` / `ReflectionSupport.Instantiation`**: IL2CPP `ScriptableObject.CreateInstance(Il2CppSystem.Type)` 시그니처 + `Il2CppType.From` 연동으로 데드코드 버그를 수정했다. `MemberAccessor`가 프로퍼티와 `get_` 게터를 중복 저장해 실패 시 2중 호출하던 문제와 `new` 섀도잉 `AmbiguousMatchException` 영구 `Empty` 캐싱을 수정했다. `CollectTypeMatches`는 프로퍼티 유일 후보 우선 및 멤버별 예외 격리를 적용했고, `ResolveMemberSetter`는 배열 할당 제거·백킹 멤버 제외·`TargetInvocationException.InnerException` 언래핑(`FormatExceptionMessage`)을 적용했다.
+  - **`TrackSelectorCollectionSupport` / `TrackSelectorCloningSupport`**: `CastToType`에서 `TryCast<T>()`가 존재하지만 `null`을 반환한 경우 `IntPtr` 생성자로 타입 혼동 래핑을 하지 않고 `null`을 반환하도록 수정했다. `IsIl2CppInternalMember`에 `Il2CppObjectBase`/`Il2CppSystem.Object` 선언 타입 제외 및 `WasCollected`를 추가하고, `CopyFieldsAndProperties` 타입 호환 검증과 `CloneMetaData` `null` 반환 통일을 적용했다.
+  - **`JudgeAllPerfectPatch` / `TrackUnlockAllPatch` / `FocusedTrackViewerProbe` / `SaveGuard`**: `JudgeAllPerfectPatch`의 `ResolveInnerResultType` 예외 격리, `TickEventData.Pointer != IntPtr.Zero` 검사, `CurrentPlayAlbum != null` 연동 일관성(`ShouldApplyAllPerfect`)을 추가했다. `TrackUnlockAllPatch`는 `AccessTools.PropertyGetter` 인자 0개 검사·`SafeGetMethods`·`!IsAbstract`·중복 경고 억제(`_warned`)를 적용했다. `FocusedTrackViewerProbe`는 `Static` 제외·상속 메서드 허용·주 이름 우선 매칭으로 개선했다. `SaveGuardLogic.ShouldPreservePlaySession`에서 `Playlist`/`Replay`/`Display`/`HowToPlay` 비플레이 씬 오탐을 제외하고, `TrackRecordSaveGuardPatch`가 로컬 캡처된 `IsCustomChartPlayActive`로 안전하게 방어 차단하도록 했다.
+- **메모리 누수 해소 및 병목 해결**:
+  - **`HookInvocationSupport` / `HookRuntimeSupport`**: `OwnPatternLoaderWrappers`를 `WeakReference<object>` + 현재 플레이 전용 강참조(`_activePatternLoaderWrapper`)로 전환해 최대 64판 분량의 `StargazerPlayer`/Play 씬 그래프 누수를 해소했다. `HookSites`를 `ConcurrentDictionary`로 바꿔 핫패스 락을 제거하고, `TryWrapPatternLoaderOnCompleted`의 `Action<Pattern>` IL2CPP `TryCast`·타입 검증을 보강했다. `LoggedOnceCache`에 안전 상한(4096)을 추가했다.
+  - **`HookNoteProbes` / `HookNoteProbes.BmsInject`**: `LastProbedPatternPtr`을 `TryInjectBmsChart` 성공 후에만 기록하고, Retry 시 0번 마디 비-4/4 변조를 막기 위해 마디 길이를 표준 4/4(`4/1`) 기준으로 독립 생성하며, 보조 레이어의 `Areas`도 비우도록 수정했다. `BeatInfoInjectorMetadata`·`NotePropertyInjectorMetadata` 쓰기 가능성/홀드 속성 폴백을 고치고, `CompiledMemberHelper`(`System.Linq.Expressions.Expression`)로 `Area`/`BeatInfo`/`Note`/`NoteProperty` 생성·설정을 델리게이트 컴파일해 BMS 주입 병목을 대폭 개선했다. `EnumerateCollectionItems`의 `IEnumerator` `Dispose()` 보장 및 빈 `IEnumerable` 폴백 버그도 수정했다.
+  - **`SafeTextReader`**: `DetectLegacyEncoding`에서 불필요한 3중 전체 문자열 할당을 제거하고 `TryDecodeStrict` 4바이트 경계 조기 `break` 버그·`ScoreCp949` UHC 범위·UTF-32 LE BOM 판별·`okCount == 0` 휴리스틱 폴백·`FileStream` 직접 길이 검사(`ReadAllLines`/`EnumerateLines`)를 적용했다.
+- **레퍼런스 문서 현행화 & 검증**:
+  - `docs/REFERENCE_BMS_CONVERSION.md`, `REFERENCE_CUSTOM_TRACK_PIPELINE.md`, `REFERENCE_ALL_PERFECT.md`, `REFERENCE_DECOMPILED.md`, `TRACK_METADATA_REFERENCE.md`, `CAST_AND_WRAPPER_CODE_REFERENCE.md`를 현행 코드와 일치시켰다.
+  - Release 빌드, 단위 테스트(신규 `PatchResolutionLogicTests`·`SaveGuardLogicTests`·`SafeTextReaderTests` 6건 포함), `tools/bodycheck`(자체 검사·게임 인터롭 포함) 검증 완료.
+
 ## [1.2.10] - 2026-12-01
 v1.2.9 이후 1차 전수 감사: BMS·설정·앨범·트랙정보 데이터 무결성 보강, TrackSelector 원본 오염 차단 및 부분 주입 누락 수정, 초기화 단계 예외 격리, 핵심 문서 정합성 복구입니다.
 

@@ -12,6 +12,16 @@ namespace STARGAZER_custom_chart
     {
         private const BindingFlags InstanceMemberFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
+        private static string FormatExceptionMessage(Exception ex)
+        {
+            if (ex is TargetInvocationException tie && tie.InnerException is not null)
+            {
+                return $"{tie.InnerException.GetType().Name}: {tie.InnerException.Message}";
+            }
+
+            return $"{ex.GetType().Name}: {ex.Message}";
+        }
+
         private sealed class MemberAccessor
         {
             public static readonly MemberAccessor Empty = new MemberAccessor(null, null, null, null);
@@ -42,7 +52,7 @@ namespace STARGAZER_custom_chart
                     {
                         if (LogOnce($"Reflection.GetProp.{Name}.{instance.GetType().FullName}"))
                         {
-                            MelonLogger.Warning($"[Reflection] 프로퍼티 읽기 실패({instance.GetType().Name}.{Name}): {ex.Message}");
+                            MelonLogger.Warning($"[Reflection] 프로퍼티 읽기 실패({instance.GetType().Name}.{Name}): {FormatExceptionMessage(ex)}");
                         }
                     }
                 }
@@ -57,7 +67,7 @@ namespace STARGAZER_custom_chart
                     {
                         if (LogOnce($"Reflection.GetField.{Name}.{instance.GetType().FullName}"))
                         {
-                            MelonLogger.Warning($"[Reflection] 필드 읽기 실패({instance.GetType().Name}.{Name}): {ex.Message}");
+                            MelonLogger.Warning($"[Reflection] 필드 읽기 실패({instance.GetType().Name}.{Name}): {FormatExceptionMessage(ex)}");
                         }
                     }
                 }
@@ -72,7 +82,7 @@ namespace STARGAZER_custom_chart
                     {
                         if (LogOnce($"Reflection.GetMethod.{Name}.{instance.GetType().FullName}"))
                         {
-                            MelonLogger.Warning($"[Reflection] 게터 호출 실패({instance.GetType().Name}.{Name}): {ex.Message}");
+                            MelonLogger.Warning($"[Reflection] 게터 호출 실패({instance.GetType().Name}.{Name}): {FormatExceptionMessage(ex)}");
                         }
                     }
                 }
@@ -110,7 +120,7 @@ namespace STARGAZER_custom_chart
                     {
                         if (LogOnce($"Reflection.SetProp.{Property.Name}.{owner.GetType().FullName}"))
                         {
-                            MelonLogger.Warning($"[Reflection] 프로퍼티 쓰기 실패({owner.GetType().Name}.{Property.Name}): {ex.Message}");
+                            MelonLogger.Warning($"[Reflection] 프로퍼티 쓰기 실패({owner.GetType().Name}.{Property.Name}): {FormatExceptionMessage(ex)}");
                         }
                     }
                 }
@@ -126,7 +136,7 @@ namespace STARGAZER_custom_chart
                     {
                         if (LogOnce($"Reflection.SetField.{Field.Name}.{owner.GetType().FullName}"))
                         {
-                            MelonLogger.Warning($"[Reflection] 필드 쓰기 실패({owner.GetType().Name}.{Field.Name}): {ex.Message}");
+                            MelonLogger.Warning($"[Reflection] 필드 쓰기 실패({owner.GetType().Name}.{Field.Name}): {FormatExceptionMessage(ex)}");
                         }
                     }
                 }
@@ -142,7 +152,7 @@ namespace STARGAZER_custom_chart
                     {
                         if (LogOnce($"Reflection.SetMethod.{Method.Name}.{owner.GetType().FullName}"))
                         {
-                            MelonLogger.Warning($"[Reflection] 세터 호출 실패({owner.GetType().Name}.{Method.Name}): {ex.Message}");
+                            MelonLogger.Warning($"[Reflection] 세터 호출 실패({owner.GetType().Name}.{Method.Name}): {FormatExceptionMessage(ex)}");
                         }
                     }
                 }
@@ -166,7 +176,15 @@ namespace STARGAZER_custom_chart
         private static readonly ConcurrentDictionary<Type, MethodInfo?> CallbackInvokeCache =
             new ConcurrentDictionary<Type, MethodInfo?>();
 
-        private static readonly MethodInfo? ScriptableObjectCreateInstanceMethod =
+        private static readonly MethodInfo? ScriptableObjectCreateInstanceIl2CppMethod =
+            typeof(ScriptableObject).GetMethod(
+                "CreateInstance",
+                BindingFlags.Public | BindingFlags.Static,
+                null,
+                new[] { typeof(Il2CppSystem.Type) },
+                null);
+
+        private static readonly MethodInfo? ScriptableObjectCreateInstanceManagedMethod =
             typeof(ScriptableObject).GetMethod(
                 "CreateInstance",
                 BindingFlags.Public | BindingFlags.Static,
@@ -182,36 +200,10 @@ namespace STARGAZER_custom_chart
                 return cached;
             }
 
-            PropertyInfo? property = null;
-            try
-            {
-                PropertyInfo? foundProp = type.GetProperty(memberName, InstanceMemberFlags);
-                if (foundProp is not null && foundProp.CanRead && foundProp.GetIndexParameters().Length == 0)
-                {
-                    property = foundProp;
-                }
-            }
-            catch
-            {
-            }
-
-            FieldInfo? field = null;
-            try
-            {
-                field = type.GetField(memberName, InstanceMemberFlags);
-            }
-            catch
-            {
-            }
-
-            MethodInfo? getter = null;
-            try
-            {
-                getter = type.GetMethod($"get_{memberName}", InstanceMemberFlags, null, Type.EmptyTypes, null);
-            }
-            catch
-            {
-            }
+            PropertyInfo? property = ResolveReadableProperty(type, memberName);
+            FieldInfo? field = ResolveFieldWithHierarchy(type, memberName);
+            // 프로퍼티가 해석됐으면 동일 get_<Name> 메서드를 중복 저장하지 않아 GetValue 실패 시 2중 호출을 막는다.
+            MethodInfo? getter = property is null ? ResolveParameterlessGetter(type, memberName) : null;
 
             MemberAccessor resolved = property is null && field is null && getter is null
                 ? MemberAccessor.Empty
@@ -219,6 +211,79 @@ namespace STARGAZER_custom_chart
 
             MemberAccessorCache.TryAdd(key, resolved);
             return resolved;
+        }
+
+        private static PropertyInfo? ResolveReadableProperty(Type type, string memberName)
+        {
+            for (Type? cur = type; cur is not null; cur = cur.BaseType)
+            {
+                try
+                {
+                    PropertyInfo? found = cur.GetProperty(memberName, InstanceMemberFlags | BindingFlags.DeclaredOnly);
+                    if (found is not null && found.CanRead && PatchResolutionLogic.SafeGetIndexParameters(found) is { Length: 0 })
+                    {
+                        return found;
+                    }
+                }
+                catch (AmbiguousMatchException)
+                {
+                    foreach (PropertyInfo candidate in PatchResolutionLogic.SafeGetProperties(cur, InstanceMemberFlags | BindingFlags.DeclaredOnly))
+                    {
+                        if (string.Equals(candidate.Name, memberName, StringComparison.Ordinal)
+                            && candidate.CanRead
+                            && PatchResolutionLogic.SafeGetIndexParameters(candidate) is { Length: 0 })
+                        {
+                            return candidate;
+                        }
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            return null;
+        }
+
+        private static FieldInfo? ResolveFieldWithHierarchy(Type type, string memberName)
+        {
+            for (Type? cur = type; cur is not null; cur = cur.BaseType)
+            {
+                try
+                {
+                    FieldInfo? found = cur.GetField(memberName, InstanceMemberFlags | BindingFlags.DeclaredOnly);
+                    if (found is not null)
+                    {
+                        return found;
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            return null;
+        }
+
+        private static MethodInfo? ResolveParameterlessGetter(Type type, string memberName)
+        {
+            string getterName = $"get_{memberName}";
+            for (Type? cur = type; cur is not null; cur = cur.BaseType)
+            {
+                try
+                {
+                    MethodInfo? found = cur.GetMethod(getterName, InstanceMemberFlags | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
+                    if (found is not null)
+                    {
+                        return found;
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            return null;
         }
 
         private static object? TryGetMemberValue(object instance, Type type, string memberName)
@@ -345,11 +410,14 @@ namespace STARGAZER_custom_chart
             List<(string Name, MemberAccessor Accessor)> nonBackingMatches,
             List<(string Name, MemberAccessor Accessor)> backingMatches)
         {
-            try
+            var nonBackingProps = new List<(string Name, MemberAccessor Accessor)>();
+            var nonBackingFields = new List<(string Name, MemberAccessor Accessor)>();
+
+            foreach (PropertyInfo prop in PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags))
             {
-                foreach (PropertyInfo prop in type.GetProperties(InstanceMemberFlags))
+                try
                 {
-                    if (!prop.CanRead || prop.GetIndexParameters().Length > 0)
+                    if (!prop.CanRead || PatchResolutionLogic.SafeGetIndexParameters(prop) is not { Length: 0 })
                     {
                         continue;
                     }
@@ -359,30 +427,40 @@ namespace STARGAZER_custom_chart
                         continue;
                     }
 
-                    var targetList = IsCompilerBackingMember(prop.Name) ? backingMatches : nonBackingMatches;
+                    var targetList = IsCompilerBackingMember(prop.Name) ? backingMatches : nonBackingProps;
                     AddDistinctCaseInsensitiveMatch(targetList, prop.Name, new MemberAccessor(prop.Name, prop, null, null));
                 }
-            }
-            catch
-            {
+                catch
+                {
+                }
             }
 
-            try
+            foreach (FieldInfo field in PatchResolutionLogic.SafeGetFields(type, InstanceMemberFlags))
             {
-                foreach (FieldInfo field in type.GetFields(InstanceMemberFlags))
+                try
                 {
                     if (!predicate(field.FieldType))
                     {
                         continue;
                     }
 
-                    var targetList = IsCompilerBackingMember(field.Name) ? backingMatches : nonBackingMatches;
+                    var targetList = IsCompilerBackingMember(field.Name) ? backingMatches : nonBackingFields;
                     AddDistinctCaseInsensitiveMatch(targetList, field.Name, new MemberAccessor(field.Name, null, field, null));
                 }
+                catch
+                {
+                }
             }
-            catch
+
+            // 프로퍼티에 유일 후보가 있으면 _foo/m_Foo backing 필드와 모호성 충돌을 일으키지 않고 프로퍼티를 우선한다.
+            if (nonBackingProps.Count == 1)
             {
+                nonBackingMatches.Add(nonBackingProps[0]);
+                return;
             }
+
+            nonBackingMatches.AddRange(nonBackingProps);
+            nonBackingMatches.AddRange(nonBackingFields);
         }
 
         private static bool TryExtractListElementShortName(string expectedTypeShortName, out string elementShortName)
@@ -551,49 +629,79 @@ namespace STARGAZER_custom_chart
             PropertyInfo[] properties = PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags);
             FieldInfo[] fields = PatchResolutionLogic.SafeGetFields(type, InstanceMemberFlags);
 
-            foreach (bool exact in new[] { true, false })
+            MemberSetter? exactMatch = FindSetterInMembers(properties, fields, names, exact: true);
+            if (exactMatch is not null)
             {
-                foreach (PropertyInfo property in properties)
+                return exactMatch;
+            }
+
+            MemberSetter? partialMatch = FindSetterInMembers(properties, fields, names, exact: false);
+            if (partialMatch is not null)
+            {
+                return partialMatch;
+            }
+
+            MethodInfo[] methods = PatchResolutionLogic.SafeGetMethods(type, InstanceMemberFlags);
+            foreach (MethodInfo method in methods)
+            {
+                if (!method.IsGenericMethod
+                    && method.Name.StartsWith("set_", StringComparison.Ordinal)
+                    && PatchResolutionLogic.SafeGetParameterCount(method) == 1
+                    && NameMatchesAny(method.Name, names))
                 {
-                    if (!property.CanWrite || PatchResolutionLogic.SafeGetIndexParameters(property) is not { Length: 0 })
-                    {
-                        continue;
-                    }
-
-                    if (NameMatchesAny(property.Name, names, exact))
-                    {
-                        return new MemberSetter(property, null, null);
-                    }
-                }
-
-                foreach (FieldInfo field in fields)
-                {
-                    if (field.IsInitOnly)
-                    {
-                        continue;
-                    }
-
-                    if (NameMatchesAny(field.Name, names, exact))
-                    {
-                        return new MemberSetter(null, field, null);
-                    }
+                    return new MemberSetter(null, null, method);
                 }
             }
 
-            foreach (MethodInfo method in PatchResolutionLogic.SafeGetMethods(type, InstanceMemberFlags))
+            foreach (MethodInfo method in methods)
             {
-                if (PatchResolutionLogic.SafeGetParameterCount(method) != 1)
-                {
-                    continue;
-                }
-
-                if (NameMatchesAny(method.Name, names))
+                if (!method.IsGenericMethod
+                    && !method.Name.StartsWith("get_", StringComparison.Ordinal)
+                    && PatchResolutionLogic.SafeGetParameterCount(method) == 1
+                    && NameMatchesAny(method.Name, names))
                 {
                     return new MemberSetter(null, null, method);
                 }
             }
 
             return MemberSetter.Empty;
+        }
+
+        private static MemberSetter? FindSetterInMembers(
+            PropertyInfo[] properties,
+            FieldInfo[] fields,
+            IReadOnlyList<string> names,
+            bool exact)
+        {
+            foreach (PropertyInfo property in properties)
+            {
+                if (!property.CanWrite
+                    || PatchResolutionLogic.SafeGetIndexParameters(property) is not { Length: 0 }
+                    || (!exact && IsCompilerBackingMember(property.Name)))
+                {
+                    continue;
+                }
+
+                if (NameMatchesAny(property.Name, names, exact))
+                {
+                    return new MemberSetter(property, null, null);
+                }
+            }
+
+            foreach (FieldInfo field in fields)
+            {
+                if (field.IsInitOnly || (!exact && IsCompilerBackingMember(field.Name)))
+                {
+                    continue;
+                }
+
+                if (NameMatchesAny(field.Name, names, exact))
+                {
+                    return new MemberSetter(null, field, null);
+                }
+            }
+
+            return null;
         }
     }
 }
