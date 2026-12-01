@@ -1,12 +1,15 @@
-# 게임 IL2CPP 인터롭 어셈블리를 decompiled/ 폴더로 디컴파일한다.
+﻿# 게임 IL2CPP 인터롭 어셈블리를 decompiled/ 폴더로 디컴파일한다.
 #   decompiled/.raw/<어셈블리>/  - ILSpy 원본 출력 (본문은 전부 인터롭 스텁)
 #   decompiled/<어셈블리>/       - 본문을 걷어낸 시그니처 전용 버전
 # 필요 도구: dotnet tool install -g ilspycmd, python
 
+param(
+    [string]$GamePath = $(if ($env:GAME_PATH) { $env:GAME_PATH } else { 'H:\steam\steamapps\common\Sixtar Gate STARGAZER' })
+)
+
 $ErrorActionPreference = 'Stop'
 
-$gamePath = if ($env:GAME_PATH) { $env:GAME_PATH } else { 'H:\steam\steamapps\common\Sixtar Gate STARGAZER' }
-$asmDir   = Join-Path $gamePath 'MelonLoader\Il2CppAssemblies'
+$asmDir   = Join-Path $GamePath 'MelonLoader\Il2CppAssemblies'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $outRoot  = Join-Path $repoRoot 'decompiled'
 $rawRoot  = Join-Path $outRoot '.raw'
@@ -30,6 +33,16 @@ if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
     throw "python이 없음. 시그니처 추출에 필요함."
 }
 
+New-Item -ItemType Directory -Force -Path $outRoot | Out-Null
+$propsPath = Join-Path $outRoot 'Directory.Build.props'
+if (-not (Test-Path $propsPath)) {
+    @'
+<Project>
+  <!-- Reference-only decompiled/raw output: do not evaluate or compile via MSBuild -->
+</Project>
+'@ | Set-Content -Path $propsPath -Encoding UTF8
+}
+
 foreach ($name in $targets) {
     $dll = Join-Path $asmDir "$name.dll"
     if (-not (Test-Path $dll)) {
@@ -46,9 +59,15 @@ foreach ($name in $targets) {
 
     Write-Host "[디컴파일] $name"
     ilspycmd --disable-updatecheck --nested-directories -p -o $rawDir -r $asmDir $dll | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "ilspycmd 실패($LASTEXITCODE): $name"
+    }
 
     Write-Host "[시그니처] $name"
     python $stripper $rawDir $outDir
+    if ($LASTEXITCODE -ne 0) {
+        throw "strip_bodies.py 실패($LASTEXITCODE): $name"
+    }
 }
 
 Write-Host ''

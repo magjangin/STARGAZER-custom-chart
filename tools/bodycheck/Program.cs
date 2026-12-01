@@ -67,17 +67,38 @@ internal static class Program
         bool selfTest = false;
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--interop" && i + 1 < args.Length) interop = args[++i];
-            else if (args[i] == "--self-test") selfTest = true;
-            else repo = args[i];
+            string arg = args[i];
+            if (arg == "--interop")
+            {
+                if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                {
+                    throw new ArgumentException("--interop 옵션에 폴더 경로가 필요합니다.");
+                }
+                interop = args[++i];
+            }
+            else if (arg == "--self-test")
+            {
+                selfTest = true;
+            }
+            else if (arg.StartsWith("-", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("알 수 없는 옵션입니다: " + arg);
+            }
+            else
+            {
+                repo = arg;
+            }
+        }
+        if (selfTest && interop is not null)
+        {
+            throw new ArgumentException("--interop 과 --self-test 는 함께 지정할 수 없습니다.");
         }
         repo ??= FindRepoRoot();
         string modDir = Path.Combine(repo, ModFolder);
         if (!Directory.Exists(modDir)) throw new DirectoryNotFoundException("모드 폴더 없음: " + modDir);
 
-        string sep = Path.DirectorySeparatorChar.ToString();
         var files = Directory.EnumerateFiles(modDir, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !f.Contains(sep + "obj" + sep) && !f.Contains(sep + "bin" + sep))
+            .Where(f => !HasIgnoredDirectorySegment(Path.GetRelativePath(modDir, f)))
             .OrderBy(f => f, StringComparer.Ordinal)
             .ToList();
 
@@ -305,6 +326,23 @@ internal static class Program
         }
         var any = Directory.GetFiles(lib, dll, SearchOption.AllDirectories).FirstOrDefault();
         return any ?? throw new FileNotFoundException($"{id} {version}에 {dll} 없음");
+    }
+
+    private static bool HasIgnoredDirectorySegment(string relativePath)
+    {
+        string[] segments = relativePath.Split(
+            new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+            StringSplitOptions.RemoveEmptyEntries);
+        for (int i = 0; i < segments.Length - 1; i++)
+        {
+            if (string.Equals(segments[i], "obj", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(segments[i], "bin", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string FindRepoRoot()

@@ -196,6 +196,10 @@ def main():
 
     src_root = Path(sys.argv[1])
     dst_root = Path(sys.argv[2])
+    if not src_root.is_dir():
+        print(f"오류: 입력 폴더가 없습니다: {src_root}", file=sys.stderr)
+        return 1
+
     count = 0
 
     for src in src_root.rglob("*.cs"):

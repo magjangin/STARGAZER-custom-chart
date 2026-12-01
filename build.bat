@@ -20,9 +20,9 @@ if defined GAME_PATH echo [INFO] GamePath: %GAME_PATH%
 where dotnet >nul 2>&1
 if %errorlevel%==0 (
     if defined GAME_PATH (
-        dotnet build "%PROJECT_PATH%" -c "%CONFIG%" -p:GamePath="%GAME_PATH%"
+        dotnet build "%PROJECT_PATH%" -c "%CONFIG%" -p:GamePath="%GAME_PATH%" %2 %3 %4 %5
     ) else (
-        dotnet build "%PROJECT_PATH%" -c "%CONFIG%"
+        dotnet build "%PROJECT_PATH%" -c "%CONFIG%" %2 %3 %4 %5
     )
     exit /b %errorlevel%
 )
@@ -43,6 +43,9 @@ if "!MSBUILD_PATH!"=="" (
     exit /b 1
 )
 
-taskkill /IM VBCSCompiler.exe /F >nul 2>&1
-"!MSBUILD_PATH!" "%PROJECT_PATH%" /p:Configuration="%CONFIG%" /p:Platform="AnyCPU" /p:GamePath="%GAME_PATH%" /p:UseSharedCompilation=false /nr:false /t:Restore;Build /v:minimal /nologo
+if defined GAME_PATH (
+    "!MSBUILD_PATH!" "%PROJECT_PATH%" /p:Configuration="%CONFIG%" /p:Platform="AnyCPU" /p:GamePath="%GAME_PATH%" /p:UseSharedCompilation=false /nr:false /t:Restore;Build /v:minimal /nologo %2 %3 %4 %5
+) else (
+    "!MSBUILD_PATH!" "%PROJECT_PATH%" /p:Configuration="%CONFIG%" /p:Platform="AnyCPU" /p:UseSharedCompilation=false /nr:false /t:Restore;Build /v:minimal /nologo %2 %3 %4 %5
+)
 exit /b %errorlevel%

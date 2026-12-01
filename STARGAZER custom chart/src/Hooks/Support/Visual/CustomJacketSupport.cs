@@ -29,6 +29,8 @@ namespace STARGAZER_custom_chart
         // TryGetAlbumForTrack(객체 동일성 기준)으로 그 트랙이 어느 앨범(hwa 하위 폴더)인지 찾아
         // 그 앨범의 자켓 이미지를 서빙한다 — BGM 서빙과 같은 방식.
         // 메인 스레드 전용
+        private const long MaxJacketFileBytes = 32L * 1024 * 1024;
+        private const int RecentServedJacketKeepCount = 12;
         private static readonly Dictionary<string, JacketCacheEntry> CustomJacketCache =
             new Dictionary<string, JacketCacheEntry>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, DateTime> CustomJacketFailedCache =
@@ -36,7 +38,38 @@ namespace STARGAZER_custom_chart
         // 커서 이동 캐시 적중 시 보간 문자열 키 할당을 피하기 위한 전용 1회 로그 집합(메인 스레드 전용).
         private static readonly HashSet<string> LoggedServedJacketPaths =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly List<string> RecentServedJacketPaths = new List<string>(RecentServedJacketKeepCount);
         private static long _jacketAccessSeq;
+
+        private static void RecordRecentServedJacket(string fullPath)
+        {
+            for (int i = RecentServedJacketPaths.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(RecentServedJacketPaths[i], fullPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    RecentServedJacketPaths.RemoveAt(i);
+                }
+            }
+
+            RecentServedJacketPaths.Add(fullPath);
+            if (RecentServedJacketPaths.Count > RecentServedJacketKeepCount)
+            {
+                RecentServedJacketPaths.RemoveAt(0);
+            }
+        }
+
+        private static bool IsRecentServedJacket(string fullPath)
+        {
+            for (int i = 0; i < RecentServedJacketPaths.Count; i++)
+            {
+                if (string.Equals(RecentServedJacketPaths[i], fullPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         private static void EvictJacketCacheEntry(string fullPath)
         {
@@ -69,6 +102,7 @@ namespace STARGAZER_custom_chart
                 foreach (var kvp in CustomJacketCache)
                 {
                     if (string.Equals(kvp.Key, keepPath, StringComparison.OrdinalIgnoreCase)
+                        || IsRecentServedJacket(kvp.Key)
                         || (activeLevelSelectorJacket is not null && string.Equals(kvp.Key, activeLevelSelectorJacket, StringComparison.OrdinalIgnoreCase))
                         || (activePlayJacket is not null && string.Equals(kvp.Key, activePlayJacket, StringComparison.OrdinalIgnoreCase)))
                     {
@@ -131,8 +165,23 @@ namespace STARGAZER_custom_chart
             {
                 // 실제로 읽을 때는 지금 값을 다시 본다(캐시에 저장되는 수정 시각과 읽은 내용이 어긋나지 않게).
                 lastWriteUtc = GetLastWriteTimeUtcFresh(fullPath);
+                if (lastWriteUtc == MissingFileStamp)
+                {
+                    EvictJacketCacheEntry(fullPath);
+                    CustomJacketFailedCache.Remove(fullPath);
+                    return null;
+                }
+
+                var fileInfo = new FileInfo(fullPath);
+                if (fileInfo.Length > MaxJacketFileBytes)
+                {
+                    CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                    MelonLogger.Warning($"[CustomJacket] 자켓 이미지가 너무 큽니다({fileInfo.Length} bytes > {MaxJacketFileBytes}): {fullPath}");
+                    return null;
+                }
+
                 byte[] bytes = File.ReadAllBytes(fullPath);
-                texture = new Texture2D(2, 2);
+                texture = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false);
                 if (!ImageConversion.LoadImage(texture, bytes))
                 {
                     CustomJacketFailedCache[fullPath] = lastWriteUtc;
@@ -163,7 +212,11 @@ namespace STARGAZER_custom_chart
                 {
                     UnityEngine.Object.Destroy(texture);
                 }
-                CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                // 파일 잠금 등 일시적인 I/O 오류는 실패 캐시에 영구 고착시키지 않는다.
+                if (ex is not IOException && ex is not UnauthorizedAccessException)
+                {
+                    CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                }
                 MelonLogger.Warning($"[CustomJacket] 로드 실패: {fullPath}: {ex.Message}");
                 return null;
             }
@@ -201,15 +254,17 @@ namespace STARGAZER_custom_chart
                     }
 
                     string path = album.JacketPath;
-                    Sprite? sprite = LoadCustomJacketSprite(path);
+                    string fullPath = ToServePath(path);
+                    Sprite? sprite = LoadCustomJacketSprite(fullPath);
                     if (sprite is null)
                     {
                         return true;
                     }
 
-                    if (LoggedServedJacketPaths.Add(path))
+                    RecordRecentServedJacket(fullPath);
+                    if (LoggedServedJacketPaths.Add(fullPath))
                     {
-                        MelonLogger.Msg($"[CustomJacket] Serving custom jacket for '{album.DisplayName}': {path} (이후 같은 요청은 로그 생략)");
+                        MelonLogger.Msg($"[CustomJacket] Serving custom jacket for '{album.DisplayName}': {fullPath} (이후 같은 요청은 로그 생략)");
                     }
 
                     // 콜백 호출이 실패한 경우 원본 로더를 막으면 UI가 콜백을 기다리며 멈출 수 있으므로 성공 시에만 원본 차단.
