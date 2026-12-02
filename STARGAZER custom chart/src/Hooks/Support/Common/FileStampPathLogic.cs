@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 
 namespace STARGAZER_custom_chart
 {
@@ -8,7 +7,7 @@ namespace STARGAZER_custom_chart
     {
         internal static bool NeedsFullPathNormalization(string path)
         {
-            if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
+            if (string.IsNullOrWhiteSpace(path) || !IsWindowsFullyQualifiedPath(path))
             {
                 return true;
             }
@@ -31,5 +30,26 @@ namespace STARGAZER_custom_chart
                 || path.IndexOf(@"\.\", StringComparison.Ordinal) >= 0
                 || path.EndsWith(@"\.", StringComparison.Ordinal);
         }
+
+        // Linux CI 환경에서도 Windows 경로 규칙(드라이브/UNC 절대 경로)을 동일하게 판별한다.
+        private static bool IsWindowsFullyQualifiedPath(string path)
+        {
+            if (path.Length >= 3
+                && IsAsciiLetter(path[0])
+                && path[1] == ':'
+                && path[2] == '\\')
+            {
+                return true;
+            }
+
+            return path.Length >= 5
+                && path[0] == '\\'
+                && path[1] == '\\'
+                && path[2] != '\\'
+                && path.IndexOf('\\', 3) > 3;
+        }
+
+        private static bool IsAsciiLetter(char c)
+            => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
     }
 }
