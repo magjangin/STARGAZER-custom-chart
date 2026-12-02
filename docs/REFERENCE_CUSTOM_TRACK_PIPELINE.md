@@ -200,7 +200,8 @@ P(t·f) = P(t) + v·t·(f-1)            (f = 속도 배율)
 
 - **1차 경로**: 컴파일러 생성 람다(`_Load_b__5_0`). 게임 업데이트로 람다 번호나 클로저 위치(`__c`, `__c__DisplayClassN_M`)가 바뀌어도 `ResolveLambdaMethod`가 소유 메서드(`Load`)와 정확한 시그니처(`Pattern`) 및 유일성 조건으로 추적합니다.
 - **2차 경로 (Dual-Wrapper)**: 1차 람다 훅이 모호하거나 사라진 경우를 대비해, `INNER_PatternLoader.Load` Prefix에서 인스턴스의 `onCompleted`(`Il2CppSystem.Action<Pattern>`, 이름 변경 시 타입 기반 유일 멤버 폴백)를 래퍼로 감쌉니다.
-- **중복 주입 가드**: 두 경로가 모두 살아 있으면 람다 본문 안의 `onCompleted(=래퍼)`가 먼저 불리고 직후에 람다 Postfix가 불립니다. `ProbeNoteArrayMembers`가 `Pattern`의 IL2CPP 네이티브 포인터(`LastProbedPatternPtr`)를 비교하여 같은 패턴에 대해 차트가 두 번 주입되지 않도록 막습니다(관리 래퍼는 호출마다 새 인스턴스일 수 있어 `ReferenceEquals`는 쓰지 않음).
+- **중복 주입 가드**: 두 경로가 모두 살아 있으면 람다 본문 안의 `onCompleted(=래퍼)`가 먼저 불리고 직후에 람다 Postfix가 불립니다. `ProbeNoteArrayMembers`가 `Pattern`의 IL2CPP 네이티브 포인터(`LastProbedPatternPtr`)를 비교하여 같은 패턴에 대해 차트가 두 번 주입되지 않도록 막습니다(관리 래퍼는 호출마다 새 인스턴스일 수 있어 `ReferenceEquals`는 쓰지 않음). 로더가 재사용되더라도 기존 래퍼를 `_activePatternLoaderWrapper`로 재연결해 비동기 로드 중 GC되지 않도록 보호합니다.
+- **앞쪽 빈 레이어 정리 & 안전 Clear**: 템플릿 노트를 찾은 첫 레이어 앞/뒤의 모든 다른 레이어 `Areas`를 `extraLayerAreas`로 모아 함께 비우며, `Areas.Add` 타입 호환성을 검증한 뒤에만 기존 차트를 비워 0노트 사고를 막습니다.
 - **공식 곡 보호**: 이 콜백은 공식 곡이든 커스텀 곡이든 패턴이 로드될 때마다 불립니다. 커스텀 트랙일 때만 개입하도록 호출부와 주입 함수(`TryInjectBmsChart`) 양쪽에서 `IsCustomChartPlayActive && CurrentPlayAlbum is not null`을 이중 확인합니다.
 - **곡 재시작 대응**: 곡 재시작(`PlayerBase.Play`)마다 `LastProbedPatternPtr`과 `WrappedPatternLoaders`를 비우므로, 재시작 시 새로 로드된 패턴에도 정상적으로 다시 주입됩니다.
 - 앨범에 `.bms`가 없으면 주입을 건너뛰어 **Starting Point 원본 차트**가 그대로 나옵니다.

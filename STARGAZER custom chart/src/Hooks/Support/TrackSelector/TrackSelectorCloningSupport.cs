@@ -9,7 +9,7 @@ namespace STARGAZER_custom_chart
 {
     public sealed partial class StargazerCustomChartMod
     {
-        private static object? CloneTrackData(object sourceTrack, Type trackType, Type metaType)
+        private static object? CloneTrackData(object sourceTrack, Type trackType, Type metaType, string? artistOverride = null)
         {
             try
             {
@@ -27,7 +27,7 @@ namespace STARGAZER_custom_chart
                     return null;
                 }
 
-                object? newMeta = CloneMetaData(sourceMeta, metaType);
+                object? newMeta = CloneMetaData(sourceMeta, metaType, artistOverride);
                 if (newMeta is null)
                 {
                     MelonLogger.Warning("[TrackSelector.Set] CloneTrackData: metaData 복제에 실패했습니다.");
@@ -92,8 +92,7 @@ namespace STARGAZER_custom_chart
         private static object? CreateTrackDataFromMetaData(Type trackType, Type metaType, object newMeta)
         {
             ConstructorInfo? constructor = TrackMetaCtorCache.GetOrAdd((trackType, metaType), key =>
-                key.TrackType
-                    .GetConstructors(InstanceMemberFlags)
+                PatchResolutionLogic.SafeGetConstructors(key.TrackType, InstanceMemberFlags)
                     .FirstOrDefault(candidate =>
                     {
                         ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(candidate);
@@ -134,7 +133,7 @@ namespace STARGAZER_custom_chart
             return ReferenceEquals(left, right);
         }
 
-        private static object? CloneMetaData(object sourceMeta, Type metaType)
+        private static object? CloneMetaData(object sourceMeta, Type metaType, string? artistOverride = null)
         {
             object? newMeta = CloneIl2CppObject(sourceMeta, metaType);
             if (newMeta is null)
@@ -144,7 +143,7 @@ namespace STARGAZER_custom_chart
 
             // CopyFieldsAndProperties는 artistInfos 딕셔너리 참조를 얕은 복사한다.
             // 복제본마다 새 IL2CPP Dictionary를 만들어 붙여서 Starting Point 원본 사전을 덮어쓰지 않게 한다.
-            DetachArtistInfosDictionary(sourceMeta, newMeta);
+            DetachArtistInfosDictionary(sourceMeta, newMeta, artistOverride);
             return newMeta;
         }
 

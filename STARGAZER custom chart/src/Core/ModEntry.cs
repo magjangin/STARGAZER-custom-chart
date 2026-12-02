@@ -80,6 +80,7 @@ namespace STARGAZER_custom_chart
                     if (SaveGuardLogic.ShouldClearLevelSelectorAlbum(sceneName))
                     {
                         LevelSelectorAlbum = null;
+                        ResetFocusedViewerDebounce();
                     }
                 }
 

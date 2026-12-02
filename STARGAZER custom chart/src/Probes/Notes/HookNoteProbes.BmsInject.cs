@@ -27,6 +27,16 @@ namespace STARGAZER_custom_chart
         private static readonly string[] NotePropertyNames = { "property", "noteproperty" };
         private static readonly string[] TargetLaneUidNames = { "targetlaneuid" };
         private static readonly string[] TargetLayerNames = { "targetlayer" };
+        private static readonly string[] LayerAreasCandidateNames = { "Areas", "_Areas_k__BackingField", "areas" };
+        private static readonly string[] AreaNotesCandidateNames = { "notes", "Notes" };
+        private static readonly string[] AreaLengthCandidateNames = { "length", "Length" };
+        private static readonly string[] NoteBeatInfoCandidateNames = { "beatInfo", "BeatInfo", "beat" };
+        private static readonly string[] NotePropertyMemberCandidateNames = { "property", "Property", "noteProperty", "NoteProperty" };
+        private static readonly string[] ExprHolderMemberCandidateNames = { "expressionHolder", "expressionholder", "ExpressionHolder" };
+        private static readonly string[] LayerLanesCandidateNames = { "Lanes", "lanes" };
+        private static readonly string[] LaneUidCandidateNames = { "UID", "uid", "laneUid", "LaneUid", "id", "Id" };
+        private static readonly string[] FallbackPropertyCandidateNames = { "property", "Property" };
+        private static readonly string[] LinkedReadCandidateNames = { "linked", "Linked" };
 
         // templateArea/templateNote는 위치 정보용이 아니라, Area/Note/BeatInfo/NoteProperty의 실제 IL2CPP 타입과
         // NoteProperty.expressionHolder 샘플 값을 얻기 위한 템플릿으로만 쓰인다.
@@ -79,8 +89,8 @@ namespace STARGAZER_custom_chart
                     }
                 }
 
-                object? templateLength = TryGetMemberByType(templateArea, "BeatInfo", "length", "Length");
-                object? templateBeatInfo = TryGetMemberByType(templateNote, "BeatInfo", "beatInfo", "BeatInfo", "beat");
+                object? templateLength = TryGetMemberByType(templateArea, "BeatInfo", AreaLengthCandidateNames);
+                object? templateBeatInfo = TryGetMemberByType(templateNote, "BeatInfo", NoteBeatInfoCandidateNames);
                 Type noteType = templateNote.GetType();
                 Type? beatInfoType = templateBeatInfo?.GetType();
                 if (templateLength is null || beatInfoType is null)
@@ -101,10 +111,26 @@ namespace STARGAZER_custom_chart
                 int holdStarts = 0, holdEnds = 0;
                 var skippedChannels = new HashSet<int>();
 
-                string soundKinds = chart.SoundKinds.Count == 0
-                    ? "<none>"
-                    : string.Join(", ", chart.SoundKinds.Select(kvp => $"{kvp.Key}={kvp.Value}"));
-                MelonLogger.Msg($"[BmsInject] 사운드 ID 분류: {soundKinds}");
+                if (EnableRuntimeProbeLogging)
+                {
+                    string soundKinds = chart.SoundKinds.Count == 0
+                        ? "<none>"
+                        : string.Join(", ", chart.SoundKinds.Select(kvp => $"{kvp.Key}={kvp.Value}"));
+                    MelonLogger.Msg($"[BmsInject] 사운드 ID 분류: {soundKinds}");
+                }
+                else
+                {
+                    int holdKindCount = 0;
+                    foreach (BmsNoteKind k in chart.SoundKinds.Values)
+                    {
+                        if (k != BmsNoteKind.Normal)
+                        {
+                            holdKindCount++;
+                        }
+                    }
+
+                    MelonLogger.Msg($"[BmsInject] 사운드 ID 분류: 총 {chart.SoundKinds.Count}개 (홀드 마커 {holdKindCount}개)");
+                }
 
                 // 루프 진입 전 타입별 리플렉션 메타·컴파일 델리게이트를 캐시해 노트 수천 개 생성 시 병목을 제거한다.
                 Type areaType = templateArea.GetType();
@@ -116,17 +142,15 @@ namespace STARGAZER_custom_chart
                 object? templateProp = TryGetMemberByType(
                     templateNote,
                     "NoteProperty",
-                    "property",
-                    "Property",
-                    "noteProperty",
-                    "NoteProperty");
+                    NotePropertyMemberCandidateNames);
                 Type? propType = templateProp?.GetType();
                 NotePropertyInjectorMetadata? propMeta = propType is null ? null : GetOrBuildNotePropertyMeta(propType);
                 object? templateExprHolder = templateProp is null
                     ? null
-                    : TryGetMemberValue(templateProp, "expressionHolder", "expressionholder", "ExpressionHolder");
+                    : TryGetMemberValue(templateProp, ExprHolderMemberCandidateNames);
 
                 MethodInfo? notesAddMethod = areaMeta.NotesAddMethod;
+                Action<object, object?>? notesFastAdd = areaMeta.NotesFastAdd;
 
                 // 먼저 임시 리스트에 새 Area를 모두 조립한다. 1개라도 마디가 빠지면 뒤 마디 싱크가 밀리므로 원본을 보존한다.
                 var builtAreas = new List<object>(chart.Measures.Count);
@@ -145,17 +169,10 @@ namespace STARGAZER_custom_chart
                     }
 
                     object areaLength = templateLength;
-                    int lengthNum = BaseMeasureBeats;
-                    int lengthDenom = BaseMeasureSplit;
-                    if (Math.Abs(measure.LengthRatio - 1.0) >= 1e-6)
-                    {
-                        (int ratioNum, int ratioDenom) = BmsChart.ToFraction(measure.LengthRatio);
-                        long rawNum = (long)BaseMeasureBeats * ratioNum;
-                        long rawDenom = (long)BaseMeasureSplit * ratioDenom;
-                        long gcd = BmsMeasureGcd(rawNum, rawDenom);
-                        lengthNum = (int)Math.Clamp(rawNum / gcd, 1, int.MaxValue);
-                        lengthDenom = (int)Math.Clamp(rawDenom / gcd, 1, int.MaxValue);
-                    }
+                    (int lengthNum, int lengthDenom) = BmsInjectionMath.ComputeMeasureLengthFraction(
+                        measure.LengthRatio,
+                        BaseMeasureBeats,
+                        BaseMeasureSplit);
 
                     object? customLength = CreateBeatInfo(beatInfoType, beatInfoMeta);
                     if (customLength is not null && TryWriteBeatInfoPosition(customLength, beatInfoMeta, lengthNum, lengthDenom))
@@ -167,11 +184,36 @@ namespace STARGAZER_custom_chart
                         MelonLogger.Warning($"[BmsInject] 마디 {measure.Index} 전용 length BeatInfo 생성/기록에 실패해 템플릿 길이를 사용합니다.");
                     }
 
-                    TrySetValueByNameCandidates(newArea, AreaBpmNames, measure.Bpm);
-                    TrySetValueByNameCandidates(newArea, LengthNames, areaLength);
-                    TrySetValueByNameCandidates(newArea, TargetLayerNames, layer);
+                    if (areaMeta.FastAreaBpmSetter is not null)
+                    {
+                        areaMeta.FastAreaBpmSetter(newArea, measure.Bpm);
+                    }
+                    else
+                    {
+                        TrySetValueByNameCandidates(newArea, AreaBpmNames, measure.Bpm);
+                    }
 
-                    object? notesValue = TryGetMemberByType(newArea, "List<Note>", "notes", "Notes");
+                    if (areaMeta.FastLengthSetter is not null)
+                    {
+                        areaMeta.FastLengthSetter(newArea, areaLength);
+                    }
+                    else
+                    {
+                        TrySetValueByNameCandidates(newArea, LengthNames, areaLength);
+                    }
+
+                    if (areaMeta.FastTargetLayerSetter is not null)
+                    {
+                        areaMeta.FastTargetLayerSetter(newArea, layer);
+                    }
+                    else
+                    {
+                        TrySetValueByNameCandidates(newArea, TargetLayerNames, layer);
+                    }
+
+                    object? notesValue = areaMeta.FastNotesGetter is not null
+                        ? areaMeta.FastNotesGetter(newArea)
+                        : TryGetMemberByType(newArea, "List<Note>", AreaNotesCandidateNames);
                     if (notesValue is null)
                     {
                         MelonLogger.Warning($"[BmsInject] 마디 {measure.Index} 새 Area의 notes 컬렉션을 찾지 못해 원본 차트를 보존합니다.");
@@ -180,13 +222,16 @@ namespace STARGAZER_custom_chart
 
                     if (notesAddMethod is null)
                     {
-                        notesAddMethod = GetCollectionAccessor(notesValue.GetType()).AddMethod;
+                        CollectionAccessor notesAccessor = GetCollectionAccessor(notesValue.GetType());
+                        notesAddMethod = notesAccessor.AddMethod;
+                        notesFastAdd = notesAccessor.FastAdd;
                         areaMeta.NotesAddMethod ??= notesAddMethod;
+                        areaMeta.NotesFastAdd ??= notesFastAdd;
                     }
 
                     foreach (BmsNoteEvent noteEvent in measure.Notes)
                     {
-                        int laneIndex = GetLaneIndex(noteEvent.Channel);
+                        int laneIndex = BmsInjectionMath.GetLaneIndex(noteEvent.Channel);
                         if (laneIndex < 0 || laneIndex >= laneUids.Length)
                         {
                             notesSkippedChannel++;
@@ -216,7 +261,7 @@ namespace STARGAZER_custom_chart
                         // 게임 원본 차트도 인접 Area에 짝이 나뉘어 있어 같은 방식으로 둔다.
                         ApplyNotePropertyLinkedState(noteMeta, propMeta, templateNote, templateExprHolder, newNote, noteEvent.Kind);
 
-                        if (InvokeAdd(notesAddMethod, notesValue, newNote))
+                        if (InvokeAdd(notesFastAdd, notesAddMethod, notesValue, newNote))
                         {
                             notesCreated++;
                             if (noteEvent.Kind == BmsNoteKind.HoldStart) holdStarts++;
@@ -230,6 +275,13 @@ namespace STARGAZER_custom_chart
                 if (builtAreas.Count == 0)
                 {
                     MelonLogger.Warning($"[BmsInject] 생성된 Area가 없어 원본 차트를 보존합니다: {Path.GetFileName(bmsPath)}");
+                    return false;
+                }
+
+                // 기존 Areas를 비우기 전에 Add 호환성을 검증해, 비운 뒤 Add 실패로 0노트가 되는 사고를 막는다.
+                if (areasAccessor.AddItemType is not null && !areasAccessor.AddItemType.IsInstanceOfType(builtAreas[0]))
+                {
+                    MelonLogger.Warning($"[BmsInject] Areas.Add 타입({areasAccessor.AddItemType.FullName})이 생성된 Area({builtAreas[0].GetType().FullName})와 호환되지 않아 원본 차트를 보존합니다.");
                     return false;
                 }
 
@@ -251,7 +303,7 @@ namespace STARGAZER_custom_chart
                 int areasCreated = 0;
                 for (int i = 0; i < builtAreas.Count; i++)
                 {
-                    if (InvokeAdd(areasAddMethod, areasValue, builtAreas[i]))
+                    if (InvokeAdd(areasAccessor.FastAdd, areasAddMethod, areasValue, builtAreas[i]))
                     {
                         areasCreated++;
                     }
@@ -276,22 +328,46 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        private static int GetLaneIndex(int channel) => channel switch
+        private static AreaInjectorMetadata GetOrBuildAreaMeta(Type areaType, Type layerType)
         {
-            16 => 0,
-            12 => 1,
-            13 => 2,
-            11 => 3,
-            _ => -1,
-        };
-
-        private static long BmsMeasureGcd(long a, long b)
-        {
-            while (b != 0)
+            return AreaMetaCache.GetOrAdd((areaType, layerType), key =>
             {
-                (a, b) = (b, a % b);
-            }
-            return Math.Max(a, 1);
+                ConstructorInfo? layerCtor = null;
+                foreach (ConstructorInfo ctor in PatchResolutionLogic.SafeGetConstructors(key.AreaType, InstanceMemberFlags))
+                {
+                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(ctor);
+                    if (parameters is null || parameters.Length != 1)
+                    {
+                        continue;
+                    }
+
+                    Type paramType = parameters[0].ParameterType;
+                    if (paramType.IsAssignableFrom(key.LayerType) || MatchesShortTypeName(paramType, "Layer", false))
+                    {
+                        layerCtor = ctor;
+                        break;
+                    }
+                }
+
+                MemberSetter areaBpmSetter = ResolveMemberSetter(key.AreaType, AreaBpmNames);
+                MemberSetter lengthSetter = ResolveMemberSetter(key.AreaType, LengthNames);
+                MemberSetter targetLayerSetter = ResolveMemberSetter(key.AreaType, TargetLayerNames);
+                MemberAccessor notesAccessor = GetOrResolveMemberAccessor(key.AreaType, "notes");
+                if (notesAccessor.IsEmpty)
+                {
+                    notesAccessor = GetOrResolveMemberAccessor(key.AreaType, "Notes");
+                }
+
+                return new AreaInjectorMetadata
+                {
+                    LayerCtor = layerCtor,
+                    FastLayerCtor = CompiledMemberHelper.BuildSingleArgCtor(layerCtor),
+                    FastAreaBpmSetter = CompiledMemberHelper.BuildDoubleSetter(areaBpmSetter.Property, areaBpmSetter.Field),
+                    FastLengthSetter = CompiledMemberHelper.BuildObjectSetter(lengthSetter.Property, lengthSetter.Field),
+                    FastTargetLayerSetter = CompiledMemberHelper.BuildObjectSetter(targetLayerSetter.Property, targetLayerSetter.Field),
+                    FastNotesGetter = notesAccessor.IsEmpty ? null : CompiledMemberHelper.BuildObjectGetter(notesAccessor.Property, notesAccessor.Field),
+                };
+            });
         }
 
         private static object? CreateBeatInfo(Type beatInfoType, BeatInfoInjectorMetadata meta)
@@ -319,35 +395,6 @@ namespace STARGAZER_custom_chart
             }
 
             return InstantiateIl2CppObject(beatInfoType);
-        }
-
-        private static AreaInjectorMetadata GetOrBuildAreaMeta(Type areaType, Type layerType)
-        {
-            return AreaMetaCache.GetOrAdd((areaType, layerType), key =>
-            {
-                ConstructorInfo? layerCtor = null;
-                foreach (ConstructorInfo ctor in key.AreaType.GetConstructors(InstanceMemberFlags))
-                {
-                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(ctor);
-                    if (parameters is null || parameters.Length != 1)
-                    {
-                        continue;
-                    }
-
-                    Type paramType = parameters[0].ParameterType;
-                    if (paramType.IsAssignableFrom(key.LayerType) || MatchesShortTypeName(paramType, "Layer", false))
-                    {
-                        layerCtor = ctor;
-                        break;
-                    }
-                }
-
-                return new AreaInjectorMetadata
-                {
-                    LayerCtor = layerCtor,
-                    FastLayerCtor = CompiledMemberHelper.BuildSingleArgCtor(layerCtor),
-                };
-            });
         }
 
         private static BeatInfoInjectorMetadata GetOrBuildBeatInfoMeta(Type beatInfoType)
@@ -379,7 +426,7 @@ namespace STARGAZER_custom_chart
             return NoteMetaCache.GetOrAdd(noteType, type =>
             {
                 ConstructorInfo? ctor3 = null;
-                foreach (ConstructorInfo ctor in type.GetConstructors(InstanceMemberFlags))
+                foreach (ConstructorInfo ctor in PatchResolutionLogic.SafeGetConstructors(type, InstanceMemberFlags))
                 {
                     ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(ctor);
                     if (parameters is { Length: 3 }
@@ -587,7 +634,7 @@ namespace STARGAZER_custom_chart
         // "L0/L1..." 같은 이름을 하드코딩하지 않고 항상 런타임에 조회한다.
         private static string[] ResolveLaneUidsInOrder(object layer, int maxCount)
         {
-            object? lanesValue = TryGetMemberByType(layer, "List<Lane>", "Lanes", "lanes");
+            object? lanesValue = TryGetMemberByType(layer, "List<Lane>", LayerLanesCandidateNames);
             if (lanesValue is null)
             {
                 return Array.Empty<string>();
@@ -601,7 +648,7 @@ namespace STARGAZER_custom_chart
                     continue;
                 }
 
-                object? uid = TryGetMemberValue(lane, "UID", "uid", "laneUid", "LaneUid", "id", "Id");
+                object? uid = TryGetMemberValue(lane, LaneUidCandidateNames);
                 if (uid is string uidText && !string.IsNullOrEmpty(uidText))
                 {
                     result.Add(uidText);
@@ -618,6 +665,18 @@ namespace STARGAZER_custom_chart
 
         private static bool TryClearCollection(object collection, CollectionAccessor accessor)
         {
+            if (accessor.FastClear is not null)
+            {
+                try
+                {
+                    accessor.FastClear(collection);
+                    return true;
+                }
+                catch
+                {
+                }
+            }
+
             if (accessor.ClearMethod is null)
             {
                 return false;
@@ -644,8 +703,20 @@ namespace STARGAZER_custom_chart
         private static readonly object?[] SingleArgBuffer = new object?[1];
         private static readonly object?[] NoteCtorArgBuffer = new object?[3];
 
-        private static bool InvokeAdd(MethodInfo? addMethod, object collection, object item)
+        private static bool InvokeAdd(Action<object, object?>? fastAdd, MethodInfo? addMethod, object collection, object item)
         {
+            if (fastAdd is not null)
+            {
+                try
+                {
+                    fastAdd(collection, item);
+                    return true;
+                }
+                catch
+                {
+                }
+            }
+
             if (addMethod is null)
             {
                 return false;
@@ -806,7 +877,7 @@ namespace STARGAZER_custom_chart
                 _ => "None",
             };
 
-            object? targetProp = TryGetMemberByType(newNote, "NoteProperty", "property", "Property", "noteProperty", "NoteProperty");
+            object? targetProp = TryGetMemberByType(newNote, "NoteProperty", NotePropertyMemberCandidateNames);
             if (targetProp is null && propMeta?.DefaultCtor is not null)
             {
                 try
@@ -830,13 +901,18 @@ namespace STARGAZER_custom_chart
 
             if (targetProp is not null)
             {
+                if (templateExprHolder is not null && TryGetMemberValue(targetProp, ExprHolderMemberCandidateNames) is null)
+                {
+                    TrySetValueByNameCandidates(targetProp, ExpressionHolderNames, templateExprHolder);
+                }
+
                 if (linkedEnumVal is not null)
                 {
                     TrySetValueByNameCandidates(targetProp, LinkedNames, linkedEnumVal);
                     return;
                 }
 
-                object? linkedValue = TryGetMemberValue(targetProp, "linked", "Linked");
+                object? linkedValue = TryGetMemberValue(targetProp, LinkedReadCandidateNames);
                 if (linkedValue is Enum enumVal)
                 {
                     try
@@ -855,7 +931,7 @@ namespace STARGAZER_custom_chart
             }
 
             // 마지막 방어: templateNote의 property 타입에서 enum 값을 직접 파싱해 설정 시도
-            object? fallbackTemplateProp = TryGetMemberByType(templateNote, "NoteProperty", "property", "Property");
+            object? fallbackTemplateProp = TryGetMemberByType(templateNote, "NoteProperty", FallbackPropertyCandidateNames);
             if (fallbackTemplateProp is not null)
             {
                 object? cloned = InstantiateIl2CppObject(fallbackTemplateProp.GetType());
@@ -866,7 +942,7 @@ namespace STARGAZER_custom_chart
                         TrySetValueByNameCandidates(cloned, ExpressionHolderNames, templateExprHolder);
                     }
 
-                    object? linkedValue = TryGetMemberValue(cloned, "linked", "Linked");
+                    object? linkedValue = TryGetMemberValue(cloned, LinkedReadCandidateNames);
                     if (linkedValue is Enum enumVal)
                     {
                         try
