@@ -2,6 +2,20 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.14] - 2026-12-02
+2차(v1.2.14) 전수 감사: `LogOnce` 상한 폭주 방지, 자켓/BGM 네이티브 메모리 누수 및 RAM 2배 점유 해소, 프리로드 동시성 스로틀링, `FileStamp` 단일 stat·경로 정규화 개선, `NoteMotion` 일시정지 복귀 영구 드리프트 수정 및 순수 로직 단위 테스트 추가입니다.
+
+- **로그·서빙 캐시·메모리 누수 해소 (`HookRuntimeSupport` / `CustomJacketSupport` / `CustomBgmSupport`)**:
+  - **`LogOnce` 상한 폭주 버그 수정**: `LoggedOnceCache`가 `MaxLoggedOnceEntries(4096)`에 도달한 뒤 미등록 키에 대해 매번 `true`를 반환해 매 프레임 로그 폭주가 일어날 수 있던 문제를 1회 경고 후 `false` 반환으로 수정했다.
+  - **`CustomJacketSupport`**: `JacketCacheEntry`에 `Texture2D`를 함께 저장하고 `Sprite` 파괴 여부와 무관하게 독립 해제하도록 수정했으며, `ImageConversion.LoadImage(..., markNonReadable: true)`로 CPU 사본 RAM 점유를 절반으로 줄였다. 파일 미존재 시 `RecentServedJacketPaths`도 함께 정리하고 `AssetCacheEvictionLogic`을 통해 `RecentServedJacketKeepCount`가 `JacketCacheMaxEntries`를 초과해 방출을 막지 않도록 보정했다.
+  - **`CustomBgmSupport`**: `EvictBgmCacheEntry`의 `Destroy`/`Dispose`를 예외 격리하고 `LoadCustomAudioClipCoroutine`에 `cachedClip` 추적을 추가해 도중 예외 시 미캐시 `AudioClip` 네이티브 누수를 막았다. 일시적 `IOException`/`UnauthorizedAccessException`은 영구 실패 캐시에서 제외하고, `_lastServedBgmPath`/`_lastServedPreviewPath`는 실제 캐시 적중·로드 시작 이후에만 기록하며, `StartCustomBgmPreload`를 최대 2개 동시 디코드 코루틴 큐(`PreloadBgmQueueCoroutine`)로 제한해 기동 병목을 완화했다.
+- **노트 연출 일시정지 드리프트 수정 & 스탬프 최적화 (`NoteMotionSupport` / `FileStampSupport`)**:
+  - **`NoteMotionLogic` / `NoteMotionSupport`**: `NoteMotionState.TransformPtr` 추적으로 일시정지/`>5`프레임 공백 뒤 복귀 시에도 살아 있는 동일 노트의 `BasePosition`을 정확히 복원해 가로 오프셋 영구 드리프트를 방지하고 위상/배율을 유지하도록 수정했다. 또한 0속도·극미세 시간차(`<1ms`)·장시간 공백(`>0.25s`)·비정상 스파이크 속도 가드를 추가했다.
+  - **`FileStampPathLogic` / `FileStampSupport`**: `GetLastWriteTimeUtcFresh`를 단일 `FileInfo` 조회로 통합하고, `NeedsFullPathNormalization`으로 파일명 내부 `..`(예: `song...ogg`)의 불필요한 `GetFullPath` 폴백을 막으면서 중복 `\\`·도트 세그먼트를 정확히 정규화했다.
+- **문서·단위 테스트**:
+  - `AssetCacheEvictionLogicTests`, `FileStampPathLogicTests`, `NoteMotionLogicTests` 신규 추가 및 `docs/handover/rationale.md`, `docs/REFERENCE_CUSTOM_TRACK_PIPELINE.md` 현행화.
+  - Release 빌드, 단위 테스트, `tools/bodycheck`(자체 검사·게임 인터롭 포함) 통과 (인게임 실기 플레이 검증은 미확인).
+
 ## [1.2.13] - 2026-12-02
 1차(v1.2.13) 전수 감사: `BmsChart` 파서 정확성·지시어 방어, `SafeTextReader` 스트리밍/UTF-32 안정성, `GameVersionLogic`/`HookHealth` 지문·Steam 빌드·핵심 기능 감지 강화, `CustomConfig`/`CustomAlbum`/`CustomTrackInfo` 다국어·설정 경계 보강입니다.
 

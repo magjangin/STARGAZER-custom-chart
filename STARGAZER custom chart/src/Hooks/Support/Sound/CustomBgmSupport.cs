@@ -66,12 +66,24 @@ namespace STARGAZER_custom_chart
         {
             if (CustomBgmClipCache.Remove(fullPath, out BgmCacheEntry? entry) && entry.Clip != null)
             {
-                UnityEngine.Object.Destroy(entry.Clip);
+                try
+                {
+                    UnityEngine.Object.Destroy(entry.Clip);
+                }
+                catch
+                {
+                }
             }
 
             if (CustomBgmDownloadHandlerCache.Remove(fullPath, out DownloadHandlerAudioClip? handler))
             {
-                handler.Dispose();
+                try
+                {
+                    handler.Dispose();
+                }
+                catch
+                {
+                }
             }
         }
 
@@ -83,34 +95,38 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
-            string? activeMusicPath = CurrentPlayAlbum?.MusicPath is { } m ? ToServePath(m) : null;
-            string? activePreviewPath = CurrentPlayAlbum?.PreviewPath is { } p ? ToServePath(p) : null;
-            string? selectedMusicPath = LevelSelectorAlbum?.MusicPath is { } sm ? ToServePath(sm) : null;
-            string? selectedPreviewPath = LevelSelectorAlbum?.PreviewPath is { } sp ? ToServePath(sp) : null;
+            var pinned = new List<string>(7) { keepPath };
+            if (_lastServedBgmPath is not null)
+            {
+                pinned.Add(_lastServedBgmPath);
+            }
+            if (_lastServedPreviewPath is not null)
+            {
+                pinned.Add(_lastServedPreviewPath);
+            }
+            if (CurrentPlayAlbum?.MusicPath is { } m)
+            {
+                pinned.Add(ToServePath(m));
+            }
+            if (CurrentPlayAlbum?.PreviewPath is { } p)
+            {
+                pinned.Add(ToServePath(p));
+            }
+            if (LevelSelectorAlbum?.MusicPath is { } sm)
+            {
+                pinned.Add(ToServePath(sm));
+            }
+            if (LevelSelectorAlbum?.PreviewPath is { } sp)
+            {
+                pinned.Add(ToServePath(sp));
+            }
 
             while (CustomBgmClipCache.Count >= maxEntries)
             {
-                string? oldestKey = null;
-                long oldestSeq = long.MaxValue;
-                foreach (var kvp in CustomBgmClipCache)
-                {
-                    if (string.Equals(kvp.Key, keepPath, StringComparison.OrdinalIgnoreCase)
-                        || (_lastServedBgmPath is not null && string.Equals(kvp.Key, _lastServedBgmPath, StringComparison.OrdinalIgnoreCase))
-                        || (_lastServedPreviewPath is not null && string.Equals(kvp.Key, _lastServedPreviewPath, StringComparison.OrdinalIgnoreCase))
-                        || (activeMusicPath is not null && string.Equals(kvp.Key, activeMusicPath, StringComparison.OrdinalIgnoreCase))
-                        || (activePreviewPath is not null && string.Equals(kvp.Key, activePreviewPath, StringComparison.OrdinalIgnoreCase))
-                        || (selectedMusicPath is not null && string.Equals(kvp.Key, selectedMusicPath, StringComparison.OrdinalIgnoreCase))
-                        || (selectedPreviewPath is not null && string.Equals(kvp.Key, selectedPreviewPath, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        continue;
-                    }
-
-                    if (kvp.Value.LastAccessSeq < oldestSeq)
-                    {
-                        oldestSeq = kvp.Value.LastAccessSeq;
-                        oldestKey = kvp.Key;
-                    }
-                }
+                string? oldestKey = AssetCacheEvictionLogic.SelectOldestEvictableKey(
+                    CustomBgmClipCache,
+                    static entry => entry.LastAccessSeq,
+                    pinned);
 
                 if (oldestKey is null)
                 {
@@ -121,18 +137,20 @@ namespace STARGAZER_custom_chart
             }
         }
 
+        private const int MaxConcurrentBgmPreloads = 2;
+
         // 앨범마다 전용 프리뷰 파일만 미리 디코딩해 둔다. 본 음원은 플레이 진입 시 지연 로딩하여
         // 커스텀 곡이 많아져도 시작 시간과 메모리 사용량이 급증하지 않게 한다.
-        // BgmCacheMaxEntries가 설정된 경우 상한까지만 프리로드해 기동 직후 디코딩 후 즉시 방출되는 낭비를 막는다.
+        // BgmCacheMaxEntries 상한까지 최대 MaxConcurrentBgmPreloads개씩 순차 디코딩해 기동 직후 I/O 경합을 줄인다.
         private static void StartCustomBgmPreload()
         {
             int maxEntries = CustomConfig.BgmCacheMaxEntries;
-            int started = 0;
+            var preloadPaths = new List<string>();
             var queuedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (CustomAlbum album in CustomAlbumRegistry.GetAlbums())
             {
-                if (maxEntries > 0 && started >= maxEntries)
+                if (maxEntries > 0 && preloadPaths.Count >= maxEntries)
                 {
                     break;
                 }
@@ -143,12 +161,51 @@ namespace STARGAZER_custom_chart
                     string servePath = ToServePath(album.PreviewPath);
                     if (queuedPaths.Add(servePath))
                     {
-                        CustomAudioLoadState state = StartCustomAudioClipLoad(album.PreviewPath);
-                        if (state == CustomAudioLoadState.Loading || state == CustomAudioLoadState.Ready)
+                        preloadPaths.Add(servePath);
+                    }
+                }
+            }
+
+            if (preloadPaths.Count == 0)
+            {
+                return;
+            }
+
+            try
+            {
+                MelonCoroutines.Start(PreloadBgmQueueCoroutine(preloadPaths));
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[CustomBgm] 프리로드 큐 코루틴 시작 실패: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        private static IEnumerator PreloadBgmQueueCoroutine(List<string> paths)
+        {
+            var activePaths = new List<string>(MaxConcurrentBgmPreloads);
+            for (int i = 0; i < paths.Count; i++)
+            {
+                while (activePaths.Count >= MaxConcurrentBgmPreloads)
+                {
+                    for (int j = activePaths.Count - 1; j >= 0; j--)
+                    {
+                        if (!CustomBgmLoadsInProgress.Contains(activePaths[j]))
                         {
-                            started++;
+                            activePaths.RemoveAt(j);
                         }
                     }
+
+                    if (activePaths.Count >= MaxConcurrentBgmPreloads)
+                    {
+                        yield return null;
+                    }
+                }
+
+                string path = paths[i];
+                if (StartCustomAudioClipLoad(path) == CustomAudioLoadState.Loading)
+                {
+                    activePaths.Add(path);
                 }
             }
         }
@@ -301,6 +358,7 @@ namespace STARGAZER_custom_chart
             UnityWebRequest? www = null;
             DownloadHandlerAudioClip? downloadHandler = null;
             bool cachedHandler = false;
+            bool cachedClip = false;
             AudioClip? completedClip = null;
             try
             {
@@ -319,7 +377,10 @@ namespace STARGAZER_custom_chart
                 }
                 catch (Exception ex)
                 {
-                    CustomBgmFailedCache[filePath] = lastWriteUtc;
+                    if (ex is not IOException && ex is not UnauthorizedAccessException)
+                    {
+                        CustomBgmFailedCache[filePath] = lastWriteUtc;
+                    }
                     MelonLogger.Error($"[CustomBgm] 커스텀 BGM 요청 준비 실패: {filePath}: {ex.GetType().Name}: {ex.Message}");
                     yield break;
                 }
@@ -336,18 +397,19 @@ namespace STARGAZER_custom_chart
                     AudioClip? clip = DownloadHandlerAudioClip.GetContent(www);
                     if (clip != null)
                     {
+                        completedClip = clip;
                         clip.name = "CustomBGM_" + Path.GetFileNameWithoutExtension(filePath);
                         clip.hideFlags |= HideFlags.DontUnloadUnusedAsset;
                         EvictBgmCacheEntry(filePath);
                         EnforceBgmCacheLimit(filePath);
                         CustomBgmFailedCache.Remove(filePath);
                         CustomBgmClipCache[filePath] = new BgmCacheEntry(clip, lastWriteUtc, ++_bgmAccessSeq);
+                        cachedClip = true;
                         if (downloadHandler != null)
                         {
                             CustomBgmDownloadHandlerCache[filePath] = downloadHandler;
                             cachedHandler = true;
                         }
-                        completedClip = clip;
                         MelonLogger.Msg($"[CustomBgm] Cached custom BGM: {filePath} clip={DescribeAudioClip(clip)}");
                     }
                     else
@@ -360,15 +422,44 @@ namespace STARGAZER_custom_chart
             finally
             {
                 CustomBgmLoadsInProgress.Remove(filePath);
+                if (!cachedClip && completedClip != null)
+                {
+                    try
+                    {
+                        UnityEngine.Object.Destroy(completedClip);
+                    }
+                    catch
+                    {
+                    }
+                    completedClip = null;
+                }
                 if (!cachedHandler)
                 {
-                    downloadHandler?.Dispose();
+                    try
+                    {
+                        downloadHandler?.Dispose();
+                    }
+                    catch
+                    {
+                    }
                     if (downloadHandler is null && www is not null)
                     {
-                        www.downloadHandler?.Dispose();
+                        try
+                        {
+                            www.downloadHandler?.Dispose();
+                        }
+                        catch
+                        {
+                        }
                     }
                 }
-                www?.Dispose();
+                try
+                {
+                    www?.Dispose();
+                }
+                catch
+                {
+                }
                 CompletePendingCustomBgmCallbacks(filePath, completedClip);
             }
         }
@@ -489,21 +580,11 @@ namespace STARGAZER_custom_chart
                     string? path = isPreview ? album.PreviewPath : album.MusicPath;
                     // 앨범 경로는 로드 시 이미 정규화돼 있다(CustomAlbum.TryLoad) — 커서 이동마다 GetFullPath 생략.
                     string? fullPath = path is null ? null : ToServePath(path);
-                    if (fullPath is not null)
-                    {
-                        if (isPreview)
-                        {
-                            _lastServedPreviewPath = fullPath;
-                        }
-                        else
-                        {
-                            _lastServedBgmPath = fullPath;
-                        }
-                    }
 
                     // 캐시 적중 시에는 수정 시각(핫리로드)만 확인하고 즉시 서빙한다.
                     if (fullPath is not null && TryGetCachedCustomBgm(fullPath, out AudioClip? clip) && clip is not null)
                     {
+                        RecordLastServedBgmPath(fullPath, isPreview);
                         if (LoggedServedBgmKeys.Add((fullPath, isPreview)))
                         {
                             MelonLogger.Msg($"[CustomBgm] Serving cached {__originalMethod.Name} for '{album.DisplayName}': {fullPath} (이후 같은 요청은 로그 생략)");
@@ -524,8 +605,10 @@ namespace STARGAZER_custom_chart
                         switch (TryQueueCustomBgmCallback(fullPath, __args[0], out AudioClip? readyClip))
                         {
                             case CustomAudioLoadState.Loading:
+                                RecordLastServedBgmPath(fullPath, isPreview);
                                 return false;
                             case CustomAudioLoadState.Ready when readyClip is not null:
+                                RecordLastServedBgmPath(fullPath, isPreview);
                                 return !TryInvokeSingleArgCallback(__args[0], readyClip, "CustomBgm");
                             default:
                                 // 스로틀된 존재 확인과 달리 지금 보니 파일이 없거나 이미 실패한 파일이다 → 원본으로.
@@ -549,6 +632,18 @@ namespace STARGAZER_custom_chart
                     MelonLogger.Error($"[CustomBgm] Error in CustomBgmLoaderPatch.Prefix: {ex.Message}");
                 }
                 return true;
+            }
+        }
+
+        private static void RecordLastServedBgmPath(string fullPath, bool isPreview)
+        {
+            if (isPreview)
+            {
+                _lastServedPreviewPath = fullPath;
+            }
+            else
+            {
+                _lastServedBgmPath = fullPath;
             }
         }
     }
