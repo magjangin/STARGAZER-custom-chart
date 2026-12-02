@@ -5,7 +5,7 @@
 
 ---
 
-## 5. 시도했다가 실패한 것들 (Dead Ends / Failed Attempts)
+## 시도했다가 실패한 것들 (Dead Ends / Failed Attempts)
 
 새로운 기능을 추가하거나 리팩토링할 때 아래 방식들을 재시도하여 시간을 낭비하지 마십시오.
 

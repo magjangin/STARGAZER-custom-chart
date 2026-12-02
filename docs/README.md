@@ -31,7 +31,7 @@
 
 - [AGENTS.md](../AGENTS.md) — 프로젝트 허브(대상 빌드, 분석 자산, 후킹 표, 빠른 빌드)
 - [rationale.md](handover/rationale.md) — 핵심 설계 의도, Save Guard, 이중래퍼, 캐싱·다국어 설계
-- [dead-ends.md](handover/dead-ends.md) — 실패한 접근법(Dead Ends 1~17) 기록
+- [dead-ends.md](handover/dead-ends.md) — 실패한 접근법(Dead Ends 1~20) 기록
 - [build-and-deploy.md](handover/build-and-deploy.md) — 빌드·테스트·배포, 게임 업데이트 대응 체크리스트, 실기 스모크 테스트, 빠른 트러블슈팅 맵
 - [CHANGELOG.md](../CHANGELOG.md) — 버전별 변경 이력
 
