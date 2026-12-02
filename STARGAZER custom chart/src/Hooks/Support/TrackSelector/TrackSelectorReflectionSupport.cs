@@ -23,33 +23,25 @@ namespace STARGAZER_custom_chart
         private static readonly string[] ComposerCandidates = { "composer" };
         private static readonly string[] ArtistInfosCandidates = { "artistinfos" };
 
-        private static readonly ConcurrentDictionary<Type, ConstructorInfo?> IntPtrWrapperCtorCache =
-            new ConcurrentDictionary<Type, ConstructorInfo?>();
-
         private static readonly ConcurrentDictionary<Type, MemberSetter> ArtistInfosSetterCache =
             new ConcurrentDictionary<Type, MemberSetter>();
 
         private static readonly ConcurrentDictionary<Type, MemberAccessor> TrackMetaFallbackCache =
             new ConcurrentDictionary<Type, MemberAccessor>();
 
-        // Il2CppObjectBase.Cast<T>()/TryCast<T>()의 리플렉션판. 대상 타입을 문자열 이름으로만 얻기 때문에
-        // 제네릭 Cast<T>()를 컴파일 타임에 쓸 수 없다. 그래서 원본 래퍼의 네이티브 포인터를 꺼내
-        // 대상 타입의 (IntPtr) 생성자로 다시 감싸는 방식으로 "캐스트"를 직접 구현한다.
+        // Il2CppObjectBase.TryCast<T>()의 리플렉션판(CastToType 위임).
+        // 대상 타입과 호환되지 않는 포인터를 (IntPtr) 생성자로 강제 래핑해 타입 혼동이 나지 않도록 한다.
         private static object? CastToConcreteTrackData(object track, Type targetType)
         {
             try
             {
-                IntPtr ptr = TryGetIl2CppPointer(track);
-                if (ptr == IntPtr.Zero)
+                object? cast = CastToType(track, targetType);
+                if (cast is null && EnableTrackSelectorVerboseLogging)
                 {
-                    return null;
+                    MelonLogger.Warning($"[TrackSelector.Set.Dump] CastToConcreteTrackData 변환 불가: {track.GetType().FullName} -> {targetType.FullName}");
                 }
 
-                ConstructorInfo? ctor = IntPtrWrapperCtorCache.GetOrAdd(targetType, t => t.GetConstructor(new[] { typeof(IntPtr) }));
-                if (ctor is not null)
-                {
-                    return ctor.Invoke(new object[] { ptr });
-                }
+                return cast;
             }
             catch (Exception ex)
             {
@@ -61,7 +53,12 @@ namespace STARGAZER_custom_chart
             return null;
         }
 
-        private static void ApplyStartingPointMetadataOverrides(object track, Type concreteTrackType, string displayName, string composer)
+        private static void ApplyStartingPointMetadataOverrides(
+            object track,
+            Type concreteTrackType,
+            string displayName,
+            string composer,
+            bool artistInfosAlreadyPopulated = false)
         {
             try
             {
@@ -80,7 +77,10 @@ namespace STARGAZER_custom_chart
                 bool displayNameChanged = TrySetValueByNameCandidates(metaObj, DisplayNameCandidates, displayName);
                 bool displayNameEnChanged = TrySetValueByNameCandidates(metaObj, DisplayNameEnCandidates, displayName);
                 bool composerChanged = TrySetValueByNameCandidates(metaObj, ComposerCandidates, composer);
-                TrySetArtistInfos(metaObj, composer);
+                if (!artistInfosAlreadyPopulated)
+                {
+                    TrySetArtistInfos(metaObj, composer);
+                }
                 string actualDisplayName = TryGetMemberValue(metaObj, metaObj.GetType(), "displayName")?.ToString()
                                            ?? TryGetMemberValue(metaObj, metaObj.GetType(), "DisplayName")?.ToString()
                                            ?? "<unreadable>";
@@ -99,7 +99,11 @@ namespace STARGAZER_custom_chart
         private static Il2CppSystem.Collections.Generic.Dictionary<string, string> CreateClonedArtistInfosDictionary(object? sourceDict)
         {
             var fresh = new Il2CppSystem.Collections.Generic.Dictionary<string, string>();
-            if (sourceDict is Il2CppSystem.Collections.Generic.Dictionary<string, string> src)
+            Il2CppSystem.Collections.Generic.Dictionary<string, string>? src =
+                sourceDict as Il2CppSystem.Collections.Generic.Dictionary<string, string>
+                ?? (sourceDict as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<Il2CppSystem.Collections.Generic.Dictionary<string, string>>();
+
+            if (src is not null)
             {
                 var enumerator = src.GetEnumerator();
                 try
@@ -190,12 +194,19 @@ namespace STARGAZER_custom_chart
             return !setter.IsEmpty && setter.TrySetValue(metaObj, dict);
         }
 
-        private static void DetachArtistInfosDictionary(object sourceMeta, object targetMeta)
+        private static void DetachArtistInfosDictionary(object sourceMeta, object targetMeta, string? artistOverride = null)
         {
             try
             {
                 object? sourceDict = TryGetMemberByType(sourceMeta, "Dictionary<String,String>", "artistInfos", "ArtistInfos");
                 var fresh = CreateClonedArtistInfosDictionary(sourceDict);
+                if (!string.IsNullOrEmpty(artistOverride))
+                {
+                    foreach (string lang in ArtistLangCodes)
+                    {
+                        fresh[lang] = artistOverride;
+                    }
+                }
                 if (!TrySetArtistInfosDictionary(targetMeta, fresh) && LogOnce("TrackSelector.artistInfos.detach"))
                 {
                     MelonLogger.Warning($"[TrackSelector.Set] {targetMeta.GetType().Name}에 독립 artistInfos 딕셔너리를 연결하지 못했습니다(이후 생략).");

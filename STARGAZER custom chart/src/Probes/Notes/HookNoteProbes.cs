@@ -43,7 +43,7 @@ namespace STARGAZER_custom_chart
                 object? firstAreasValue = null;
                 object? templateArea = null;
                 object? templateNote = null;
-                var extraLayerAreas = new List<object>();
+                var allLayerAreas = new List<object>();
 
                 foreach (object? layer in EnumerateCollectionItems(layersValue, 12))
                 {
@@ -52,15 +52,15 @@ namespace STARGAZER_custom_chart
                         continue;
                     }
 
-                    object? areasValue = TryGetMemberByType(layer, "List<Area>", "Areas", "_Areas_k__BackingField", "areas");
+                    object? areasValue = TryGetMemberByType(layer, "List<Area>", LayerAreasCandidateNames);
                     if (areasValue is null)
                     {
                         continue;
                     }
 
+                    allLayerAreas.Add(areasValue);
                     if (templateNote is not null)
                     {
-                        extraLayerAreas.Add(areasValue);
                         continue;
                     }
 
@@ -71,7 +71,7 @@ namespace STARGAZER_custom_chart
                             continue;
                         }
 
-                        object? notesValue = TryGetMemberByType(area, "List<Note>", "notes", "Notes");
+                        object? notesValue = TryGetMemberByType(area, "List<Note>", AreaNotesCandidateNames);
                         if (notesValue is null)
                         {
                             continue;
@@ -100,6 +100,15 @@ namespace STARGAZER_custom_chart
                 {
                     MelonLogger.Warning($"[NoteProbe] {source} 템플릿 Layer/Area/Note를 찾지 못해 BMS 주입을 건너뜁니다.");
                     return;
+                }
+
+                var extraLayerAreas = new List<object>(Math.Max(0, allLayerAreas.Count - 1));
+                for (int i = 0; i < allLayerAreas.Count; i++)
+                {
+                    if (!ReferenceEquals(allLayerAreas[i], firstAreasValue))
+                    {
+                        extraLayerAreas.Add(allLayerAreas[i]);
+                    }
                 }
 
                 if (TryInjectBmsChart(firstLayer, firstAreasValue, templateArea, templateNote, extraLayerAreas)

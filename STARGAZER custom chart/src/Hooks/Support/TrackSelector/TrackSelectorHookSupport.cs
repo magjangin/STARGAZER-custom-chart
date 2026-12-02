@@ -65,16 +65,24 @@ namespace STARGAZER_custom_chart
 
                 // 앨범마다 기존 복제본을 재사용한다. 목록(정렬·필터로 새로 만든 목록 포함)에 이미 들어 있는 복제본은
                 // 다시 넣지 않는다 — 첫 항목 검사만으로는 정렬된 목록 중간의 복제본을 못 보고 중복 삽입할 수 있다.
+                // 1회 순회로 목록에 이미 든 커스텀 트랙 포인터와 복제 원본 후보(비커스텀)를 함께 수집한다.
                 var presentClonePtrs = new HashSet<IntPtr>();
-                if (InjectedCustomTrackAlbums.Count > 0)
+                var nonCustomTracks = new List<object>(Math.Min(Math.Max(trackCount, 16), 256));
+                foreach (object? item in EnumerateCollectionItems(tracks, enumerateLimit))
                 {
-                    foreach (object? item in EnumerateCollectionItems(tracks, enumerateLimit))
+                    if (item is null)
                     {
-                        IntPtr itemPtr = item is null ? IntPtr.Zero : TryGetIl2CppPointer(item);
-                        if (itemPtr != IntPtr.Zero && InjectedCustomTrackAlbums.ContainsKey(itemPtr))
-                        {
-                            presentClonePtrs.Add(itemPtr);
-                        }
+                        continue;
+                    }
+
+                    IntPtr itemPtr = TryGetIl2CppPointer(item);
+                    if (itemPtr != IntPtr.Zero && InjectedCustomTrackAlbums.ContainsKey(itemPtr))
+                    {
+                        presentClonePtrs.Add(itemPtr);
+                    }
+                    else
+                    {
+                        nonCustomTracks.Add(item);
                     }
                 }
 
@@ -101,9 +109,8 @@ namespace STARGAZER_custom_chart
                 if (missingAlbums.Any(i => clonePtrs[i] is null))
                 {
                     // ID가 정확히 "startingpoint"인 트랙을 우선한다(Jazz Arrange 등 접두 일치 변형이 먼저 나와도 원곡을 복제).
-                    // 이미 주입한 복제본도 같은 TrackID라 후보에서 빼야 복제본을 다시 복제하지 않는다.
                     source = CloneSourceSelection.Pick(
-                        EnumerateCollectionItems(tracks, enumerateLimit).Where(item => !IsCustomChartTrack(item)),
+                        nonCustomTracks,
                         GetTrackIdText,
                         out bool exactSourceMatch);
                     if (source is null)
@@ -163,7 +170,7 @@ namespace STARGAZER_custom_chart
                         continue;
                     }
 
-                    object? clone = CloneTrackData(source, concreteTrackType!, concreteMetaType!);
+                    object? clone = CloneTrackData(source, concreteTrackType!, concreteMetaType!, album.Artist);
                     if (clone is null)
                     {
                         MelonLogger.Warning($"[TrackSelector.Set] 트랙 복제 실패로 건너뜁니다: {album.Name}");
@@ -172,7 +179,7 @@ namespace STARGAZER_custom_chart
 
                     // 커스텀 트랙 식별은 표시명도 TrackID도 아닌 객체 동일성으로 하므로,
                     // 표시명에는 "테스트 " 같은 내부용 접두를 붙이지 않는다.
-                    ApplyStartingPointMetadataOverrides(clone, concreteTrackType!, album.DisplayName, album.Artist);
+                    ApplyStartingPointMetadataOverrides(clone, concreteTrackType!, album.DisplayName, album.Artist, artistInfosAlreadyPopulated: true);
 
                     // 자켓/BGM/차트가 공식 트랙을 건드리지 않도록, 방금 만든 이 객체만 앨범과 함께 등록한다.
                     // 포인터를 못 얻어 식별 등록이 안 된 복제본은 공식 곡으로 오인되므로 목록에 넣지 않는다.

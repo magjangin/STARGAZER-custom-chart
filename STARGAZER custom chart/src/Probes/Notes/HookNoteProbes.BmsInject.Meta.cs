@@ -142,13 +142,170 @@ namespace STARGAZER_custom_chart
 
                 return null;
             }
+
+            public static Action<object, double>? BuildDoubleSetter(PropertyInfo? prop, FieldInfo? field)
+            {
+                try
+                {
+                    if (prop is not null && prop.CanWrite && prop.SetMethod is { } setter && prop.DeclaringType is not null)
+                    {
+                        ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
+                        ParameterExpression val = Expression.Parameter(typeof(double), "val");
+                        Expression arg = prop.PropertyType == typeof(double) ? val : Expression.Convert(val, prop.PropertyType);
+                        MethodCallExpression call = Expression.Call(Expression.Convert(inst, prop.DeclaringType), setter, arg);
+                        return Expression.Lambda<Action<object, double>>(call, inst, val).Compile();
+                    }
+
+                    if (field is not null && !field.IsInitOnly && field.DeclaringType is not null)
+                    {
+                        ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
+                        ParameterExpression val = Expression.Parameter(typeof(double), "val");
+                        Expression rhs = field.FieldType == typeof(double) ? val : Expression.Convert(val, field.FieldType);
+                        MemberExpression member = Expression.Field(Expression.Convert(inst, field.DeclaringType), field);
+                        return Expression.Lambda<Action<object, double>>(Expression.Assign(member, rhs), inst, val).Compile();
+                    }
+                }
+                catch
+                {
+                }
+
+                return null;
+            }
+
+            public static Func<object, object?>? BuildObjectGetter(PropertyInfo? prop, FieldInfo? field)
+            {
+                try
+                {
+                    if (prop is not null && prop.CanRead && prop.GetMethod is { } getter && prop.DeclaringType is not null)
+                    {
+                        ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
+                        MethodCallExpression call = Expression.Call(Expression.Convert(inst, prop.DeclaringType), getter);
+                        return Expression.Lambda<Func<object, object?>>(Expression.Convert(call, typeof(object)), inst).Compile();
+                    }
+
+                    if (field is not null && field.DeclaringType is not null)
+                    {
+                        ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
+                        MemberExpression member = Expression.Field(Expression.Convert(inst, field.DeclaringType), field);
+                        return Expression.Lambda<Func<object, object?>>(Expression.Convert(member, typeof(object)), inst).Compile();
+                    }
+                }
+                catch
+                {
+                }
+
+                return null;
+            }
+
+            public static Func<object, int>? BuildIntGetter(PropertyInfo? prop)
+            {
+                try
+                {
+                    if (prop is not null && prop.CanRead && prop.PropertyType == typeof(int) && prop.GetMethod is { } getter && prop.DeclaringType is not null)
+                    {
+                        ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
+                        MethodCallExpression call = Expression.Call(Expression.Convert(inst, prop.DeclaringType), getter);
+                        return Expression.Lambda<Func<object, int>>(call, inst).Compile();
+                    }
+                }
+                catch
+                {
+                }
+
+                return null;
+            }
+
+            public static Func<object, int, object?>? BuildIntIndexerGetter(MethodInfo? getItemMethod)
+            {
+                try
+                {
+                    if (getItemMethod is null || getItemMethod.DeclaringType is null)
+                    {
+                        return null;
+                    }
+
+                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(getItemMethod);
+                    if (parameters is not { Length: 1 } || parameters[0].ParameterType != typeof(int))
+                    {
+                        return null;
+                    }
+
+                    ParameterExpression col = Expression.Parameter(typeof(object), "col");
+                    ParameterExpression idx = Expression.Parameter(typeof(int), "idx");
+                    MethodCallExpression call = Expression.Call(Expression.Convert(col, getItemMethod.DeclaringType), getItemMethod, idx);
+                    return Expression.Lambda<Func<object, int, object?>>(Expression.Convert(call, typeof(object)), col, idx).Compile();
+                }
+                catch
+                {
+                    return null;
+                }
+            }
+
+            public static Action<object, object?>? BuildCollectionAdd(MethodInfo? addMethod)
+            {
+                try
+                {
+                    if (addMethod is null || addMethod.DeclaringType is null)
+                    {
+                        return null;
+                    }
+
+                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(addMethod);
+                    if (parameters is not { Length: 1 })
+                    {
+                        return null;
+                    }
+
+                    ParameterExpression col = Expression.Parameter(typeof(object), "col");
+                    ParameterExpression item = Expression.Parameter(typeof(object), "item");
+                    MethodCallExpression call = Expression.Call(
+                        Expression.Convert(col, addMethod.DeclaringType),
+                        addMethod,
+                        Expression.Convert(item, parameters[0].ParameterType));
+                    return Expression.Lambda<Action<object, object?>>(Expression.Block(typeof(void), call), col, item).Compile();
+                }
+                catch
+                {
+                    return null;
+                }
+            }
+
+            public static Action<object>? BuildCollectionClear(MethodInfo? clearMethod)
+            {
+                try
+                {
+                    if (clearMethod is null || clearMethod.DeclaringType is null)
+                    {
+                        return null;
+                    }
+
+                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(clearMethod);
+                    if (parameters is not { Length: 0 })
+                    {
+                        return null;
+                    }
+
+                    ParameterExpression col = Expression.Parameter(typeof(object), "col");
+                    MethodCallExpression call = Expression.Call(Expression.Convert(col, clearMethod.DeclaringType), clearMethod);
+                    return Expression.Lambda<Action<object>>(Expression.Block(typeof(void), call), col).Compile();
+                }
+                catch
+                {
+                    return null;
+                }
+            }
         }
 
         private sealed class AreaInjectorMetadata
         {
             public ConstructorInfo? LayerCtor { get; init; }
             public Func<object, object?>? FastLayerCtor { get; init; }
+            public Action<object, double>? FastAreaBpmSetter { get; init; }
+            public Action<object, object?>? FastLengthSetter { get; init; }
+            public Action<object, object?>? FastTargetLayerSetter { get; init; }
+            public Func<object, object?>? FastNotesGetter { get; init; }
             public MethodInfo? NotesAddMethod { get; set; }
+            public Action<object, object?>? NotesFastAdd { get; set; }
         }
 
         private sealed class BeatInfoInjectorMetadata

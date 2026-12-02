@@ -36,17 +36,13 @@ STARGAZER의 게임 타입은 대부분 `Il2Cpp...` 네임스페이스 아래의
 
 위치: `TrackSelectorReflectionSupport.cs`
 
-`CastToConcreteTrackData(object track, Type targetType)`는 트랙 객체에서 `Pointer` 또는 `m_CachedPtr`을 읽고, 대상 타입에 `IntPtr` 생성자가 있으면 그 포인터로 새 래퍼를 만듭니다.
-
-중요한 점은 새 게임 객체를 생성하는 것이 아니라는 것입니다. 같은 IL2CPP 네이티브 객체를 가리키는 다른 C# 래퍼를 만드는 쪽에 가깝습니다.
+`CastToConcreteTrackData(object track, Type targetType)`는 `CastToType(track, targetType)`에 위임하여 안전하게 concrete wrapper로 변환합니다.
 
 처리 순서:
 
-1. 원본 객체에서 `Pointer` 또는 `m_CachedPtr` 값을 찾습니다.
-2. 값이 없거나 `IntPtr.Zero`이면 실패로 보고 `null`을 반환합니다.
-3. 대상 타입에서 `Constructor(IntPtr)`를 찾습니다.
-4. 생성자가 있으면 `ctor.Invoke(new object[] { ptr })`로 래퍼를 만듭니다.
-5. 예외가 나면 verbose logging이 켜진 경우 경고 로그를 남기고 `null`을 반환합니다.
+1. 이미 `targetType`에 할당 가능하면 원본을 그대로 반환합니다.
+2. IL2CPP `TryCast<T>()`를 우선 시도하고, `TryCast<T>()` 메서드가 없는 경우에만 네이티브 포인터 기반 `(IntPtr)` 생성자로 폴백합니다.
+3. 변환할 수 없거나 예외가 나면 verbose logging이 켜진 경우 경고를 남기고 `null`을 반환합니다.
 
 이 함수는 트랙 목록 덤프, 메타데이터 수정, 트랙 복제 전 concrete type 확보에 사용됩니다.
 
@@ -84,13 +80,15 @@ STARGAZER의 게임 타입은 대부분 `Il2Cpp...` 네임스페이스 아래의
 
 `CloneIl2CppObject`는 `InstantiateIl2CppObject(type)`로 새 IL2CPP 래퍼 객체를 만들고, `CopyFieldsAndProperties`로 쓰기 가능한 멤버를 복사합니다.
 
-복사에서 제외되는 대표 멤버:
+복사에서 제외되는 대표 멤버(`IsIl2CppInternalMember`):
 
+- 기반 선언 타입(`Il2CppObjectBase`, `Il2CppSystem.Object`, `System.Object`) 소속 멤버 전체
 - `Pointer`
 - `m_CachedPtr`
 - `pooledPtr`
 - `isWrapped`
 - `ObjectClass`
+- `WasCollected`
 
 이 값들은 IL2CPP 객체의 내부 identity와 수명 관리에 관여합니다. 원본에서 새 객체로 그대로 복사하면 두 래퍼가 같은 네이티브 객체처럼 보이거나, 잘못된 수명 상태를 갖게 될 수 있습니다.
 
@@ -124,7 +122,7 @@ BMS 차트 주입의 1차 경로(컴파일러 생성 람다 `_Load_b__5_0` Postf
 
 1. `INNER_PatternLoader.Load` Prefix에서 로더 인스턴스의 `onCompleted`(`Il2CppSystem.Action<Pattern>`, 이름 변경 시 타입 기반 유일 멤버 폴백)를 읽습니다.
 2. 관리 람다(`Action<Pattern>`)가 먼저 `ProbeNoteArrayMembers(pattern, "PatternLoader.DualWrapper")`를 실행한 뒤 원래 `origAction.Invoke(pattern)`를 호출하도록 감싸고, 이를 `Il2CppSystem.Action<Pattern>`으로 암시적 변환해 `onCompleted`에 다시 넣습니다.
-3. `WrappedPatternLoaders[loaderPtr] = wrapper.Pointer`로 기록해 두어 이미 감싼 로더를 중복 래핑하지 않으며, 우리가 만든 래퍼 포인터는 `OwnPatternLoaderWrappers`에도 보관해 로더 재사용 시에도 재래핑을 막습니다. 1차 람다 Postfix와 2차 이중래퍼가 모두 실행될 때는 `Pattern`의 네이티브 포인터(`LastProbedPatternPtr`)로 중복 차트 주입을 차단합니다.
+3. `WrappedPatternLoaders[loaderPtr] = wrapper.Pointer`로 기록해 두어 이미 감싼 로더를 중복 래핑하지 않으며, 우리가 만든 래퍼 포인터는 `OwnPatternLoaderWrappers`(`WeakReference<object>`)에도 보관해 로더 재사용 시에도 재래핑을 막고 현재 플레이 래퍼만 `_activePatternLoaderWrapper`로 강참조해 씬 그래프 누수를 방지합니다(로더 재사용 시 기존 래퍼를 `_activePatternLoaderWrapper`로 재연결). 1차 람다 Postfix와 2차 이중래퍼가 모두 실행될 때는 `Pattern`의 네이티브 포인터(`LastProbedPatternPtr`)로 중복 차트 주입을 차단합니다.
 
 참고로 `CustomBgmSupport.cs`에서 `UnityWebRequest.downloadHandler`를 꺼낼 때도 C# `as DownloadHandlerAudioClip`은 기반 IL2CPP 래퍼에서 항상 `null`이 되므로 `www.downloadHandler?.TryCast<DownloadHandlerAudioClip>()`을 사용합니다.
 
