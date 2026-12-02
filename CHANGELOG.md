@@ -2,6 +2,26 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.13] - 2026-12-02
+1차(v1.2.13) 전수 감사: `BmsChart` 파서 정확성·지시어 방어, `SafeTextReader` 스트리밍/UTF-32 안정성, `GameVersionLogic`/`HookHealth` 지문·Steam 빌드·핵심 기능 감지 강화, `CustomConfig`/`CustomAlbum`/`CustomTrackInfo` 다국어·설정 경계 보강입니다.
+
+- **BMS 파서 무결성·지시어 방어 (`BmsChart`)**:
+  - `#WAVVOL`/`#WAVPAN` 등 비-파일 지시어 및 파일명 없는 `#WAV` 줄이 3자리 확장 모드로 오판되는 문제를 차단하고, `#BPM<id>` ID 검증으로 `#BPMMAX` 등이 채널 `08` 폭 판정을 깨뜨리지 않도록 수정했다.
+  - 다중 `#LNOBJ` 선언 지원, `ApplyLnObjConversion`의 동률 박자 결정적 정렬(분수 교차곱 + 원본 인덱스) 및 고아 `#WAV HoldEnd` 정규화를 추가했다.
+  - LN 채널(`51~59`/`61~69`) 정렬을 정확한 `long` 분수 교차곱으로 바꾸고 홀수 말단 노트를 일반 노트로 정리하며 경고하도록 수정했다.
+  - `#RANDOM`/`#IF` 흐름 제어 감지 경고 추가, 미매핑 채널(`17`/`27`/`57`/`67`) 제외, `TryGetOrParse`의 `(LastWriteUtc, FileLength)` 캐시 및 실패 시 stale 캐시 무효화/중복 `stat` 제거, `ToFraction` `int` 오버플로 가드를 적용했다.
+- **인코딩·스트리밍 안정성 (`SafeTextReader`)**:
+  - UTF-32 BE BOM(`00 00 FE FF`) 지원 추가, `DetectStreamEncoding`에서 tail 트림 후 `validateLen <= firstNonAscii` 시 거짓 UTF-8 판정 방지, `DetectFileEncoding` 단일 `FileStream` 개방 전환.
+  - `EnumerateLines`에서 `MaxTextFileBytes`·인코딩 판별을 우회하던 `File.ReadLines` 폴백을 제거하고 `TryReadNextLine`으로 중도 I/O 예외를 격리했다.
+- **버전 감지 & 훅 헬스 강화 (`GameVersionLogic` / `HookHealth` / `InvocationPatches`)**:
+  - 손상된 `v2|ga=none|...` 지문을 `FirstRun`으로 복구하고, `ShouldWriteFingerprint` 추출로 `GameAssembly.dll` 변경 + `global-metadata.dat` 미발견 시 경고가 매 실행 무한 반복되던 문제를 수정했다.
+  - `SteamStateFlagUpdatePendingMask`에 `UpdateRunning(256)`·`Downloading(1048576)`·`Staging(2097152)`·`Committing(4194304)` 비트를 추가하고 `TryReadAcfValue`에 줄 시작 앵커 및 정규식 타임아웃을 적용했다.
+  - `CheckSteamBuild`의 `SteamBuildState.Unknown` 경고 추가 및 `CriticalFeatures`에 `HookHealth.InvocationPrefixFeature`(`"공용 훅(Prefix)"`)를 등록했다.
+- **설정·앨범·메타데이터 보강 (`CustomConfig` / `CustomAlbum` / `CustomAlbumRegistry` / `CustomTrackInfo`)**:
+  - `CustomConfig`: UTF-32 LE/BE 개행 검사 및 이어쓰기 인코딩 지원, 전각 구분자(`：` / `＝`)·인라인 `#` 주석 제거, `AttachLogger` null 가드, `NoteSway`/`NoteSpeedChaos` 상한 클램프 및 음수 경고, 최초 생성 시 불필요한 디스크 재파싱 생략.
+  - `CustomAlbum` / `CustomAlbumRegistry` / `CustomTrackInfo`: 폴더 경로 말단 구분자 정규화, 동일 난이도 중복 `.bms` 경고, 미존재/스캔 오류 시 영구 빈 캐시 방지 + `InvalidateCache()` 추가, 한국어(`코스믹`/`스텔라`/`보이드`)·번체(`恆星`/`虛空`) 난이도 키 추가.
+- **검증**: Release 빌드, 단위 테스트(신규 테스트 포함), `tools/bodycheck`(자체 검사·게임 인터롭 포함) 통과 (인게임 실기 플레이 검증은 미확인).
+
 ## [1.2.12] - 2026-12-01
 v1.2.11 이후 3차 전수 감사: 사운드/자켓/파일스탬프/노트 연출/난이도 UI 런타임 안정성 및 캐시 최적화, 빌드·릴리즈·리버스 엔지니어링 스크립트·CI 하드닝, 사용자 문서 정합성 완성입니다.
 

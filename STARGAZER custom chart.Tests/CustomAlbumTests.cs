@@ -121,5 +121,20 @@ namespace STARGAZER_custom_chart.Tests
             Assert.NotNull(album);
             Assert.Equal(1, System.Linq.Enumerable.Count(album!.Warnings, w => w.Contains("상한")));
         }
+
+        [Fact]
+        public void TryLoad_NormalizesTrailingDirectorySeparator_AndWarnsDuplicateLevelBms()
+        {
+            File.WriteAllText(Path.Combine(_tempDir, "a_cosmic.bms"), "#BPM 120");
+            File.WriteAllText(Path.Combine(_tempDir, "b_cosmic.bms"), "#BPM 130");
+            File.WriteAllText(Path.Combine(_tempDir, "music.ogg"), "dummy");
+
+            string withSlash = _tempDir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            CustomAlbum? album = CustomAlbum.TryLoad(withSlash);
+
+            Assert.NotNull(album);
+            Assert.False(album!.DirectoryPath.EndsWith(Path.DirectorySeparatorChar));
+            Assert.Contains(album.Warnings, w => w.Contains("cosmic 난이도 .bms 파일이 2개"));
+        }
     }
 }

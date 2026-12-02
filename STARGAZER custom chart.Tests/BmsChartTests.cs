@@ -463,5 +463,114 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Null(BmsChart.TryGetOrParse(string.Empty));
             Assert.Null(BmsChart.TryGetOrParse("bad\0path.bms"));
         }
+
+        [Fact]
+        public void TryParse_WavExtensionDirectivesAndBpmMax_DoNotFlipExtendedMode()
+        {
+            string path = WriteBms("wavvol_bpmmax.bms", string.Join("\n",
+                "#BPM 140",
+                "#BPM01 180",
+                "#BPMMAX 220",
+                "#WAV01 tap.wav",
+                "#WAVVOL 01 80",
+                "#WAVPAN 01 0",
+                "#WAVCMD 00 01 60",
+                "#WAVBAR",
+                "#00008:0100",
+                "#00016:0100"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Single(chart!.Measures);
+            Assert.Single(chart.Measures[0].Notes);
+            Assert.Equal("01", chart.Measures[0].Notes[0].SoundId);
+            Assert.Equal(180.0, chart.Measures[0].Bpm);
+        }
+
+        [Fact]
+        public void TryParse_MultipleLnObj_AndUnpairedLnChannelAndRandom_WorkWithWarnings()
+        {
+            string path = WriteBms("multi_lnobj_unpaired.bms", string.Join("\n",
+                "#BPM 150",
+                "#RANDOM 2",
+                "#IF 1",
+                "#WAV01 a.wav",
+                "#WAV02 b.wav",
+                "#WAV03 c.wav",
+                "#LNOBJ 02",
+                "#LNOBJ 03",
+                "#00011:01020103",
+                "#00052:01",
+                "#ENDIF"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            var ch11 = chart!.Measures[0].Notes.Where(n => n.Channel == 11).ToList();
+            Assert.Equal(4, ch11.Count);
+            Assert.Equal(BmsNoteKind.HoldStart, ch11[0].Kind);
+            Assert.Equal(BmsNoteKind.HoldEnd, ch11[1].Kind);
+            Assert.Equal(BmsNoteKind.HoldStart, ch11[2].Kind);
+            Assert.Equal(BmsNoteKind.HoldEnd, ch11[3].Kind);
+
+            // 홀수 개 LN 채널 노트는 마지막 홀드 시작이 일반 노트로 내려가고 경고가 남는다.
+            var ch12 = chart.Measures[0].Notes.Where(n => n.Channel == 12).ToList();
+            Assert.Single(ch12);
+            Assert.Equal(BmsNoteKind.Normal, ch12[0].Kind);
+            Assert.Contains(chart.Warnings, w => w.Contains("홀수"));
+            Assert.Contains(chart.Warnings, w => w.Contains("#RANDOM"));
+        }
+
+        [Fact]
+        public void TryParse_SimultaneousBeatLnObj_PreservesInsertionOrder()
+        {
+            string path = WriteBms("simultaneous_lnobj.bms", string.Join("\n",
+                "#BPM 140",
+                "#WAV01 normal.wav",
+                "#WAV02 end.wav",
+                "#LNOBJ 02",
+                "#00016:0100",
+                "#00016:0200"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            var notes = chart!.Measures[0].Notes;
+            Assert.Equal(2, notes.Count);
+            Assert.Equal(BmsNoteKind.HoldStart, notes[0].Kind);
+            Assert.Equal(BmsNoteKind.HoldEnd, notes[1].Kind);
+        }
+
+        [Fact]
+        public void TryParse_ExcludesUnmappedChannels17And27_FromMeasures()
+        {
+            string path = WriteBms("unmapped_17_27.bms", string.Join("\n",
+                "#BPM 140",
+                "#WAV01 a.wav",
+                "#00016:01",
+                "#01017:01",
+                "#01027:01"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Single(chart!.Measures);
+        }
+
+        [Fact]
+        public void TryGetOrParse_InvalidatesStaleCacheWhenReplacedWithOversizedFile()
+        {
+            string path = WriteBms("shrink_oversize.bms", "#BPM 140\n#WAV01 a.wav\n#00016:01");
+            BmsChart? first = BmsChart.TryGetOrParse(path);
+            Assert.NotNull(first);
+
+            using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write))
+            {
+                stream.SetLength(SafeTextReader.MaxTextFileBytes + 1);
+            }
+
+            Assert.Null(BmsChart.TryGetOrParse(path));
+        }
     }
 }
