@@ -375,9 +375,9 @@ namespace STARGAZER_custom_chart
             // 다른 컬렉션 컨테이너로 바뀐 경우, 원소 타입 T가 같은 유일 컬렉션 멤버로 한 단계 더 폴백한다.
             if (nonBackingMatches.Count == 0
                 && backingMatches.Count == 0
-                && TryExtractListElementShortName(expectedTypeShortName, out string elementShortName))
+                && PatchResolutionLogic.TryExtractListElementShortName(expectedTypeShortName, out string elementShortName))
             {
-                CollectTypeMatches(type, pType => MatchesCollectionElementShortName(pType, elementShortName), nonBackingMatches, backingMatches);
+                CollectTypeMatches(type, pType => PatchResolutionLogic.MatchesCollectionElementShortName(pType, elementShortName), nonBackingMatches, backingMatches);
             }
 
             List<(string Name, MemberAccessor Accessor)> candidates = nonBackingMatches.Count > 0 ? nonBackingMatches : backingMatches;
@@ -463,57 +463,29 @@ namespace STARGAZER_custom_chart
             nonBackingMatches.AddRange(nonBackingFields);
         }
 
-        private static bool TryExtractListElementShortName(string expectedTypeShortName, out string elementShortName)
-        {
-            if (expectedTypeShortName.StartsWith("List<", StringComparison.OrdinalIgnoreCase)
-                && expectedTypeShortName.EndsWith(">", StringComparison.Ordinal)
-                && expectedTypeShortName.Length > 6)
-            {
-                elementShortName = expectedTypeShortName.Substring(5, expectedTypeShortName.Length - 6).Trim();
-                return elementShortName.Length > 0;
-            }
-
-            elementShortName = string.Empty;
-            return false;
-        }
-
-        private static bool MatchesCollectionElementShortName(Type memberType, string elementShortName)
-        {
-            if (memberType.IsArray)
-            {
-                Type? elem = memberType.GetElementType();
-                return elem is not null && MatchesShortTypeName(elem, elementShortName, matchGenericArgs: false);
-            }
-
-            if (!memberType.IsGenericType)
-            {
-                return false;
-            }
-
-            Type[] args = memberType.GetGenericArguments();
-            if (args.Length != 1)
-            {
-                return false;
-            }
-
-            string containerName = StripGenericArity(memberType.Name);
-            bool isCollectionContainer = containerName.IndexOf("List", StringComparison.OrdinalIgnoreCase) >= 0
-                || containerName.IndexOf("Array", StringComparison.OrdinalIgnoreCase) >= 0
-                || containerName.IndexOf("Collection", StringComparison.OrdinalIgnoreCase) >= 0
-                || containerName.IndexOf("Enumerable", StringComparison.OrdinalIgnoreCase) >= 0;
-
-            return isCollectionContainer && MatchesShortTypeName(args[0], elementShortName, matchGenericArgs: false);
-        }
-
         private static void AddDistinctCaseInsensitiveMatch(
             List<(string Name, MemberAccessor Accessor)> list,
             string name,
             MemberAccessor accessor)
         {
+            string stem = PatchResolutionLogic.NormalizeMemberStem(name);
+            bool incomingHasPrefix = PatchResolutionLogic.HasBackingPrefix(name);
+
             for (int i = 0; i < list.Count; i++)
             {
                 if (string.Equals(list[i].Name, name, StringComparison.OrdinalIgnoreCase))
                 {
+                    return;
+                }
+
+                // Il2CppInterop이 _foo / m_foo 와 Foo 프로퍼티를 함께 노출할 때 거짓 모호성으로 실패하지 않게
+                // 비접두(Foo) 멤버를 우선하고 접두 백킹 쌍을 접는다.
+                if (string.Equals(PatchResolutionLogic.NormalizeMemberStem(list[i].Name), stem, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!incomingHasPrefix && PatchResolutionLogic.HasBackingPrefix(list[i].Name))
+                    {
+                        list[i] = (name, accessor);
+                    }
                     return;
                 }
             }
@@ -521,52 +493,14 @@ namespace STARGAZER_custom_chart
             list.Add((name, accessor));
         }
 
-        private static bool IsCompilerBackingMember(string name)
-        {
-            return name.EndsWith("k__BackingField", StringComparison.Ordinal)
-                || name.StartsWith("<", StringComparison.Ordinal);
-        }
+        private static bool IsCompilerBackingMember(string name) => PatchResolutionLogic.IsCompilerBackingMember(name);
 
-        private static bool MatchesShortTypeName(Type memberType, string expectedTypeShortName, bool matchGenericArgs)
-        {
-            string actual = matchGenericArgs
-                ? FormatShortTypeName(memberType)
-                : StripGenericArity(memberType.Name);
-            return string.Equals(actual, expectedTypeShortName, StringComparison.OrdinalIgnoreCase);
-        }
+        private static bool MatchesShortTypeName(Type memberType, string expectedTypeShortName, bool matchGenericArgs) =>
+            PatchResolutionLogic.MatchesShortTypeName(memberType, expectedTypeShortName, matchGenericArgs);
 
-        private static string FormatShortTypeName(Type type)
-        {
-            if (type.IsByRef || type.IsPointer)
-            {
-                Type? element = type.GetElementType();
-                if (element is not null)
-                {
-                    return FormatShortTypeName(element);
-                }
-            }
+        private static string FormatShortTypeName(Type type) => PatchResolutionLogic.FormatShortTypeName(type);
 
-            string baseName = StripGenericArity(type.Name);
-            if (!type.IsGenericType)
-            {
-                return baseName;
-            }
-
-            Type[] args = type.GetGenericArguments();
-            if (args.Length == 0)
-            {
-                return baseName;
-            }
-
-            string formattedArgs = string.Join(",", args.Select(FormatShortTypeName));
-            return $"{baseName}<{formattedArgs}>";
-        }
-
-        private static string StripGenericArity(string typeName)
-        {
-            int tick = typeName.IndexOf('`');
-            return tick < 0 ? typeName : typeName.Substring(0, tick);
-        }
+        private static string StripGenericArity(string typeName) => PatchResolutionLogic.StripGenericArity(typeName);
 
         // candidates는 밑줄 없는 소문자(예: "displayname")로 넘긴다.
         // exact면 정규화한 이름이 후보와 완전히 같아야 하고, 아니면 포함만 해도 된다.

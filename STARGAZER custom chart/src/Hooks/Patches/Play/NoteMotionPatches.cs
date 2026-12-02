@@ -50,7 +50,20 @@ namespace STARGAZER_custom_chart
                     return false;
                 }
 
-                return true;
+                // Postfix(object? __instance, float __0)가 파라미터 0을 float로 받으므로,
+                // 개수 일치 폴백이 float가 아닌 메서드를 물고 들어오면 PatchAll이 중단될 수 있다.
+                for (int i = ResolvedTargets.Count - 1; i >= 0; i--)
+                {
+                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(ResolvedTargets[i]);
+                    if (parameters is not { Length: 1 } || parameters[0].ParameterType != typeof(float))
+                    {
+                        MelonLogger.Warning($"[NoteMotion] {ResolvedTargets[i].DeclaringType?.FullName}.{ResolvedTargets[i].Name} 첫 파라미터가 Single(float)이 아니므로 제외합니다.");
+                        ResolvedTargets.RemoveAt(i);
+                    }
+                }
+
+                HookHealth.Report("노트 연출", ResolvedTargets.Count, specs.Length);
+                return ResolvedTargets.Count > 0;
             }
 
             [ThreadStatic]

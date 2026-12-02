@@ -51,13 +51,9 @@ namespace STARGAZER_custom_chart
                             if (obj is not null)
                             {
                                 LogInstantiateStrategyOnce(type, "ScriptableObject.CreateInstance(Il2CppSystem.Type)");
+                                Il2CppSystem.Type capturedIl2CppType = il2CppType;
                                 InstantiatorCache.TryAdd(type, () =>
-                                {
-                                    Il2CppSystem.Type? cachedIl2CppType = Il2CppInterop.Runtime.Il2CppType.From(type, throwOnFailure: false);
-                                    return cachedIl2CppType is null
-                                        ? null
-                                        : ScriptableObjectCreateInstanceIl2CppMethod.Invoke(null, new object[] { cachedIl2CppType });
-                                });
+                                    ScriptableObjectCreateInstanceIl2CppMethod.Invoke(null, new object[] { capturedIl2CppType }));
                                 return obj;
                             }
                         }
@@ -123,7 +119,7 @@ namespace STARGAZER_custom_chart
             // 시도 4: 디버깅용 생성자 출력
             try
             {
-                ConstructorInfo[] ctors = type.GetConstructors(InstanceMemberFlags);
+                ConstructorInfo[] ctors = PatchResolutionLogic.SafeGetConstructors(type, InstanceMemberFlags);
                 MelonLogger.Msg($"[Instantiate] Available constructors for {type.FullName}: {ctors.Length}");
                 foreach (ConstructorInfo ctor in ctors)
                 {
