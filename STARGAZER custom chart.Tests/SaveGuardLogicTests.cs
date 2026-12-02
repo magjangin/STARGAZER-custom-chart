@@ -84,6 +84,8 @@ namespace STARGAZER_custom_chart.Tests
         [InlineData("PlayScene", true)]
         [InlineData("ResultClear", true)]
         [InlineData("ResultFail", true)]
+        [InlineData("Loading", true)]
+        [InlineData("SceneTransition", true)]
         [InlineData("Playlist", false)]
         [InlineData("ReplayViewer", false)]
         [InlineData("DisplaySettings", false)]
@@ -97,6 +99,29 @@ namespace STARGAZER_custom_chart.Tests
         public void ShouldPreservePlaySession_PreservesPlayAndResultScenesOnly(string? sceneName, bool expected)
         {
             Assert.Equal(expected, SaveGuardLogic.ShouldPreservePlaySession(sceneName));
+        }
+
+        [Theory]
+        [InlineData("Title", true)]
+        [InlineData("MainMenu", true)]
+        [InlineData("ModeSelect", true)]
+        [InlineData("EnterTravel", true)]
+        [InlineData("Play", false)]
+        [InlineData("ResultClear", false)]
+        [InlineData(null, false)]
+        public void ShouldClearLevelSelectorAlbum_ClearsOnMenuAndModeReturnScenes(string? sceneName, bool expected)
+        {
+            Assert.Equal(expected, SaveGuardLogic.ShouldClearLevelSelectorAlbum(sceneName));
+        }
+
+        [Fact]
+        public void ShouldApplyAllPerfect_MatchesSaveGuardPolicy()
+        {
+            Assert.False(SaveGuardLogic.ShouldApplyAllPerfect(false, true, true, true));
+            Assert.False(SaveGuardLogic.ShouldApplyAllPerfect(true, true, false, false));
+            Assert.False(SaveGuardLogic.ShouldApplyAllPerfect(true, true, true, false));
+            Assert.True(SaveGuardLogic.ShouldApplyAllPerfect(true, true, true, true));
+            Assert.True(SaveGuardLogic.ShouldApplyAllPerfect(true, false, false, false));
         }
     }
 }

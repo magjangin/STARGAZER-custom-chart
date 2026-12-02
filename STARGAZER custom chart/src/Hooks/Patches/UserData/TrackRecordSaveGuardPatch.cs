@@ -38,9 +38,9 @@ namespace STARGAZER_custom_chart
                 string activeAlbumName = activeAlbum?.Name ?? "<unknown>";
                 try
                 {
-                    object? result = __args is { Length: > 0 } ? __args[0] : null;
-                    object? playData = result is null ? null : TryGetMemberByType(result, "TravelArgs", "PlayData", "playData");
-                    object? playTrack = playData is null ? null : TryGetMemberByType(playData, "ITrackData", "PlayTrack", "playTrack");
+                    object? result = UnwrapAliveIl2Cpp(__args is { Length: > 0 } ? __args[0] : null);
+                    object? playData = UnwrapAliveIl2Cpp(result is null ? null : TryGetMemberByType(result, "TravelArgs", "PlayData", "playData"));
+                    object? playTrack = UnwrapAliveIl2Cpp(playData is null ? null : TryGetMemberByType(playData, "ITrackData", "PlayTrack", "playTrack"));
                     CustomAlbum? album = playTrack is null ? null : TryGetAlbumForTrack(playTrack);
 
                     SaveGuardDecision decision = SaveGuardLogic.Evaluate(
@@ -84,27 +84,34 @@ namespace STARGAZER_custom_chart
                 }
                 catch (Exception ex)
                 {
-                    if (isCustomPlayActive)
-                    {
-                        MelonLogger.Warning($"[SaveGuard] 저장 차단 판정 중 예외가 발생했지만 커스텀 곡({activeAlbumName}) 플레이 중이므로 기록 보호를 위해 방어적으로 저장을 차단합니다: {ex.GetType().Name}: {ex.Message}");
-                        return false;
-                    }
+                    SaveGuardDecision fallbackDecision = SaveGuardLogic.Evaluate(
+                        hasResult: false,
+                        hasPlayTrack: false,
+                        isCustomTrack: false,
+                        isCustomPlayActive: isCustomPlayActive,
+                        allPerfectEnabled: CustomConfig.AllPerfect,
+                        allPerfectCustomOnly: CustomConfig.AllPerfectCustomOnly,
+                        autoPlayEnabled: CustomConfig.AutoPlay);
 
-                    if (CustomConfig.AllPerfect && !CustomConfig.AllPerfectCustomOnly)
+                    if (fallbackDecision != SaveGuardDecision.Allow)
                     {
-                        MelonLogger.Warning($"[SaveGuard] 저장 차단 판정 중 예외가 발생했지만 공식 곡 AllPerfect가 활성 상태라 기록 저장을 막습니다: {ex.GetType().Name}: {ex.Message}");
-                        return false;
-                    }
-
-                    if (CustomConfig.AutoPlay)
-                    {
-                        MelonLogger.Warning($"[SaveGuard] 저장 차단 판정 중 예외가 발생했지만 autoplay=true라 자동 연주 결과 저장을 막습니다: {ex.GetType().Name}: {ex.Message}");
+                        MelonLogger.Warning($"[SaveGuard] 저장 차단 판정 중 예외가 발생해 방어적으로 차단({fallbackDecision}, album={activeAlbumName})합니다: {ex.GetType().Name}: {ex.Message}");
                         return false;
                     }
 
                     MelonLogger.Warning($"[SaveGuard] 저장 차단 판정 실패, 원본 동작을 따릅니다: {ex.GetType().Name}: {ex.Message}");
                     return true;
                 }
+            }
+
+            private static object? UnwrapAliveIl2Cpp(object? value)
+            {
+                if (value is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase il2cpp && il2cpp.Pointer == IntPtr.Zero)
+                {
+                    return null;
+                }
+
+                return value;
             }
         }
     }

@@ -17,6 +17,7 @@ namespace STARGAZER_custom_chart
     {
         // Play 씬에서 결과 씬(ResultClear / ResultFail)으로 넘어가는 순간에도 SaveTrackRecord와
         // Result 화면 난이도 표시가 돌므로 Result 씬까지는 플레이 세션 상태를 유지한다.
+        // Loading/Transition 씬이 중간에 껴도 세션이 끊기지 않게 유지하고,
         // Playlist/Replay/Display/HowToPlay 같은 비플레이 UI 씬 오탐은 제외한다.
         internal static bool ShouldPreservePlaySession(string? sceneName)
         {
@@ -34,7 +35,32 @@ namespace STARGAZER_custom_chart
             }
 
             return sceneName.IndexOf("Play", StringComparison.OrdinalIgnoreCase) >= 0
-                || sceneName.IndexOf("Result", StringComparison.OrdinalIgnoreCase) >= 0;
+                || sceneName.IndexOf("Result", StringComparison.OrdinalIgnoreCase) >= 0
+                || sceneName.IndexOf("Loading", StringComparison.OrdinalIgnoreCase) >= 0
+                || sceneName.IndexOf("Transition", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        internal static bool ShouldClearLevelSelectorAlbum(string? sceneName)
+        {
+            if (string.IsNullOrEmpty(sceneName))
+            {
+                return false;
+            }
+
+            return sceneName.IndexOf("Title", StringComparison.OrdinalIgnoreCase) >= 0
+                || sceneName.IndexOf("Main", StringComparison.OrdinalIgnoreCase) >= 0
+                || sceneName.IndexOf("ModeSelect", StringComparison.OrdinalIgnoreCase) >= 0
+                || sceneName.IndexOf("EnterTravel", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        internal static bool ShouldApplyAllPerfect(
+            bool allPerfectEnabled,
+            bool allPerfectCustomOnly,
+            bool isCustomPlayActive,
+            bool hasActiveAlbum)
+        {
+            return allPerfectEnabled
+                && (!allPerfectCustomOnly || (isCustomPlayActive && hasActiveAlbum));
         }
 
         internal static SaveGuardDecision Evaluate(

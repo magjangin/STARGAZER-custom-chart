@@ -71,11 +71,12 @@
 - 4개 훅 핸들러는 파라미터 이름(`judgeTiming`, `result`, `te`, `t`) 대신 Harmony **위치 기반 바인딩(`__0`, `__2`)**을 사용하여 파라미터 이름 변경이나 메타데이터 스트립에 영향을 받지 않습니다.
 - ⚠️ `FromTimeDiffernce`/`TryJudgeHead`는 `JudgementExtension`의 **인스턴스 메서드**입니다(`dump.cs`: `private EJudgements FromTimeDiffernce(...)`, `public bool TryJudgeHead(...)`). 탐색 플래그는 `JudgementExtensionMethodFlags`(`Instance | Static`)를 씁니다. 2026-11-19 리팩터에서 `Static`만 넘겨 두 훅이 조용히 빠졌고(`[Health] 올 퍼펙트 판정: 일부 (2/4)`), 같은 날 실기 로그로 발견해 복구했습니다. 핸들러는 `__result`와 위치 바인딩만 쓰므로 정적/인스턴스 어느 쪽이든 동작합니다.
 
-### 3.3 커스텀 곡 전용 필터 (`ShouldApplyAllPerfect`)
-4개 훅 핸들러는 매 호출마다 `ShouldApplyAllPerfect()`를 확인합니다:
+### 3.3 커스텀 곡 전용 필터 (`SaveGuardLogic.ShouldApplyAllPerfect`) 및 열거형 안전 검증
+4개 훅 핸들러는 매 호출마다 `SaveGuardLogic.ShouldApplyAllPerfect`를 통해 판정 적용 여부를 결정합니다:
 - `CustomConfig.AllPerfect == true`여야 동작합니다.
 - `CustomConfig.AllPerfectCustomOnly == true`(기본값)이면 `StargazerCustomChartMod.IsCustomChartPlayActive && StargazerCustomChartMod.CurrentPlayAlbum is not null`일 때만 올 퍼펙트를 적용해 공식 수록곡은 정상 판정으로 플레이할 수 있습니다.
 - `AllPerfectCustomOnly == false`로 공식 곡에도 적용할 경우 `TrackRecordSaveGuardPatch`가 공식 기록 저장을 차단합니다.
+- `Initialize` 시 `EJudgements.BLUE`의 런타임 정수 값을 1회 검증해 게임 업데이트로 열거형 순서가 밀렸을 때 잘못된 판정 값을 쓰지 않고 패치를 안전하게 비활성화합니다. 또한 이미 로드된 어셈블리에 대한 씬 전환마다의 중복 리플렉션 탐색을 어셈블리 수 변화 시에만 재시도하도록 최적화했습니다.
 
 ---
 
