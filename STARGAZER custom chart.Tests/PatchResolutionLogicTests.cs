@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Reflection;
 using Xunit;
 
@@ -364,6 +365,118 @@ namespace STARGAZER_custom_chart.Tests
 
             Assert.Null(chosen);
             Assert.Empty(candidates);
+        }
+
+        private class FakeBaseTarget
+        {
+            public void Listen(OtherArg a) { }
+        }
+
+        private sealed class FakeDerivedTarget : FakeBaseTarget
+        {
+            public new void Listen(OtherArg a) { }
+        }
+
+        private sealed class FakeDepth2Outer
+        {
+            private sealed class __c__DisplayClass1_0
+            {
+                private sealed class _Play_d__3
+                {
+                    private void _Load_b__7_0(Pattern p) { }
+                }
+            }
+        }
+
+        private interface IUnlockItem { }
+        private sealed class FakeOtherUnlock { }
+        private class FakeUnlockModuleBase
+        {
+            public bool IsUnlocked(IUnlockItem item) => false;
+        }
+        private sealed class FakeUnlockModuleDerived : FakeUnlockModuleBase
+        {
+            public new bool IsUnlocked(IUnlockItem item) => false;
+            public bool IsUnlocked(FakeOtherUnlock other) => false;
+            public bool IsUnlocked(IUnlockItem item, int mode) => false;
+        }
+        private sealed class FakeAmbiguousUnlockModule
+        {
+            public bool IsUnlocked(OtherArg a) => false;
+            public bool IsUnlocked(Pattern p) => false;
+        }
+
+        [Fact]
+        public void ScoreSignature_RejectsExtraExpectedTypeNamesBeyondParamCount()
+        {
+            MethodInfo method = typeof(FakeByRefTarget).GetMethod(nameof(FakeByRefTarget.ExactTarget))!;
+            Assert.Equal(-1, PatchResolutionLogic.ScoreSignature(method, 1, new[] { "Pattern", "Extra" }, exactTypeNames: false));
+        }
+
+        [Fact]
+        public void PickBestBySignature_PrefersDeclaredTypeOnEqualScore()
+        {
+            MethodInfo[] methods = typeof(FakeDerivedTarget).GetMethods(BindingFlags.Public | BindingFlags.Instance);
+            MethodInfo? best = PatchResolutionLogic.PickBestBySignature(
+                methods.Where(m => m.Name == "Listen"),
+                1,
+                System.Array.Empty<string>(),
+                exactTypeNames: false,
+                declaringType: typeof(FakeDerivedTarget));
+
+            Assert.NotNull(best);
+            Assert.Equal(typeof(FakeDerivedTarget), best!.DeclaringType);
+        }
+
+        [Fact]
+        public void ResolveLambdaMethod_FindsDepth2StateMachineLambda()
+        {
+            var (chosen, _) = PatchResolutionLogic.ResolveLambdaMethod(
+                typeof(FakeDepth2Outer),
+                "Load",
+                1,
+                new[] { "Pattern" });
+
+            Assert.NotNull(chosen);
+            Assert.Equal("_Load_b__7_0", chosen!.Name);
+        }
+
+        [Fact]
+        public void NormalizeMemberStem_AndCollectionMatching_WorkAsExpected()
+        {
+            Assert.Equal("player", PatchResolutionLogic.NormalizeMemberStem("_player"));
+            Assert.Equal("player", PatchResolutionLogic.NormalizeMemberStem("m_player"));
+            Assert.Equal("Player", PatchResolutionLogic.NormalizeMemberStem("Player"));
+            Assert.True(PatchResolutionLogic.MatchesCollectionElementShortName(typeof(Pattern[]), "Pattern"));
+            Assert.True(PatchResolutionLogic.MatchesCollectionElementShortName(typeof(System.Collections.Generic.List<Pattern>), "Pattern"));
+        }
+
+        [Fact]
+        public void ResolveUnlockMethodCandidate_PrefersDeclaredAndExpectedParam_AndRefusesTrueAmbiguity()
+        {
+            var (chosen, reason, ambiguous, _) = PatchResolutionLogic.ResolveUnlockMethodCandidate(
+                typeof(FakeUnlockModuleDerived),
+                "IsUnlocked",
+                typeof(bool),
+                preferredParamCount: 1,
+                expectedFirstParamShortName: "IUnlockItem");
+
+            Assert.NotNull(chosen);
+            Assert.Null(reason);
+            Assert.False(ambiguous);
+            Assert.Equal(typeof(FakeUnlockModuleDerived), chosen!.DeclaringType);
+            Assert.Equal("IUnlockItem", chosen.GetParameters()[0].ParameterType.Name);
+
+            var (ambigMethod, _, isAmbiguous, count) = PatchResolutionLogic.ResolveUnlockMethodCandidate(
+                typeof(FakeAmbiguousUnlockModule),
+                "IsUnlocked",
+                typeof(bool),
+                preferredParamCount: 1,
+                expectedFirstParamShortName: "IUnlockItem");
+
+            Assert.Null(ambigMethod);
+            Assert.True(isAmbiguous);
+            Assert.Equal(2, count);
         }
     }
 }
