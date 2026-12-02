@@ -67,8 +67,7 @@ namespace STARGAZER_custom_chart
                 int frame = CurrentNoteMotionFrame();
                 if (!NoteMotionStates.TryGetValue(note.Pointer, out NoteMotionState? state)
                     || !state.HasBase
-                    || state.LastFrame == frame
-                    || frame - state.LastFrame > 5)
+                    || state.LastFrame == frame)
                 {
                     return;
                 }
@@ -77,9 +76,15 @@ namespace STARGAZER_custom_chart
                 RectTransform? transform = state.RectTransform;
                 if (transform == null)
                 {
-                    transform = TryGetNoteRectTransform(note);
-                    state.RectTransform = transform;
-                    if (transform == null)
+                    return;
+                }
+
+                // 일시정지/히치(>5프레임 공백) 후 복귀 시에도 살아 있는 동일 RectTransform이면 BasePosition을 복원해야
+                // 가로 흔들림 오프셋이 영구 드리프트로 굳지 않는다.
+                if (frame - state.LastFrame > 5)
+                {
+                    RectTransform? liveTransform = TryGetNoteRectTransform(note);
+                    if (liveTransform == null || liveTransform.Pointer != state.TransformPtr)
                     {
                         return;
                     }
@@ -110,23 +115,38 @@ namespace STARGAZER_custom_chart
                 int frame = CurrentNoteMotionFrame();
                 IntPtr pointer = note.Pointer;
 
-                // 한동안 갱신되지 않았던 항목은 해제된 주소를 재사용한 새 노트일 수 있어 새로 만든다.
-                // (일시정지 후 복귀에도 걸리는데, 그때는 위상과 배율이 새로 뽑혀 한 번 튄다.)
-                bool isNewNote = !NoteMotionStates.TryGetValue(pointer, out NoteMotionState? known) || frame - known.LastFrame > 5;
-                if (!isNewNote && known!.LastFrame == frame)
+                bool hasKnown = NoteMotionStates.TryGetValue(pointer, out NoteMotionState? known);
+                if (hasKnown && known!.LastFrame == frame)
                 {
                     // 롱노트는 override가 base.Behaviour를 부르므로 한 프레임에 두 번 들어온다.
                     return;
                 }
 
-                // 파괴된 RectTransform에 접근하지 않도록 Unity null(== / !=)로 확인한다.
-                RectTransform? transform = !isNewNote ? known!.RectTransform : null;
+                bool hasFrameGap = hasKnown && (frame - known!.LastFrame > 5);
+                RectTransform? transform = hasKnown && known!.RectTransform != null ? known.RectTransform : null;
+                if (hasFrameGap && transform != null)
+                {
+                    RectTransform? liveTransform = TryGetNoteRectTransform(note);
+                    if (liveTransform == null || liveTransform.Pointer != known!.TransformPtr)
+                    {
+                        // 포인터가 새 노트로 재사용됨
+                        transform = liveTransform;
+                        hasKnown = false;
+                    }
+                }
+
+                bool isNewNote = !hasKnown;
                 if (transform == null)
                 {
                     transform = TryGetNoteRectTransform(note);
                     if (transform == null)
                     {
                         return;
+                    }
+
+                    if (!isNewNote && transform.Pointer != known!.TransformPtr)
+                    {
+                        isNewNote = true;
                     }
                 }
 
@@ -137,13 +157,23 @@ namespace STARGAZER_custom_chart
                 {
                     state = CreateNoteMotionState(transform);
                     state.RectTransform = transform;
+                    state.TransformPtr = transform.Pointer;
                     NoteMotionStates[pointer] = state;
                 }
                 else
                 {
                     state = known!;
                     state.RectTransform = transform;
-                    UpdateNoteVelocity(state, basePosition, deltatime);
+                    state.TransformPtr = transform.Pointer;
+                    if (hasFrameGap)
+                    {
+                        // 일시정지 복귀 첫 프레임에서는 위상/배율은 유지하되 속도 델타 계산은 건너뛴다.
+                        state.HasBase = false;
+                    }
+                    else
+                    {
+                        UpdateNoteVelocity(state, basePosition, deltatime);
+                    }
                 }
 
                 state.BasePosition = basePosition;
@@ -159,9 +189,7 @@ namespace STARGAZER_custom_chart
                 // t가 0으로 갈수록 오프셋도 0이라 어떤 배율이든 판정선에는 정확히 제때 도착한다.
                 if (state.ChaosFactor != 1f && state.HasVelocity)
                 {
-                    float scale = deltatime * (state.ChaosFactor - 1f);
-                    offsetX = state.VelocityX * scale;
-                    offsetY = state.VelocityY * scale;
+                    (offsetX, offsetY) = NoteMotionLogic.ComputeChaosOffset(state.VelocityX, state.VelocityY, deltatime, state.ChaosFactor);
                 }
 
                 if (CustomConfig.NoteSway)
@@ -206,21 +234,24 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
-            float elapsed = deltatime - state.LastDeltatime;
-            if (MathF.Abs(elapsed) < 0.0001f)
+            if (!NoteMotionLogic.TryComputeVelocitySample(
+                state.BasePosition.x,
+                state.BasePosition.y,
+                state.LastDeltatime,
+                basePosition.x,
+                basePosition.y,
+                deltatime,
+                out float velocityX,
+                out float velocityY))
             {
                 return;
             }
 
-            float velocityX = (basePosition.x - state.BasePosition.x) / elapsed;
-            float velocityY = (basePosition.y - state.BasePosition.y) / elapsed;
-
             if (state.HasVelocity)
             {
                 // 프레임 간 미세한 오차로 노트가 떨리지 않도록 완만하게 따라간다.
-                const float FollowRate = 0.25f;
-                state.VelocityX += (velocityX - state.VelocityX) * FollowRate;
-                state.VelocityY += (velocityY - state.VelocityY) * FollowRate;
+                state.VelocityX = NoteMotionLogic.SmoothVelocity(state.VelocityX, velocityX);
+                state.VelocityY = NoteMotionLogic.SmoothVelocity(state.VelocityY, velocityY);
             }
             else
             {
@@ -230,14 +261,11 @@ namespace STARGAZER_custom_chart
 
                 // 진행 축과 직각으로 흔들어야 "옆으로 흔들린다"가 된다.
                 // 세로로 내려오는 노트면 X, 가로로 흐르는 노트면 Y.
-                state.SwayOnX = MathF.Abs(velocityY) >= MathF.Abs(velocityX);
+                state.SwayOnX = NoteMotionLogic.ShouldSwayOnX(velocityX, velocityY);
                 LogNoteMotionVelocityOnce(state, basePosition, deltatime);
             }
 
-            if (MathF.Abs(velocityX) + MathF.Abs(velocityY) >= 1f)
-            {
-                StoreLaneMotion(state);
-            }
+            StoreLaneMotion(state);
         }
 
         private static NoteMotionState CreateNoteMotionState(RectTransform transform)
@@ -326,28 +354,14 @@ namespace STARGAZER_custom_chart
 
         private static float ComputeNoteSwayOffset(float phase, float deltatime)
         {
-            float amplitude = CustomConfig.NoteSwayAmplitude;
-            if (amplitude <= 0f)
-            {
-                return 0f;
-            }
-
-            float wave = MathF.Sin((NoteMotionTime() * CustomConfig.NoteSwaySpeed * 2f * MathF.PI) + phase);
-            if (!CustomConfig.NoteSwayDamping)
-            {
-                return amplitude * wave;
-            }
-
-            // deltatime = 판정선까지 남은 시간. 0에 가까워질수록 흔들림을 0으로 줄인다.
-            float dampingTime = CustomConfig.NoteSwayDampingTime;
-            if (dampingTime <= 0f)
-            {
-                return amplitude * wave;
-            }
-
-            float damping = deltatime / dampingTime;
-            damping = damping < 0f ? 0f : (damping > 1f ? 1f : damping);
-            return amplitude * wave * damping;
+            return NoteMotionLogic.ComputeSwayOffset(
+                NoteMotionTime(),
+                CustomConfig.NoteSwaySpeed,
+                phase,
+                CustomConfig.NoteSwayAmplitude,
+                CustomConfig.NoteSwayDamping,
+                CustomConfig.NoteSwayDampingTime,
+                deltatime);
         }
 
         // OnUpdate(프레임당 1회)에서 부른다. 노트 연출이 꺼져 있으면 IL2CPP 호출 없이 바로 돌아간다.
@@ -445,6 +459,7 @@ namespace STARGAZER_custom_chart
         private sealed class NoteMotionState
         {
             public RectTransform? RectTransform;
+            public IntPtr TransformPtr;
             public Vector2 BasePosition;
             public bool HasBase;
             public int LastFrame = -1;
