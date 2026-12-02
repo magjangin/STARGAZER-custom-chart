@@ -19,35 +19,71 @@ STATIC_CTOR = re.compile(r"^static\s+[\w.]+\(\)$")
 INTPTR_CTOR = re.compile(r"^public\s+[\w.]+\((?:System\.)?IntPtr\s+\w+\)$")
 
 
-def scrub(line):
-    """중괄호 개수를 셀 때 방해되는 문자열/문자 리터럴과 줄 주석을 지운다."""
+def _scrub_line(line, in_block_comment=False):
+    """중괄호 개수를 셀 때 방해되는 문자열/문자 리터럴과 주석을 지우고 블록 주석 상태를 반환한다."""
     out = []
     i = 0
     n = len(line)
     quote = None
+    verbatim = False
     while i < n:
         c = line[i]
+        if in_block_comment:
+            if c == "*" and i + 1 < n and line[i + 1] == "/":
+                in_block_comment = False
+                i += 2
+            else:
+                i += 1
+            continue
+
         if quote is None:
-            if c in '"\'':
+            if ((c == "@" and i + 1 < n and line[i + 1] == '"')
+                    or (c == "$" and i + 2 < n and line[i + 1] == "@" and line[i + 2] == '"')
+                    or (c == "@" and i + 2 < n and line[i + 1] == "$" and line[i + 2] == '"')):
+                quote = '"'
+                verbatim = True
+                i += 2 if c == "@" and line[i + 1] == '"' else 3
+                continue
+            elif c in '"\'':
                 quote = c
+                verbatim = False
             elif c == "/" and i + 1 < n and line[i + 1] == "/":
                 break
+            elif c == "/" and i + 1 < n and line[i + 1] == "*":
+                in_block_comment = True
+                i += 2
+                continue
             else:
                 out.append(c)
         else:
-            if c == "\\":
-                i += 1
-            elif c == quote:
-                quote = None
+            if verbatim:
+                if c == '"' and i + 1 < n and line[i + 1] == '"':
+                    i += 2
+                    continue
+                elif c == '"':
+                    quote = None
+                    verbatim = False
+            else:
+                if c == "\\":
+                    i += 1
+                elif c == quote:
+                    quote = None
         i += 1
-    return "".join(out)
+    return "".join(out), in_block_comment
+
+
+def scrub(line):
+    """중괄호 개수를 셀 때 방해되는 문자열/문자 리터럴과 줄 주석을 지운다."""
+    cleaned, _ = _scrub_line(line, False)
+    return cleaned
 
 
 def find_block_end(lines, open_idx):
     """`{` 줄(open_idx)에 대응하는 `}` 줄 인덱스를 찾는다."""
     depth = 0
+    in_comment = False
     for i in range(open_idx, len(lines)):
-        s = scrub(lines[i])
+        s, in_comment = _scrub_line(lines[i], in_comment)
         depth += s.count("{") - s.count("}")
         if depth == 0:
             return i
@@ -109,11 +145,13 @@ def emit_block(lines, start, end, out, depth, in_enum):
 
         cur = lines[i].strip()
 
-        if cur.endswith(";") and not decl_parts:
-            # 필드, delegate, 인터페이스 멤버 등 본문 없는 선언.
-            if not NOISE_FIELD.search(cur):
+        if cur.endswith(";"):
+            # 필드, delegate, 인터페이스 멤버 등 본문 없는 선언 (여러 줄 선언 포함).
+            full_decl = " ".join(decl_parts + [cur])
+            if not NOISE_FIELD.search(full_decl):
                 out.extend(pending)
-                out.append(tab + normalize(cur))
+                out.append(tab + normalize(full_decl))
+            decl_parts = []
             pending = []
             i += 1
             continue
@@ -138,8 +176,9 @@ def emit_block(lines, start, end, out, depth, in_enum):
             emit_block(lines, open_idx + 1, block_end, out, depth + 1, "enum" in decl.split("{")[0].split())
             out.append(tab + "}")
             out.append("")
-        elif "(" in decl:
+        elif re.search(r"\)\s*(?:where\b.*)?$", decl):
             # 메서드/생성자/연산자. 모든 타입에 동일하게 존재하는 인터롭 생성자는 버린다.
+            # (튜플 반환 프로퍼티 등 파라미터 목록이 아닌 `(` 가 포함된 선언을 오분류하지 않는다.)
             if not STATIC_CTOR.match(decl) and not INTPTR_CTOR.match(decl):
                 out.extend(pending)
                 out.append(tab + decl + ";")
@@ -164,17 +203,20 @@ def strip_file(path):
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     header = []
     body_start = 0
+    has_body = False
     for i, line in enumerate(lines):
         s = line.strip()
         if s.startswith("using ") or s.startswith("namespace "):
             header.append(s)
         elif s and not s.startswith("//"):
             body_start = i
+            has_body = True
             break
 
     out = []
-    # 최상위 타입은 emit_block이 기대하는 형태가 아니므로 가상 블록으로 감싼다.
-    emit_block(["{"] + lines[body_start:] + ["}"], 1, len(lines) - body_start + 1, out, 0, False)
+    if has_body:
+        # 최상위 타입은 emit_block이 기대하는 형태가 아니므로 가상 블록으로 감싼다.
+        emit_block(["{"] + lines[body_start:] + ["}"], 1, len(lines) - body_start + 1, out, 0, False)
 
     result = []
     for line in header:

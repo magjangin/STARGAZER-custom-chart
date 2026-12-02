@@ -39,6 +39,9 @@ if (-not (Test-Path $propsPath)) {
     @'
 <Project>
   <!-- Reference-only decompiled/raw output: do not evaluate or compile via MSBuild -->
+  <PropertyGroup>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
 </Project>
 '@ | Set-Content -Path $propsPath -Encoding UTF8
 }
@@ -58,15 +61,27 @@ foreach ($name in $targets) {
     }
 
     Write-Host "[디컴파일] $name"
-    ilspycmd --disable-updatecheck --nested-directories -p -o $rawDir -r $asmDir $dll | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        throw "ilspycmd 실패($LASTEXITCODE): $name"
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        ilspycmd --disable-updatecheck --nested-directories -p -o $rawDir -r $asmDir $dll | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            throw "ilspycmd 실패($LASTEXITCODE): $name"
+        }
+    } finally {
+        $ErrorActionPreference = $prevEap
     }
 
     Write-Host "[시그니처] $name"
-    python $stripper $rawDir $outDir
-    if ($LASTEXITCODE -ne 0) {
-        throw "strip_bodies.py 실패($LASTEXITCODE): $name"
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        python $stripper $rawDir $outDir
+        if ($LASTEXITCODE -ne 0) {
+            throw "strip_bodies.py 실패($LASTEXITCODE): $name"
+        }
+    } finally {
+        $ErrorActionPreference = $prevEap
     }
 }
 
