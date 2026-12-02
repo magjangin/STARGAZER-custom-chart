@@ -2,6 +2,22 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.17] - 2026-12-02
+### 수정 및 개선 (툴링 · 빌드 스크립트 · CI · 문서 감사 — 5차)
+- **릴리즈 스크립트 (`tools/release.ps1`):**
+  - 오프라인 dry-run 내성: `Invoke-GitQuery`로 `rev-parse`/`ls-remote` 실패 시 종료 중단 방지, `fetch` 실패 시 `ls-remote` 생략, `origin/main` 부재 가드.
+  - 태그 롤백 시 기존 로컬 태그(`$localTag`) 삭제 방지 보호 및 `-GamePath` 후행 슬래시/따옴표 정리.
+  - dry-run 중 `CHANGELOG.md` 누락 시 출력 문구 보완, `AGENTS.md`에서 MelonLoader/Unity 버전 파싱(폴백 유지), `bodycheck --self-test` 단계 추가, `notes-$tag.md` 끝 개행 보장.
+- **빌드·분석 스크립트 및 CI:**
+  - `build.bat`: `-` 또는 `/`로 시작하는 플래그를 첫 인수로 넘겨도 `CONFIG=Debug` 유지, `shift` 루프로 5개 이상 추가 인수 전달 지원, `GAME_PATH` 후행 슬래시 정리, VS 2019 경로(`Program Files (x86)`) 탐색 보완.
+  - `tools/bodycheck/Program.cs`: 중복 위치 인수 거부, `RefPack` net 폴더 해석을 `Split('.')` 기반으로 개선해 2자리 메이저 버전(.NET 10+) 대응, 주석 경로(`docs/handover/dead-ends.md`) 최신화.
+  - `scripts/strip_bodies.py`: 여러 줄 `;` 선언 누락 수정, `scrub` 내 verbatim 문자열(`@"..."`)·`/* ... */` 블록 주석 지원, 튜플 프로퍼티가 메서드로 오분류되던 버그 수정, 헤더 전용 파일 중복 출력 방지.
+  - `scripts/decompile.ps1`, `dump_il2cpp.ps1`, `disasm.ps1`, `slice.ps1`: PS 5.1 stderr 안전 실행 래퍼 적용, `Directory.Build.props`에 `<EnableDefaultItems>false</EnableDefaultItems>` 명시, `global-metadata.dat` `*_Data` 폴백 및 `python` 실행 파일 검사 추가.
+  - `.github/workflows/test.yml`: `workflow_dispatch` 트리거, `strip_bodies.py` 구문 검사(`py_compile`), csproj·`AssemblyInfo.cs`·`CHANGELOG.md` 버전 동기화 검증 추가.
+- **문서 정합성 (인게임 실기 미확인 항목 구분):**
+  - `AGENTS.md` 및 `docs/` 전반의 후킹 표(Save Guard·Note Motion 추가, UnlockAll 수동 패치/`UnlockAll=false`·자켓 `.png/.jpg/.jpeg`·`SteamStateFlagUpdatePendingMask` 명시), 빌드 안내, `dead-ends.md` 참조 경로를 최신 코드 기준으로 정비.
+  - *(주의: 1차~5차 감사 변경분의 인게임 실기 스모크 테스트는 아직 수행하지 않았으며, 로컬 Release 빌드·단위 테스트·`bodycheck`·`py_compile`·`GoldbergApplier` 빌드 기준으로 검증됨.)*
+
 ## [1.2.16] - 2026-12-02
 4차(v1.2.16) 전수 감사: BMS 주입·IL2CPP 컬렉션 열거·TrackSelector 복제 병목 대폭 개선 및 Dual-Wrapper/레이어 클리어/난이도 UI 정확성 보강입니다.
 

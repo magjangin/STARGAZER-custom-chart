@@ -7,6 +7,13 @@
 $ErrorActionPreference = "Stop"
 $Assembly = Join-Path $GameDir "GameAssembly.dll"
 $Metadata = Join-Path $GameDir "Sixtar Gate STARGAZER_Data\il2cpp_data\Metadata\global-metadata.dat"
+if (-not (Test-Path $Metadata)) {
+    $detectedMeta = Get-ChildItem -Path $GameDir -Directory -Filter "*_Data" -ErrorAction SilentlyContinue |
+        ForEach-Object { Join-Path $_.FullName "il2cpp_data\Metadata\global-metadata.dat" } |
+        Where-Object { Test-Path $_ } |
+        Select-Object -First 1
+    if ($detectedMeta) { $Metadata = $detectedMeta }
+}
 
 if (-not (Test-Path $Assembly) -or -not (Test-Path $Metadata)) {
     throw "GameAssembly.dll 또는 global-metadata.dat을 찾을 수 없습니다: $GameDir"
@@ -20,7 +27,16 @@ if (-not (Test-Path $OutputDir)) {
 }
 
 Write-Host "Running Il2CppDumper..." -ForegroundColor Cyan
-"" | & $DumperExe $Assembly $Metadata $OutputDir
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+try {
+    "" | & $DumperExe $Assembly $Metadata $OutputDir
+    if ($LASTEXITCODE -ne 0) {
+        throw "Il2CppDumper 실행 실패 (exit $LASTEXITCODE)"
+    }
+} finally {
+    $ErrorActionPreference = $prevEap
+}
 if ($LASTEXITCODE -ne 0) {
     throw "Il2CppDumper 실행 실패 (exit=$LASTEXITCODE)"
 }

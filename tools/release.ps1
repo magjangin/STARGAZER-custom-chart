@@ -73,28 +73,51 @@ $changelog = Get-Content (Join-Path $root 'CHANGELOG.md') -Raw -Encoding UTF8
 $entryPattern = "(?ms)^## \[$([regex]::Escape($version))\][^\r\n]*\r?\n(?<body>.*?)(?=^## |\z)"
 # 본문은 다음 "## " 제목(버전 항목이든 날짜 작업 기록이든)에서 끊는다. "## [" 로만 끊으면 아래 날짜 항목까지 릴리즈 노트에 섞인다.
 $changelogBody = if ($changelog -match $entryPattern) { $Matches['body'].Trim() } else { $null }
-if (-not $changelogBody) {
-    if ($Publish) { throw "CHANGELOG.md 에 '## [$version]' 항목이 없습니다." }
+if ($changelogBody) {
+    Write-Host "버전 $version (태그 $tag), csproj·AssemblyInfo.cs·CHANGELOG 일치"
+} else {
     Write-Warning "CHANGELOG.md 에 '## [$version]' 항목이 없습니다 (-Publish 때는 중단됩니다)."
+    Write-Host "버전 $version (태그 $tag), csproj·AssemblyInfo.cs 일치 (CHANGELOG 항목 없음)" -ForegroundColor Yellow
 }
-Write-Host "버전 $version (태그 $tag), csproj·AssemblyInfo.cs·CHANGELOG 일치"
+
+function Invoke-GitQuery {
+    param([string[]]$GitArgs)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & git @GitArgs 2>$null
+        return [pscustomobject]@{
+            ExitCode = $LASTEXITCODE
+            Output   = if ($out) { ($out -join "`n").Trim() } else { '' }
+        }
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+}
 
 # ---------------------------------------------------------------- 2. git 상태 (게시할 때만 강제)
 Step 'git 상태 확인'
+$fetchOk = $true
 if ($Publish) {
     Invoke-Native 'git fetch' git @('fetch', 'origin', '--tags', '--quiet')
 } else {
     git fetch origin --tags --quiet 2>$null
     if ($LASTEXITCODE -ne 0) {
+        $fetchOk = $false
         Write-Warning 'git fetch origin 실패 (오프라인 dry-run으로 계속합니다).'
     }
 }
 $dirty = git status --porcelain
-$branch = (git rev-parse --abbrev-ref HEAD).Trim()
-$head = (git rev-parse HEAD).Trim()
-$originMain = (git rev-parse origin/main).Trim()
-$localTag = git tag --list $tag
-$remoteTag = git ls-remote --tags origin "refs/tags/$tag"
+$branch = (Invoke-GitQuery @('rev-parse', '--abbrev-ref', 'HEAD')).Output
+$head = (Invoke-GitQuery @('rev-parse', 'HEAD')).Output
+$originMainRes = Invoke-GitQuery @('rev-parse', 'origin/main')
+$originMain = if ($originMainRes.ExitCode -eq 0) { $originMainRes.Output } else { '' }
+$localTag = (Invoke-GitQuery @('tag', '--list', $tag)).Output
+$remoteTag = ''
+if ($fetchOk) {
+    $remoteTagRes = Invoke-GitQuery @('ls-remote', '--tags', 'origin', "refs/tags/$tag")
+    if ($remoteTagRes.ExitCode -eq 0) { $remoteTag = $remoteTagRes.Output }
+}
 
 $problems = @()
 if ($dirty) { $problems += '작업 트리에 커밋하지 않은 변경이 있습니다.' }
@@ -113,6 +136,7 @@ if ($Publish) {
 
 # ---------------------------------------------------------------- 3. 빌드·테스트·본체 검사
 if (-not $GamePath) { $GamePath = if ($env:GAME_PATH) { $env:GAME_PATH } else { 'H:\steam\steamapps\common\Sixtar Gate STARGAZER' } }
+$GamePath = $GamePath.Trim().TrimEnd('\', '/')
 if (-not (Test-Path (Join-Path $GamePath 'MelonLoader\Il2CppAssemblies'))) {
     throw "게임 인터롭이 없습니다: $GamePath\MelonLoader\Il2CppAssemblies (게임을 MelonLoader 와 한 번 실행하거나 -GamePath 지정)"
 }
@@ -129,6 +153,7 @@ Step '단위 테스트'
 Invoke-Native '단위 테스트' dotnet @('test', $testProj, '-c', 'Release', '-nologo')
 
 Step '모드 본체 net6 검사 (tools\bodycheck, 게임 인터롭 포함)'
+Invoke-Native '본체 자체 검사' dotnet @('run', '--project', 'tools\bodycheck', '-c', 'Release', '--', '--self-test')
 $bodyArgs = @('run', '--project', 'tools\bodycheck', '-c', 'Release', '--', '--interop', (Join-Path $GamePath 'MelonLoader\Il2CppAssemblies'))
 Invoke-Native '본체 검사' dotnet $bodyArgs
 
@@ -145,6 +170,8 @@ Write-Host "SHA256 dll $dllHash"
 # 게임 기준 빌드는 AGENTS.md 1절에서 읽는다 (고정 빌드를 바꾸면 그 문서와 GameVersionLogic.PinnedSteamBuildId 를 먼저 갱신)
 $agents = Get-Content (Join-Path $root 'AGENTS.md') -Raw -Encoding UTF8
 $gameBuild = if ($agents -match 'Steam Build ID\*\*:\s*`(?<b>\d+)`') { "Steam Build ID ``$($Matches['b'])``" } else { '(AGENTS.md 확인)' }
+$melonVer = if ($agents -match 'MelonLoader 버전[^:]*:\s*`(?<m>[^`]+)`') { $Matches['m'] } else { '0.7.3' }
+$unityVer = if ($agents -match 'Unity 엔진 버전\*\*:\s*`(?<u>[^`]+)`') { $Matches['u'] } else { '2022.3.50f1' }
 
 $bt = [char]96
 $notes = @"
@@ -155,7 +182,7 @@ $(if ($changelogBody) { $changelogBody } else { "$tag" })
 2. 다운로드한 ${bt}STARGAZER custom chart.dll${bt}을 ${bt}{게임 폴더}\Mods\${bt}에 복사 (GitHub 다운로드 시 파일명 공백이 ${bt}.${bt}으로 바뀌어도 그대로 동작, 게임 실행 중에는 DLL이 잠기니 종료 후 복사)
 3. 게임을 한 번 실행하면 ${bt}hwa/${bt}와 ${bt}savecustomkey/config.txt${bt}가 생성됨. 곡 만드는 법: [GUIDE_CUSTOM_ALBUM.md](https://github.com/magjangin/STARGAZER-custom-chart/blob/main/docs/GUIDE_CUSTOM_ALBUM.md)
 
-검증 대상 게임 빌드: $gameBuild (MelonLoader 0.7.3, Unity 2022.3.50f1)
+검증 대상 게임 빌드: $gameBuild (MelonLoader $melonVer, Unity $unityVer)
 
 ## 릴리즈 스크립트 검증
 - Release 빌드 성공, 단위 테스트 통과, 모드 본체 net6 검사 통과
@@ -164,7 +191,7 @@ $(if ($changelogBody) { $changelogBody } else { "$tag" })
 전체 변경 내역은 [CHANGELOG.md](https://github.com/magjangin/STARGAZER-custom-chart/blob/main/CHANGELOG.md).
 "@
 $notesFile = Join-Path $dist "notes-$tag.md"
-Write-Utf8NoBom $notesFile $notes
+Write-Utf8NoBom $notesFile ($notes.TrimEnd("`r", "`n") + "`n")
 Write-Host "릴리즈 노트 초안: $notesFile"
 
 if (-not $Publish) {
@@ -178,8 +205,11 @@ Invoke-Native 'git tag' git @('tag', '-a', $tag, '-m', "STARGAZER custom chart $
 try {
     Invoke-Native 'git push tag' git @('push', 'origin', "refs/tags/$tag")
 } catch {
-    git tag -d $tag | Out-Null
-    throw "태그 푸시 실패, 로컬 태그를 지웠습니다: $_"
+    if (-not $localTag) {
+        git tag -d $tag 2>$null | Out-Null
+        throw "태그 푸시 실패, 로컬 태그를 지웠습니다: $_"
+    }
+    throw "태그 푸시 실패 (기존 로컬 태그는 유지했습니다): $_"
 }
 
 Step 'GitHub 릴리즈 생성'
