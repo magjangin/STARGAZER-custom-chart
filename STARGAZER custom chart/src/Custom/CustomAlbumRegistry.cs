@@ -19,18 +19,40 @@ namespace STARGAZER_custom_chart
         {
             lock (ScanLock)
             {
-                return _albums ??= Scan();
+                if (_albums is not null)
+                {
+                    return _albums;
+                }
+
+                List<CustomAlbum> scanned = Scan(out bool cacheResult);
+                if (cacheResult)
+                {
+                    _albums = scanned;
+                }
+
+                return scanned;
             }
         }
 
-        private static List<CustomAlbum> Scan()
+        internal static void InvalidateCache()
+        {
+            lock (ScanLock)
+            {
+                _albums = null;
+            }
+            BmsChart.ClearCache();
+        }
+
+        private static List<CustomAlbum> Scan(out bool cacheResult)
         {
             var result = new List<CustomAlbum>();
             string root = RootPath;
+            cacheResult = true;
 
             if (!Directory.Exists(root))
             {
                 MelonLogger.Warning($"[Album] hwa 폴더가 없습니다: {root}");
+                cacheResult = false;
                 return result;
             }
 
@@ -42,6 +64,7 @@ namespace STARGAZER_custom_chart
             catch (Exception ex)
             {
                 MelonLogger.Warning($"[Album] hwa 하위 폴더 스캔 실패: {ex.GetType().Name}: {ex.Message}");
+                cacheResult = false;
                 directories = Array.Empty<string>();
             }
 

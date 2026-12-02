@@ -248,5 +248,33 @@ namespace STARGAZER_custom_chart.Tests
             Assert.EndsWith("𠀀", lines[0]);
             Assert.Equal("#TITLE 星海", lines[1]);
         }
+
+        [Fact]
+        public void ReadAllLinesAndEnumerateLines_Utf32BeBom_DecodesCorrectly()
+        {
+            string path = Path.Combine(_tempDir, "utf32be.txt");
+            var utf32BeWithBom = new UTF32Encoding(bigEndian: true, byteOrderMark: true);
+            File.WriteAllText(path, "제목 : 별빛\nartist = Star", utf32BeWithBom);
+
+            string[] readLines = SafeTextReader.ReadAllLines(path);
+            var enumLines = new System.Collections.Generic.List<string>(SafeTextReader.EnumerateLines(path));
+
+            Assert.Equal(new[] { "제목 : 별빛", "artist = Star" }, readLines);
+            Assert.Equal(readLines, enumLines);
+        }
+
+        [Fact]
+        public void EnumerateLines_OversizedOrMissingFile_ReturnsEmptyWithoutThrowing()
+        {
+            Assert.Empty(SafeTextReader.EnumerateLines(Path.Combine(_tempDir, "does_not_exist.txt")));
+
+            string bigPath = Path.Combine(_tempDir, "too_big.txt");
+            using (var stream = new FileStream(bigPath, FileMode.Create, FileAccess.Write))
+            {
+                stream.SetLength(SafeTextReader.MaxTextFileBytes + 1);
+            }
+
+            Assert.Empty(SafeTextReader.EnumerateLines(bigPath));
+        }
     }
 }

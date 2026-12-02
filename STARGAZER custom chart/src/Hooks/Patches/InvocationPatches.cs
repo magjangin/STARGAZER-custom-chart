@@ -17,7 +17,7 @@ namespace STARGAZER_custom_chart
         {
             private static readonly List<MethodBase> Targets = new List<MethodBase>();
 
-            private static bool Prepare() => PrepareTargets(Targets, GetInvocationPatchSpecs(HookPhase.Prefix), "공용 훅(Prefix)");
+            private static bool Prepare() => PrepareTargets(Targets, GetInvocationPatchSpecs(HookPhase.Prefix), HookHealth.InvocationPrefixFeature);
 
             private static IEnumerable<MethodBase> TargetMethods() => Targets;
 
