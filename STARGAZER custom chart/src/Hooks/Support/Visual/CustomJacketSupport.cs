@@ -14,14 +14,16 @@ namespace STARGAZER_custom_chart
         // 시그니처가 동일한 트랙별 콜백 로더다(decompiled/Assembly-CSharp/Il2CppStargazer/TrackLoader.cs).
         private sealed class JacketCacheEntry
         {
-            public JacketCacheEntry(Sprite sprite, DateTime lastWriteUtc, long lastAccessSeq)
+            public JacketCacheEntry(Sprite sprite, Texture2D texture, DateTime lastWriteUtc, long lastAccessSeq)
             {
                 Sprite = sprite;
+                Texture = texture;
                 LastWriteUtc = lastWriteUtc;
                 LastAccessSeq = lastAccessSeq;
             }
 
             public Sprite Sprite { get; }
+            public Texture2D Texture { get; }
             public DateTime LastWriteUtc { get; }
             public long LastAccessSeq { get; set; }
         }
@@ -58,28 +60,46 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        private static bool IsRecentServedJacket(string fullPath)
+        private static void RemoveRecentServedJacket(string fullPath)
         {
-            for (int i = 0; i < RecentServedJacketPaths.Count; i++)
+            for (int i = RecentServedJacketPaths.Count - 1; i >= 0; i--)
             {
                 if (string.Equals(RecentServedJacketPaths[i], fullPath, StringComparison.OrdinalIgnoreCase))
                 {
-                    return true;
+                    RecentServedJacketPaths.RemoveAt(i);
                 }
             }
-
-            return false;
         }
 
         private static void EvictJacketCacheEntry(string fullPath)
         {
-            if (CustomJacketCache.Remove(fullPath, out JacketCacheEntry? cached) && cached.Sprite != null)
+            if (!CustomJacketCache.Remove(fullPath, out JacketCacheEntry? cached))
             {
-                Texture2D? tex = cached.Sprite.texture;
-                UnityEngine.Object.Destroy(cached.Sprite);
-                if (tex != null)
+                return;
+            }
+
+            Texture2D? texFromSprite = null;
+            if (cached.Sprite != null)
+            {
+                try
+                {
+                    texFromSprite = cached.Sprite.texture;
+                    UnityEngine.Object.Destroy(cached.Sprite);
+                }
+                catch
+                {
+                }
+            }
+
+            Texture2D? tex = cached.Texture != null ? cached.Texture : texFromSprite;
+            if (tex != null)
+            {
+                try
                 {
                     UnityEngine.Object.Destroy(tex);
+                }
+                catch
+                {
                 }
             }
         }
@@ -92,29 +112,29 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
-            string? activeLevelSelectorJacket = LevelSelectorAlbum?.JacketPath is { } l ? ToServePath(l) : null;
-            string? activePlayJacket = CurrentPlayAlbum?.JacketPath is { } p ? ToServePath(p) : null;
+            int effectiveRecentKeep = AssetCacheEvictionLogic.ComputeEffectiveRecentKeepCount(RecentServedJacketKeepCount, maxEntries);
+            var pinned = new List<string>(effectiveRecentKeep + 3) { keepPath };
+            int recentStart = Math.Max(0, RecentServedJacketPaths.Count - effectiveRecentKeep);
+            for (int i = recentStart; i < RecentServedJacketPaths.Count; i++)
+            {
+                pinned.Add(RecentServedJacketPaths[i]);
+            }
+
+            if (LevelSelectorAlbum?.JacketPath is { } l)
+            {
+                pinned.Add(ToServePath(l));
+            }
+            if (CurrentPlayAlbum?.JacketPath is { } p)
+            {
+                pinned.Add(ToServePath(p));
+            }
 
             while (CustomJacketCache.Count >= maxEntries)
             {
-                string? oldestKey = null;
-                long oldestSeq = long.MaxValue;
-                foreach (var kvp in CustomJacketCache)
-                {
-                    if (string.Equals(kvp.Key, keepPath, StringComparison.OrdinalIgnoreCase)
-                        || IsRecentServedJacket(kvp.Key)
-                        || (activeLevelSelectorJacket is not null && string.Equals(kvp.Key, activeLevelSelectorJacket, StringComparison.OrdinalIgnoreCase))
-                        || (activePlayJacket is not null && string.Equals(kvp.Key, activePlayJacket, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        continue;
-                    }
-
-                    if (kvp.Value.LastAccessSeq < oldestSeq)
-                    {
-                        oldestSeq = kvp.Value.LastAccessSeq;
-                        oldestKey = kvp.Key;
-                    }
-                }
+                string? oldestKey = AssetCacheEvictionLogic.SelectOldestEvictableKey(
+                    CustomJacketCache,
+                    static entry => entry.LastAccessSeq,
+                    pinned);
 
                 if (oldestKey is null)
                 {
@@ -135,6 +155,7 @@ namespace STARGAZER_custom_chart
             if (lastWriteUtc == MissingFileStamp)
             {
                 EvictJacketCacheEntry(fullPath);
+                RemoveRecentServedJacket(fullPath);
                 CustomJacketFailedCache.Remove(fullPath);
                 return null;
             }
@@ -168,6 +189,7 @@ namespace STARGAZER_custom_chart
                 if (lastWriteUtc == MissingFileStamp)
                 {
                     EvictJacketCacheEntry(fullPath);
+                    RemoveRecentServedJacket(fullPath);
                     CustomJacketFailedCache.Remove(fullPath);
                     return null;
                 }
@@ -182,7 +204,7 @@ namespace STARGAZER_custom_chart
 
                 byte[] bytes = File.ReadAllBytes(fullPath);
                 texture = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false);
-                if (!ImageConversion.LoadImage(texture, bytes))
+                if (!ImageConversion.LoadImage(texture, bytes, markNonReadable: true))
                 {
                     CustomJacketFailedCache[fullPath] = lastWriteUtc;
                     MelonLogger.Warning($"[CustomJacket] 이미지 디코딩 실패: {fullPath}");
@@ -198,7 +220,7 @@ namespace STARGAZER_custom_chart
                 EvictJacketCacheEntry(fullPath);
                 EnforceJacketCacheLimit(fullPath);
                 CustomJacketFailedCache.Remove(fullPath);
-                CustomJacketCache[fullPath] = new JacketCacheEntry(sprite, lastWriteUtc, ++_jacketAccessSeq);
+                CustomJacketCache[fullPath] = new JacketCacheEntry(sprite, texture, lastWriteUtc, ++_jacketAccessSeq);
                 MelonLogger.Msg($"[CustomJacket] Cached custom jacket: {fullPath} ({texture.width}x{texture.height})");
                 return sprite;
             }

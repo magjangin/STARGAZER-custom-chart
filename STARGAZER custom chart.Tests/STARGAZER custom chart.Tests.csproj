@@ -23,7 +23,10 @@
     <Compile Include="..\STARGAZER custom chart\src\Custom\CustomTrackInfo.cs" Link="Source\CustomTrackInfo.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Patches\UserData\SaveGuardLogic.cs" Link="Source\SaveGuardLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\PatchResolutionLogic.cs" Link="Source\PatchResolutionLogic.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\AssetCacheEvictionLogic.cs" Link="Source\AssetCacheEvictionLogic.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\FileStampPathLogic.cs" Link="Source\FileStampPathLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.cs" Link="Source\SafeTextReader.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Play\NoteMotionLogic.cs" Link="Source\NoteMotionLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\TrackSelector\CloneSourceSelection.cs" Link="Source\CloneSourceSelection.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\TrackSelector\CustomTrackInjectionLogic.cs" Link="Source\CustomTrackInjectionLogic.cs" />
   </ItemGroup>
