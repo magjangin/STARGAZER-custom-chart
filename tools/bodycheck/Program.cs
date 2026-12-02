@@ -84,9 +84,13 @@ internal static class Program
             {
                 throw new ArgumentException("알 수 없는 옵션입니다: " + arg);
             }
-            else
+            else if (repo is null)
             {
                 repo = arg;
+            }
+            else
+            {
+                throw new ArgumentException("알 수 없는 또는 중복된 위치 인수입니다: " + arg);
             }
         }
         if (selfTest && interop is not null)
@@ -309,7 +313,9 @@ internal static class Program
 
     private static IEnumerable<string> RefPack(string pkgRoot, string version)
     {
-        string dir = Path.Combine(pkgRoot, "microsoft.netcore.app.ref", version, "ref", "net" + version.Substring(0, 3));
+        string[] parts = version.Split('.');
+        string tfm = parts.Length >= 2 ? $"net{parts[0]}.{parts[1]}" : "net" + version;
+        string dir = Path.Combine(pkgRoot, "microsoft.netcore.app.ref", version, "ref", tfm);
         if (!Directory.Exists(dir)) throw new DirectoryNotFoundException("참조 어셈블리 없음(복원 필요): " + dir);
         return Directory.GetFiles(dir, "*.dll");
     }
@@ -359,7 +365,7 @@ internal static class Program
 
     private static readonly (string Path, string Text)[] SelfTestSources =
     {
-        // .NET 7+ 전용 API (AGENTS.md Dead End 17과 같은 실수)
+        // .NET 7+ 전용 API (docs/handover/dead-ends.md Dead End 17과 같은 실수)
         (SelfTestNet7Path, "namespace BodyCheckSelfTest { static class A { static double M(long t) => System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds; } }"),
         // 모드 자체 타입의 없는 멤버 호출
         (SelfTestTypoPath, "namespace BodyCheckSelfTest { static class B { static int Real() => 1; static int M() => Reall(); } }"),

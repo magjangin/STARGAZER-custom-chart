@@ -12,7 +12,7 @@ namespace STARGAZER_custom_chart
     {
         // 난이도 표시는 메타데이터(levelString)가 아니라 UI에만 덮어쓴다.
         // levelString을 바꾸면 패턴 에셋 로딩이 멈추기 때문이다
-        // (AGENTS.md Dead End 2: 2026-08-08 실측, 값을 바꾸면 인게임 진입 시 무한 로딩).
+        // (docs/handover/dead-ends.md Dead End 2: 2026-08-08 실측, 값을 바꾸면 인게임 진입 시 무한 로딩).
         // 게임 자체의 세터인 LevelItem.FetchLevelText(string)를 호출해 원본 서식을 그대로 유지한다.
 
         // 지금 난이도 선택 화면에 떠 있는 앨범(없으면 공식 곡). FocusedTrackViewer 판정 결과를 재사용한다.

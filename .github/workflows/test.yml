@@ -12,12 +12,32 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check Python script syntax
+        run: python3 -m py_compile scripts/strip_bodies.py
+      - name: Check version sync (csproj, AssemblyInfo, CHANGELOG)
+        shell: pwsh
+        run: |
+          $csproj = [xml](Get-Content 'STARGAZER custom chart/STARGAZER custom chart.csproj' -Raw -Encoding UTF8)
+          $ver = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
+          $asm = Get-Content 'STARGAZER custom chart/Properties/AssemblyInfo.cs' -Raw -Encoding UTF8
+          if ($asm -notmatch "AssemblyVersion\(`"$([regex]::Escape($ver))\.0`"\)") {
+            throw "AssemblyVersion mismatch for $ver"
+          }
+          if ($asm -notmatch "AssemblyFileVersion\(`"$([regex]::Escape($ver))\.0`"\)") {
+            throw "AssemblyFileVersion mismatch for $ver"
+          }
+          $cl = Get-Content 'CHANGELOG.md' -Raw -Encoding UTF8
+          if ($cl -notmatch "(?m)^## \[$([regex]::Escape($ver))\]") {
+            throw "CHANGELOG.md missing entry for $ver"
+          }
+          Write-Host "Version sync OK: $ver"
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
