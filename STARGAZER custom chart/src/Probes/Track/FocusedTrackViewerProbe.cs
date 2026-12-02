@@ -27,10 +27,11 @@ namespace STARGAZER_custom_chart
         private static readonly MethodInfo? FocusedTrackViewerPostfixMethod =
             typeof(StargazerCustomChartMod).GetMethod(nameof(FocusedTrackViewerPostfix), BindingFlags.Static | BindingFlags.NonPublic);
 
-        // 이미 패치된 메서드와 충족된 논리 역할 이름. 일부만 걸렸을 때 다음 씬 로드에서 빠진 역할만 다시 시도하되,
-        // 같은 메서드를 중복 패치하지 않는다(JudgeAllPerfectPatch / TrackUnlockAllPatch와 동일한 방식).
+        // 이미 패치된 메서드((Module, MetadataToken))와 충족된 논리 역할 이름, 그리고 동일 프레임 스킵 허용 여부.
+        private static readonly HashSet<(Module Module, int Token)> PatchedFocusedTrackViewerTokenKeys = new HashSet<(Module, int)>();
         private static readonly HashSet<MethodBase> PatchedFocusedTrackViewerMethods = new HashSet<MethodBase>();
         private static readonly HashSet<string> PatchedFocusedTrackViewerRoles = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly Dictionary<MethodBase, bool> FocusedMethodAllowsSameFrameSkip = new Dictionary<MethodBase, bool>();
 
         [ThreadStatic]
         private static bool _isProbingFocusedTrackViewer;
@@ -77,7 +78,7 @@ namespace STARGAZER_custom_chart
                         .ToArray();
                     MethodInfo[] roleMatches = exactMatches.Length > 0
                         ? exactMatches
-                        : declaredMethods.Where(m => MatchesAlternateHookName(m.Name, expectedRole)).ToArray();
+                        : FindAlternateMatchesInPriorityOrder(declaredMethods, expectedRole);
 
                     if (roleMatches.Length == 0)
                     {
@@ -88,9 +89,13 @@ namespace STARGAZER_custom_chart
                         continue;
                     }
 
+                    bool roleAllowsSameFrameSkip = expectedRole is "FetchJacketImage" or "LoadPreviewBGM";
+
                     foreach (MethodInfo method in roleMatches)
                     {
-                        if (PatchedFocusedTrackViewerMethods.Contains(method))
+                        (Module Module, int Token)? tokenKey = TryGetMethodTokenKey(method);
+                        if (PatchedFocusedTrackViewerMethods.Contains(method)
+                            || (tokenKey is { } tk && PatchedFocusedTrackViewerTokenKeys.Contains(tk)))
                         {
                             PatchedFocusedTrackViewerRoles.Add(expectedRole);
                             continue;
@@ -106,6 +111,11 @@ namespace STARGAZER_custom_chart
                         {
                             RuntimeHarmonyInstance.Patch(method, postfix: postfixHarmony);
                             PatchedFocusedTrackViewerMethods.Add(method);
+                            if (tokenKey is { } addedTk)
+                            {
+                                PatchedFocusedTrackViewerTokenKeys.Add(addedTk);
+                            }
+                            FocusedMethodAllowsSameFrameSkip[method] = roleAllowsSameFrameSkip;
                             PatchedFocusedTrackViewerRoles.Add(expectedRole);
                             newlyPatched++;
                         }
@@ -152,20 +162,23 @@ namespace STARGAZER_custom_chart
             return ns is not null && ns.StartsWith("UnityEngine", StringComparison.Ordinal);
         }
 
-        private static bool MatchesAlternateHookName(string actual, string expected)
+        private static MethodInfo[] FindAlternateMatchesInPriorityOrder(MethodInfo[] declaredMethods, string expected)
         {
             if (FocusedTrackViewerAlternateNames.TryGetValue(expected, out string[]? alternates))
             {
                 foreach (string alternate in alternates)
                 {
-                    if (string.Equals(actual, alternate, StringComparison.Ordinal))
+                    MethodInfo[] hits = declaredMethods
+                        .Where(m => string.Equals(m.Name, alternate, StringComparison.Ordinal))
+                        .ToArray();
+                    if (hits.Length > 0)
                     {
-                        return true;
+                        return hits;
                     }
                 }
             }
 
-            return false;
+            return Array.Empty<MethodInfo>();
         }
 
         private static void FocusedTrackViewerPostfix(MethodBase? __originalMethod, object? __instance)
@@ -178,8 +191,9 @@ namespace STARGAZER_custom_chart
             _isProbingFocusedTrackViewer = true;
             try
             {
-                string? methodName = __originalMethod?.Name;
-                bool allowSameFrameSkip = !(methodName is "SetTrack" or "Refresh" or "SetTrackData" or "SetData" or "Set" or "RefreshView" or "UpdateView" or "UpdateUI");
+                bool allowSameFrameSkip = __originalMethod is not null
+                    && FocusedMethodAllowsSameFrameSkip.TryGetValue(__originalMethod, out bool cachedSkip)
+                    && cachedSkip;
                 // 게임이 난이도 표시를 채운 뒤에 덮어쓴다(표시 전용 — 메타데이터는 건드리지 않는다).
                 ApplyCustomLevelDisplayToFocusedViewer(__instance, allowSameFrameSkip);
             }

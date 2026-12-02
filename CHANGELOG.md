@@ -2,6 +2,20 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.16] - 2026-12-02
+4차(v1.2.16) 전수 감사: BMS 주입·IL2CPP 컬렉션 열거·TrackSelector 복제 병목 대폭 개선 및 Dual-Wrapper/레이어 클리어/난이도 UI 정확성 보강입니다.
+
+- **BMS 주입·컬렉션 열거 고속화 및 안전성 (`HookNoteProbes` / `Collection` / `BmsInject`)**:
+  - **`HookNoteProbes.Collection`**: `CollectionAccessor`에 Expression 컴파일 델리게이트(`FastCount`, `FastGetItem`, `FastAdd`, `FastClear`)를 추가해 IL2CPP `List<T>` 열거·추가 시 매 원소 `int` 박싱 및 `MethodInfo.Invoke`를 제거했고, `get_Item(int)`에 `AmbiguousMatchException` 폴백 및 `TryGetCollectionCount` `ICollection`/`FastCount` 고속 경로를 추가했다.
+  - **`HookNoteProbes` / `HookNoteProbes.BmsInject`**: 템플릿 레이어 *이전* 레이어의 `Areas`가 `extraLayerAreas`에서 누락되던 문제를 수정하고, `TryClearCollection` 전에 `Areas.Add` 파라미터 호환성을 검증하도록 해 0노트 손실 사고를 막았다. `AreaInjectorMetadata`에도 `AreaBPM`/`length`/`TargetLayer`/`notes` 컴파일 게터·세터를 추가했으며, `#WAV` 분류 로그는 기본 1줄 요약(상세는 `RuntimeProbeLogging`)으로 정리하고 `ApplyNotePropertyLinkedState` 폴백의 `expressionHolder` 누락을 보완했다. 순수 계산은 `BmsInjectionMath`로 분리해 단위 테스트를 추가했다.
+- **이중래퍼·TrackSelector·UI 표시 정확성 (`HookInvocationSupport` / `TrackSelector*` / `FocusedTrackViewerProbe` / `LevelSelectorDisplaySupport`)**:
+  - **`HookInvocationSupport`**: 재사용된 `INNER_PatternLoader`에서 기존 래퍼를 재연결할 때 `_activePatternLoaderWrapper` 강참조를 다시 연결해 비동기 로드 중 GC 위험을 막았고, `ReportBmsInjectPathHealth`가 실제 해석된 `Load` 메서드의 `DeclaringType`을 우선 사용하도록 보강했다.
+  - **`TrackSelector*`**: `CastToConcreteTrackData`를 `CastToType`으로 위임해 체크 없는 포인터 래핑을 없애고, `CloneTrackData`~`DetachArtistInfosDictionary` 경로에서 `artistInfos` 2중 복제를 1회로 통합했으며, `HandleTrackSelectorSetTracks`가 1회 순회로 복제본 포인터와 원본 후보를 동시에 수집하도록 개선했다.
+  - **`FocusedTrackViewerProbe` / `LevelSelectorDisplaySupport` / `LevelKeyResolutionLogic`**: `(Module, MetadataToken)` 중복 가드 및 `FocusedMethodAllowsSameFrameSkip` 매핑으로 `SetTrack`/`Refresh` 대체 이름 메서드에서도 동일 프레임 UI 갱신이 누락되지 않게 했다. 3개 화면의 난이도 키 해석을 순수 로직 `LevelKeyResolutionLogic`으로 통일하고, `ResolvePropertySafe` 상속 탐색 및 씬 복귀 시 디바운스 리셋(`ResetFocusedViewerDebounce`)을 추가했다.
+- **문서·단위 테스트**:
+  - `BmsInjectionMathTests`, `LevelKeyResolutionLogicTests` 신규 추가 및 `CAST_AND_WRAPPER_CODE_REFERENCE.md`, `REFERENCE_CUSTOM_TRACK_PIPELINE.md`, `rationale.md` 현행화.
+  - Release 빌드, 단위 테스트, `tools/bodycheck`(자체 검사·게임 인터롭 포함) 통과 (인게임 실기 플레이 검증은 미확인).
+
 ## [1.2.15] - 2026-12-02
 3차(v1.2.15) 전수 감사: IL2CPP·리플렉션·패치 해석·SaveGuard/AllPerfect/UnlockAll/NoteMotion 업데이트 내성 전면 강화 및 단위 테스트 확충입니다.
 
