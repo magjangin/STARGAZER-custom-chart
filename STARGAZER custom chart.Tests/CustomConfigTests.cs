@@ -137,5 +137,46 @@ namespace STARGAZER_custom_chart.Tests
             // 빈 값이라도 이미 있는 autoplay 키는 파일 끝에 중복 추가하지 않는다.
             Assert.DoesNotContain(lines, l => l.StartsWith("autoplay=", StringComparison.Ordinal));
         }
+
+        [Fact]
+        public void LoadFromFolder_ParsesInlineCommentsFullwidthSeparatorsAndClampsSwayBounds()
+        {
+            string configPath = Path.Combine(_tempDir, "config.txt");
+            File.WriteAllText(configPath, string.Join("\n",
+                "autoplay ： true # inline comment",
+                "NoteSway ＝ 1",
+                "NoteSwayAmplitude = -5",
+                "NoteSwaySpeed = 9999",
+                "NoteSpeedChaosMax = 5000"));
+
+            CustomConfig.Settings settings = CustomConfig.LoadFromFolder(_tempDir);
+
+            Assert.True(settings.AutoPlay);
+            Assert.True(settings.NoteSway);
+            Assert.Equal(0f, settings.NoteSwayAmplitude);
+            Assert.Equal(100f, settings.NoteSwaySpeed);
+            Assert.Equal(100f, settings.NoteSpeedChaosMax);
+        }
+
+        [Fact]
+        public void LoadFromFolder_Utf32LeWithoutTrailingNewline_AppendsMissingEntriesPreservingEncoding()
+        {
+            string configPath = Path.Combine(_tempDir, "config.txt");
+            File.WriteAllText(configPath, "autoplay = true", System.Text.Encoding.UTF32);
+
+            CustomConfig.Settings settings = CustomConfig.LoadFromFolder(_tempDir);
+            string[] lines = SafeTextReader.ReadAllLines(configPath);
+
+            Assert.True(settings.AutoPlay);
+            Assert.Equal("autoplay = true", lines[0]);
+            Assert.Contains(lines, l => l.StartsWith("UnlockAll=", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void AttachLogger_NullArguments_DoNotThrow()
+        {
+            CustomConfig.AttachLogger(null!, null!);
+            CustomConfig.LogInfo("[Test] buffered safely");
+        }
     }
 }

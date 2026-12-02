@@ -13,6 +13,7 @@ namespace STARGAZER_custom_chart
     {
         private static readonly Encoding Utf8Strict = new UTF8Encoding(false, true);
         private static readonly Encoding Utf8NoBom = new UTF8Encoding(false);
+        private static readonly Encoding Utf32BeNoBom = new UTF32Encoding(bigEndian: true, byteOrderMark: false);
         private static readonly Encoding? Gb18030Encoding;
         private static readonly Encoding? Gb18030Strict;
         private static readonly Encoding? Cp949Encoding;
@@ -107,6 +108,11 @@ namespace STARGAZER_custom_chart
             else if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
             {
                 content = Encoding.UTF32.GetString(bytes, 4, bytes.Length - 4);
+            }
+            // 2b. UTF-32 BE BOM 감지 (00 00 FE FF)
+            else if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
+            {
+                content = Utf32BeNoBom.GetString(bytes, 4, bytes.Length - 4);
             }
             // 3. UTF-16 LE BOM 감지
             else if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
@@ -452,15 +458,16 @@ namespace STARGAZER_custom_chart
 
         internal static Encoding DetectFileEncoding(string filePath)
         {
+            if (string.IsNullOrWhiteSpace(filePath))
+            {
+                return Utf8NoBom;
+            }
+
             try
             {
-                if (!File.Exists(filePath) || IsTooLarge(filePath))
-                {
-                    return Utf8NoBom;
-                }
-
                 using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                if (stream.Length == 0)
+                long length = stream.Length;
+                if (length == 0 || length > MaxTextFileBytes)
                 {
                     return Utf8NoBom;
                 }
@@ -491,6 +498,12 @@ namespace STARGAZER_custom_chart
             {
                 bomLength = 4;
                 return Encoding.UTF32;
+            }
+
+            if (read >= 4 && probe[0] == 0x00 && probe[1] == 0x00 && probe[2] == 0xFE && probe[3] == 0xFF)
+            {
+                bomLength = 4;
+                return Utf32BeNoBom;
             }
 
             if (read >= 2 && probe[0] == 0xFF && probe[1] == 0xFE)
@@ -531,6 +544,18 @@ namespace STARGAZER_custom_chart
                 }
 
                 int validateLen = hasMoreBytes ? TrimIncompleteUtf8Tail(probe, read) : read;
+                if (validateLen <= firstNonAscii && hasMoreBytes && probe.Length > read)
+                {
+                    int extra = ReadStreamChunk(stream, probe, read, probe.Length - read);
+                    read += extra;
+                    hasMoreBytes = stream.Position < stream.Length;
+                    validateLen = hasMoreBytes ? TrimIncompleteUtf8Tail(probe, read) : read;
+                }
+
+                if (validateLen <= firstNonAscii)
+                {
+                    return DetectLegacyEncoding(probe, 0, read, hasMoreBytes, out _);
+                }
 
                 try
                 {
@@ -614,14 +639,12 @@ namespace STARGAZER_custom_chart
 
             FileStream? stream = null;
             StreamReader? reader = null;
-            bool abortedTooLarge = false;
             try
             {
                 stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
                 long length = stream.Length;
                 if (length == 0 || length > MaxTextFileBytes)
                 {
-                    abortedTooLarge = true;
                     stream.Dispose();
                     stream = null;
                 }
@@ -640,47 +663,38 @@ namespace STARGAZER_custom_chart
                 reader = null;
             }
 
-            if (abortedTooLarge)
+            if (reader is null)
             {
                 yield break;
             }
 
-            if (reader is not null)
+            using (reader)
             {
-                using (reader)
+                bool firstLine = true;
+                while (TryReadNextLine(reader, out string? line) && line is not null)
                 {
-                    bool firstLine = true;
-                    string? line;
-                    while ((line = reader.ReadLine()) != null)
+                    if (firstLine)
                     {
-                        if (firstLine)
-                        {
-                            firstLine = false;
-                            line = line.TrimStart('\uFEFF');
-                        }
-
-                        yield return line;
+                        firstLine = false;
+                        line = line.TrimStart('\uFEFF');
                     }
-                }
-                yield break;
-            }
 
-            IEnumerable<string>? fallbackLines = null;
+                    yield return line;
+                }
+            }
+        }
+
+        private static bool TryReadNextLine(StreamReader reader, out string? line)
+        {
             try
             {
-                fallbackLines = File.ReadLines(filePath);
+                line = reader.ReadLine();
+                return line is not null;
             }
             catch
             {
-                yield break;
-            }
-
-            if (fallbackLines is not null)
-            {
-                foreach (string fallbackLine in fallbackLines)
-                {
-                    yield return fallbackLine;
-                }
+                line = null;
+                return false;
             }
         }
     }

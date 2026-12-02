@@ -55,6 +55,11 @@ namespace STARGAZER_custom_chart
 
         internal static void AttachLogger(Action<string> info, Action<string> warning)
         {
+            if (info is null || warning is null)
+            {
+                return;
+            }
+
             List<(bool IsWarning, string Message)>? flushed;
             lock (PendingLogsLock)
             {
@@ -228,6 +233,8 @@ namespace STARGAZER_custom_chart
                 {
                     File.WriteAllText(filePath, BuildDefaultContents());
                     LogInfo($"[Config] 기본 설정 파일을 만들었습니다: {filePath}");
+                    LogSettingsSummary(settings);
+                    return settings;
                 }
 
                 if (SafeTextReader.IsTooLarge(filePath))
@@ -247,10 +254,10 @@ namespace STARGAZER_custom_chart
                 settings.UnlockAll = ReadBool(values, "UnlockAll", settings.UnlockAll);
 
                 settings.NoteSway = ReadBool(values, "NoteSway", settings.NoteSway);
-                settings.NoteSwayAmplitude = Math.Max(0f, ReadFloat(values, "NoteSwayAmplitude", settings.NoteSwayAmplitude));
-                settings.NoteSwaySpeed = Math.Max(0f, ReadFloat(values, "NoteSwaySpeed", settings.NoteSwaySpeed));
+                settings.NoteSwayAmplitude = ClampFloatSetting(values, "NoteSwayAmplitude", settings.NoteSwayAmplitude, 0f, 10000f);
+                settings.NoteSwaySpeed = ClampFloatSetting(values, "NoteSwaySpeed", settings.NoteSwaySpeed, 0f, 100f);
                 settings.NoteSwayDamping = ReadBool(values, "NoteSwayDamping", settings.NoteSwayDamping);
-                settings.NoteSwayDampingTime = Math.Max(0f, ReadFloat(values, "NoteSwayDampingTime", settings.NoteSwayDampingTime));
+                settings.NoteSwayDampingTime = ClampFloatSetting(values, "NoteSwayDampingTime", settings.NoteSwayDampingTime, 0f, 60f);
 
                 settings.NoteSpeedChaos = ReadBool(values, "NoteSpeedChaos", settings.NoteSpeedChaos);
                 settings.NoteSpeedChaosMin = ReadFloat(values, "NoteSpeedChaosMin", settings.NoteSpeedChaosMin);
@@ -265,9 +272,7 @@ namespace STARGAZER_custom_chart
                 settings.BgmCacheMaxEntries = ReadNonNegativeCacheLimit(values, "BgmCacheMaxEntries", settings.BgmCacheMaxEntries);
                 settings.JacketCacheMaxEntries = ReadNonNegativeCacheLimit(values, "JacketCacheMaxEntries", settings.JacketCacheMaxEntries);
 
-                LogInfo($"[Config] autoplay={settings.AutoPlay} AllPerfect={settings.AllPerfect}(customOnly={settings.AllPerfectCustomOnly}) UnlockAll={settings.UnlockAll}");
-                LogInfo($"[Config] NoteSway={settings.NoteSway} amplitude={settings.NoteSwayAmplitude} speed={settings.NoteSwaySpeed} damping={settings.NoteSwayDamping}/{settings.NoteSwayDampingTime}s");
-                LogInfo($"[Config] NoteSpeedChaos={settings.NoteSpeedChaos} range={settings.NoteSpeedChaosMin}~{settings.NoteSpeedChaosMax} perLane={settings.NoteSpeedChaosPerLane}");
+                LogSettingsSummary(settings);
             }
             catch (Exception ex)
             {
@@ -318,16 +323,49 @@ namespace STARGAZER_custom_chart
             return DefaultsByKey.TryGetValue(key, out string? raw) ? ParseFloat(raw, key, 0f) : 0f;
         }
 
+        private static void LogSettingsSummary(Settings settings)
+        {
+            LogInfo($"[Config] autoplay={settings.AutoPlay} AllPerfect={settings.AllPerfect}(customOnly={settings.AllPerfectCustomOnly}) UnlockAll={settings.UnlockAll}");
+            LogInfo($"[Config] NoteSway={settings.NoteSway} amplitude={settings.NoteSwayAmplitude} speed={settings.NoteSwaySpeed} damping={settings.NoteSwayDamping}/{settings.NoteSwayDampingTime}s");
+            LogInfo($"[Config] NoteSpeedChaos={settings.NoteSpeedChaos} range={settings.NoteSpeedChaosMin}~{settings.NoteSpeedChaosMax} perLane={settings.NoteSpeedChaosPerLane}");
+        }
+
+        private static float ClampFloatSetting(Dictionary<string, string> values, string key, float fallback, float minAllowed, float maxAllowed)
+        {
+            float value = ReadFloat(values, key, fallback);
+            if (value < minAllowed)
+            {
+                LogWarning($"[Config] {key} 값은 {minAllowed} 이상이어야 합니다. {value} -> {minAllowed} 로 보정합니다.");
+                return minAllowed;
+            }
+
+            if (value > maxAllowed)
+            {
+                LogWarning($"[Config] {key} 값이 너무 큽니다({value} > {maxAllowed}). {maxAllowed} 로 제한합니다.");
+                return maxAllowed;
+            }
+
+            return value;
+        }
+
         // 배율이 0 이하면 노트가 멈추거나 뒤집혀 날아간다. 뒤집힌 범위도 여기서 바로잡는다.
         private static void NormalizeSpeedChaosRange(Settings settings)
         {
             const float MinAllowed = 0.05f;
+            const float MaxAllowed = 100f;
 
             if (settings.NoteSpeedChaosMin < MinAllowed || settings.NoteSpeedChaosMax < MinAllowed)
             {
                 LogWarning($"[Config] NoteSpeedChaos 배율은 {MinAllowed} 이상이어야 합니다. 값을 올려서 씁니다.");
                 settings.NoteSpeedChaosMin = Math.Max(MinAllowed, settings.NoteSpeedChaosMin);
                 settings.NoteSpeedChaosMax = Math.Max(MinAllowed, settings.NoteSpeedChaosMax);
+            }
+
+            if (settings.NoteSpeedChaosMin > MaxAllowed || settings.NoteSpeedChaosMax > MaxAllowed)
+            {
+                LogWarning($"[Config] NoteSpeedChaos 배율은 {MaxAllowed} 이하여야 합니다. 값을 내려서 씁니다.");
+                settings.NoteSpeedChaosMin = Math.Min(MaxAllowed, settings.NoteSpeedChaosMin);
+                settings.NoteSpeedChaosMax = Math.Min(MaxAllowed, settings.NoteSpeedChaosMax);
             }
 
             if (settings.NoteSpeedChaosMin > settings.NoteSpeedChaosMax)
@@ -516,6 +554,8 @@ namespace STARGAZER_custom_chart
             {
                 1200 => new UnicodeEncoding(bigEndian: false, byteOrderMark: false),
                 1201 => new UnicodeEncoding(bigEndian: true, byteOrderMark: false),
+                12000 => new UTF32Encoding(bigEndian: false, byteOrderMark: false),
+                12001 => new UTF32Encoding(bigEndian: true, byteOrderMark: false),
                 65001 => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
                 _ => fileEncoding,
             };
@@ -530,18 +570,31 @@ namespace STARGAZER_custom_chart
                 return true;
             }
 
-            int tailCount = encoding.CodePage is 1200 or 1201 ? 2 : 1;
+            int tailCount = encoding.CodePage is 12000 or 12001 ? 4
+                : (encoding.CodePage is 1200 or 1201 ? 2 : 1);
             if (length < tailCount)
             {
                 return false;
             }
 
             stream.Seek(-tailCount, SeekOrigin.End);
-            Span<byte> tail = stackalloc byte[2];
+            Span<byte> tail = stackalloc byte[4];
             int read = stream.Read(tail.Slice(0, tailCount));
             if (read < tailCount)
             {
                 return false;
+            }
+
+            if (encoding.CodePage == 12000)
+            {
+                uint codePoint = (uint)(tail[0] | (tail[1] << 8) | (tail[2] << 16) | (tail[3] << 24));
+                return codePoint == '\n' || codePoint == '\r';
+            }
+
+            if (encoding.CodePage == 12001)
+            {
+                uint codePoint = (uint)((tail[0] << 24) | (tail[1] << 16) | (tail[2] << 8) | tail[3]);
+                return codePoint == '\n' || codePoint == '\r';
             }
 
             if (encoding.CodePage == 1200)
@@ -559,7 +612,7 @@ namespace STARGAZER_custom_chart
             return tail[0] == (byte)'\n' || tail[0] == (byte)'\r';
         }
 
-        private static readonly char[] ConfigSeparators = { '=', ':' };
+        private static readonly char[] ConfigSeparators = { '=', ':', '＝', '：' };
         private static Dictionary<string, string> ParseFile(string path, HashSet<string> presentKeys)
         {
             var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -590,7 +643,14 @@ namespace STARGAZER_custom_chart
                     continue;
                 }
 
-                string value = line.Substring(sepIndex + 1).Trim();
+                string rawValue = line.Substring(sepIndex + 1);
+                int inlineCommentIndex = rawValue.IndexOf('#');
+                if (inlineCommentIndex >= 0)
+                {
+                    rawValue = rawValue.Substring(0, inlineCommentIndex);
+                }
+
+                string value = rawValue.Trim();
                 if (value.Length > 0)
                 {
                     result[key] = value;

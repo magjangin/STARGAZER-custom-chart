@@ -103,6 +103,7 @@ namespace STARGAZER_custom_chart.Tests
             string current = GameVersionLogic.BuildFingerprint(100, 200, 300, 400);
             Assert.Equal(FingerprintComparison.FirstRun, GameVersionLogic.Compare("v2|corrupted", current));
             Assert.Equal(FingerprintComparison.FirstRun, GameVersionLogic.Compare("v2|ga=|meta=300:400", current));
+            Assert.Equal(FingerprintComparison.FirstRun, GameVersionLogic.Compare("v2|ga=none|meta=300:400", current));
         }
 
         [Fact]
@@ -114,6 +115,33 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(FingerprintComparison.Same, GameVersionLogic.Compare(withMeta, withoutMeta));
             Assert.Equal(FingerprintComparison.Changed,
                 GameVersionLogic.Compare(withoutMeta, GameVersionLogic.BuildFingerprint(101, 200, 300, 400)));
+        }
+
+        [Fact]
+        public void ShouldWriteFingerprint_UpdatesWhenGaChangedEvenIfMetadataMissing()
+        {
+            string prevWithMeta = GameVersionLogic.BuildFingerprint(100, 200, 300, 400);
+            string sameGaNoMeta = GameVersionLogic.BuildFingerprint(100, 200, null, null);
+            string changedGaNoMeta = GameVersionLogic.BuildFingerprint(101, 200, null, null);
+
+            Assert.False(GameVersionLogic.ShouldWriteFingerprint(prevWithMeta, sameGaNoMeta, hasMetadata: false));
+            Assert.True(GameVersionLogic.ShouldWriteFingerprint(prevWithMeta, changedGaNoMeta, hasMetadata: false));
+            Assert.True(GameVersionLogic.ShouldWriteFingerprint(null, sameGaNoMeta, hasMetadata: false));
+        }
+
+        [Theory]
+        [InlineData("21205351", "21205351", "260", true)]     // UpdateRunning(256) | Installed(4)
+        [InlineData("21205351", "21205351", "1048580", true)] // Downloading(1048576) | Installed(4)
+        public void IsUpdatePending_RecognizesDownloadAndRunningFlags(string? buildId, string? target, string? flags, bool expected)
+        {
+            Assert.Equal(expected, GameVersionLogic.IsUpdatePending(buildId, target, flags));
+        }
+
+        [Fact]
+        public void TryReadAcfValue_IgnoresKeyTextInsideQuotedValues()
+        {
+            string acf = "\"AppState\"\n{\n\t\"name\"\t\t\"\"buildid\" \"999\"\"\n\t\"buildid\"\t\t\"21205351\"\n}\n";
+            Assert.Equal("21205351", GameVersionLogic.TryReadAcfValue(acf, "buildid"));
         }
     }
 }

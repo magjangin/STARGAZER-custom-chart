@@ -32,6 +32,7 @@ namespace STARGAZER_custom_chart
 
         // 기능 이름은 Report 키와 같아야 한다(PrepareTargets의 feature 인자 등).
         public const string SaveGuardFeature = "기록 보호(SaveGuard)";
+        public const string InvocationPrefixFeature = "공용 훅(Prefix)";
 
         // "실패하면 데이터가 망가지는" 기능. 일반 경고와 섞여 묻히지 않도록 Error 레벨로 따로 알린다.
         // 시작이 끝났는데도(OnLateInitializeMelon 이후) 한 번도 보고되지 않으면 패치 클래스 자체가 돌지 않은 것으로 본다
@@ -39,6 +40,7 @@ namespace STARGAZER_custom_chart
         private static readonly Dictionary<string, string> CriticalFeatures = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [SaveGuardFeature] = "커스텀 곡 결과가 공식 \"Starting Point\" 기록을 덮어쓸 수 있습니다. 고치기 전까지 커스텀 곡을 플레이하지 마세요.",
+            [InvocationPrefixFeature] = "PlayerBase.Play 훅이 빠지면 커스텀 곡 판정(IsCustomChartPlayActive)과 BMS 주입·SaveGuard가 동작하지 않습니다.",
         };
 
         // OnLateInitializeMelon에서 부른다. 이후 LogSummary부터 미보고 핵심 기능을 실패로 센다.
@@ -263,12 +265,7 @@ namespace STARGAZER_custom_chart
                         break;
                 }
 
-                bool preservePreviousMeta = metadata is null
-                    && previous is not null
-                    && GameVersionLogic.TryGetPart(previous, "meta") is { Length: > 0 } prevMeta
-                    && !string.Equals(prevMeta, "none", StringComparison.Ordinal);
-
-                if (!preservePreviousMeta && !string.Equals(previous, current, StringComparison.Ordinal))
+                if (GameVersionLogic.ShouldWriteFingerprint(previous, current, hasMetadata: metadata is not null))
                 {
                     Directory.CreateDirectory(CustomConfig.FolderPath);
                     File.WriteAllText(stampPath, current);
@@ -343,6 +340,9 @@ namespace STARGAZER_custom_chart
                     case SteamBuildState.Different:
                         MelonLogger.Warning($"[Health] Steam BuildID {buildId} 가 고정 빌드 {GameVersionLogic.PinnedSteamBuildId} 와 다릅니다. "
                             + "훅 대상이 바뀌었을 수 있으니 [Health] 요약과 docs/handover/build-and-deploy.md 의 '게임 업데이트 대응 체크리스트'를 확인하세요.");
+                        break;
+                    case SteamBuildState.Unknown:
+                        MelonLogger.Warning($"[Health] Steam ACF 파일({acfPath})에서 buildid를 읽지 못했습니다. ACF 형식이 바뀌었는지 확인하세요.");
                         break;
                 }
 

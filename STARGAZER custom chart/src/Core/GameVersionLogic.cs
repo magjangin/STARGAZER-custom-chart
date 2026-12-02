@@ -64,8 +64,9 @@ namespace STARGAZER_custom_chart
                     : FingerprintComparison.Changed;
             }
 
-            // 손상된 v2 지문(ga= 누락)은 첫 실행으로 간주해 재기록한다.
-            if (string.IsNullOrEmpty(TryGetPart(previous, "ga")))
+            // 손상된 v2 지문(ga= 누락 또는 ga=none)은 첫 실행으로 간주해 재기록한다.
+            string? prevGa = TryGetPart(previous, "ga");
+            if (string.IsNullOrEmpty(prevGa) || string.Equals(prevGa, MissingPart, StringComparison.Ordinal))
             {
                 return FingerprintComparison.FirstRun;
             }
@@ -75,6 +76,29 @@ namespace STARGAZER_custom_chart
             return HasPartChanged(previous, current, "ga") || HasPartChanged(previous, current, "meta")
                 ? FingerprintComparison.Changed
                 : FingerprintComparison.Same;
+        }
+
+        // global-metadata.dat을 일시적으로 못 찾았을 때는 기존 유효 meta 지문을 유지해 거짓 경고를 막는다.
+        // 단, GameAssembly.dll 자체가 바뀌었다면 새 ga를 즉시 기록해 매 실행마다 업데이트 경고가 반복되지 않게 한다.
+        internal static bool ShouldWriteFingerprint(string? previous, string current, bool hasMetadata)
+        {
+            if (string.Equals(previous, current, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            if (hasMetadata || previous is null)
+            {
+                return true;
+            }
+
+            if (HasPartChanged(previous, current, "ga"))
+            {
+                return true;
+            }
+
+            string? prevMeta = TryGetPart(previous, "meta");
+            return string.IsNullOrEmpty(prevMeta) || string.Equals(prevMeta, MissingPart, StringComparison.Ordinal);
         }
 
         // 어느 파일이 바뀌었는지 로그에 남기기 위한 보조 함수. v1/v2 모두 처리한다.
@@ -118,8 +142,10 @@ namespace STARGAZER_custom_chart
             return null;
         }
 
-        // Steam appmanifest_*.acf(Valve KeyValues 텍스트)에서 "key" "value" 첫 항목을 읽는다.
-        // 따옴표로 키 경계를 고정하므로 "buildid"가 "TargetBuildID"에 걸리지 않는다(대소문자 무시).
+        private static readonly TimeSpan AcfRegexTimeout = TimeSpan.FromSeconds(1);
+
+        // Steam appmanifest_*.acf(Valve KeyValues 텍스트)에서 줄 시작의 "key" "value" 첫 항목을 읽는다.
+        // 따옴표와 줄 시작 앵커로 키 경계를 고정해 "buildid"가 "TargetBuildID"나 다른 값 안의 문자열에 걸리지 않는다(대소문자 무시).
         internal static string? TryReadAcfValue(string? acfText, string key)
         {
             if (string.IsNullOrEmpty(acfText) || string.IsNullOrEmpty(key))
@@ -129,8 +155,9 @@ namespace STARGAZER_custom_chart
 
             Match match = Regex.Match(
                 acfText,
-                "\"" + Regex.Escape(key) + "\"[ \\t]+\"([^\"\\r\\n]*)\"",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                "(?:^|\\r?\\n)[ \\t]*\"" + Regex.Escape(key) + "\"[ \\t]+\"([^\"\\r\\n]*)\"",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+                AcfRegexTimeout);
             return match.Success ? match.Groups[1].Value : null;
         }
 
@@ -146,8 +173,9 @@ namespace STARGAZER_custom_chart
                 : SteamBuildState.Different;
         }
 
-        // Steam StateFlags 비트: UpdateRequired(2) | UpdateStarted(512) | UpdateQueued(1024).
-        private const int SteamStateFlagUpdatePendingMask = 2 | 512 | 1024;
+        // Steam StateFlags 비트: UpdateRequired(2) | UpdateRunning(256) | UpdatePaused(512) | UpdateStarted(1024) |
+        // Downloading(1048576) | Staging(2097152) | Committing(4194304).
+        private const int SteamStateFlagUpdatePendingMask = 2 | 256 | 512 | 1024 | 1048576 | 2097152 | 4194304;
 
         // Steam이 업데이트를 대기 중인지(다음 실행 전에 고정 빌드가 깨질 수 있는지) 판정한다.
         //  - TargetBuildID가 비었거나 "0"이면 "대기 없음"이다. Steam은 대기 중인 업데이트가 없을 때 0을 쓰기도 해서,
