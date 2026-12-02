@@ -2,6 +2,19 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.15] - 2026-12-02
+3차(v1.2.15) 전수 감사: IL2CPP·리플렉션·패치 해석·SaveGuard/AllPerfect/UnlockAll/NoteMotion 업데이트 내성 전면 강화 및 단위 테스트 확충입니다.
+
+- **리플렉션·패치 해석 업데이트 내성 강화 (`PatchResolutionLogic` / `ReflectionSupport` / `PatchTargetSupport`)**:
+  - **`PatchResolutionLogic`**: `SafeGetConstructors`를 추가하고, `ScoreSignature`에서 기대 타입명 개수가 파라미터 수를 초과할 때 `-1` 반환하도록 수정했으며, `PickBestBySignature`에 선언 타입 우선순위(`declaringType`)를 부여했다. `ResolveLambdaMethod`는 2단계 중첩 클로저 및 `d__` 상태 머신 람다까지 탐색한다.
+  - **`ReflectionSupport`**: `CollectTypeMatches`에서 Il2CppInterop이 노출하는 `_foo`/`m_foo` + `Foo` 쌍을 `NormalizeMemberStem`으로 접어 비접두 `Foo`를 우선 선택하도록 수정해 거짓 모호성 실패를 없앴다.
+  - **`ReflectionSupport.Instantiation` / `PatchTargetSupport`**: `ScriptableObject.CreateInstance` 캐시 팩토리에서 이미 해석된 `Il2CppSystem.Type`을 캡처해 반복 조회를 없애고, `GetGameTypeIndex` 인덱스 생성을 `TypeLookupLock` 밖에서 수행한 뒤 원자적으로 교체하도록 개선했다.
+- **패치 안전성·세션 보호·중복 스캔 제거 (`NoteMotionPatches` / `JudgeAllPerfectPatch` / `TrackUnlockAllPatch` / `TrackRecordSaveGuardPatch` / `SaveGuardLogic`)**:
+  - **`NoteMotionPatches`**: `Prepare()`에서 파라미터 0이 `Single(float)`인지 검증해 개수 일치 폴백으로 인한 `PatchAll` 중단을 원천 차단했다.
+  - **`JudgeAllPerfectPatch` / `TrackUnlockAllPatch`**: 런타임 `EJudgements.BLUE` / `ELockType.NONE` 열거형 상수 값 검증으로 열거형 순서 변경 시 오작동을 방지하고, `_lastScanAssemblyCount`로 어셈블리 수가 변하지 않은 씬 전환에서 반복 리플렉션 스캔을 생략하도록 했다. `TrackUnlockAllPatch.PatchMethod`는 `ResolveUnlockMethodCandidate`를 통해 선언 타입·첫 파라미터 타입(`IUnlockItem`)을 우선 검증하고 모호한 오버로드는 임의 후킹하지 않는다.
+  - **`SaveGuardLogic` / `TrackRecordSaveGuardPatch` / `ModEntry`**: `ShouldPreservePlaySession`이 중간 `Loading`/`Transition` 씬에서도 세션을 유지하도록 보강하고, `ShouldClearLevelSelectorAlbum`으로 `ModeSelect`/`EnterTravel` 복귀 시에도 선택 앨범 캐시를 비운다. `TrackRecordSaveGuardPatch`는 `Pointer == IntPtr.Zero`인 죽은 IL2CPP 래퍼를 `null`로 처리하고 `catch` 폴백을 `SaveGuardLogic.Evaluate`로 통합했다.
+- **검증**: Release 빌드, 단위 테스트(신규 리플렉션·해금·SaveGuard 테스트 포함), `tools/bodycheck`(자체 검사·게임 인터롭 포함) 통과 (인게임 실기 플레이 검증은 미확인).
+
 ## [1.2.14] - 2026-12-02
 2차(v1.2.14) 전수 감사: `LogOnce` 상한 폭주 방지, 자켓/BGM 네이티브 메모리 누수 및 RAM 2배 점유 해소, 프리로드 동시성 스로틀링, `FileStamp` 단일 stat·경로 정규화 개선, `NoteMotion` 일시정지 복귀 영구 드리프트 수정 및 순수 로직 단위 테스트 추가입니다.
 

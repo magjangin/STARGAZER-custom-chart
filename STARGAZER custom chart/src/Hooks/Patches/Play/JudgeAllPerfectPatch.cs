@@ -37,6 +37,9 @@ namespace STARGAZER_custom_chart
         // 같은 경고를 씬 로드마다 반복하지 않도록 키별로 한 번만 남긴다.
         private static readonly HashSet<string> _warned = new HashSet<string>(StringComparer.Ordinal);
         private static bool _disabledLogged;
+        private static int _lastScanAssemblyCount = -1;
+        private static bool _judgementEnumValidated;
+        private static bool _judgementEnumMatches = true;
 
         public static void Initialize(HarmonyLib.Harmony harmony)
         {
@@ -54,6 +57,19 @@ namespace STARGAZER_custom_chart
                 }
                 return;
             }
+
+            if (!ValidateJudgementEnumConstant())
+            {
+                HookHealth.Report("올 퍼펙트 판정", _patched.Count, TotalPatchCount, "EJudgements.BLUE 값 변경됨");
+                return;
+            }
+
+            int currentAssemblyCount = AppDomain.CurrentDomain.GetAssemblies().Length;
+            if (_lastScanAssemblyCount == currentAssemblyCount)
+            {
+                return;
+            }
+            _lastScanAssemblyCount = currentAssemblyCount;
 
             int patchedBefore = _patched.Count;
 
@@ -251,11 +267,48 @@ namespace STARGAZER_custom_chart
             }
         }
 
+        private static bool ValidateJudgementEnumConstant()
+        {
+            if (_judgementEnumValidated)
+            {
+                return _judgementEnumMatches;
+            }
+
+            Type? resolvedEnum = StargazerCustomChartMod.ResolveGameType("Il2CppStargazer.Play.EJudgements");
+            if (resolvedEnum is null || !resolvedEnum.IsEnum)
+            {
+                return true;
+            }
+
+            _judgementEnumValidated = true;
+            try
+            {
+                object parsed = Enum.Parse(resolvedEnum, "BLUE");
+                int runtimeValue = Convert.ToInt32(parsed);
+                if (runtimeValue != (int)EJudgements.BLUE)
+                {
+                    _judgementEnumMatches = false;
+                    WarnOnce("enum.EJudgements.BLUE",
+                        $"[JudgePatch] EJudgements.BLUE 값이 변경되어({(int)EJudgements.BLUE} -> {runtimeValue}) 올 퍼펙트 패치를 비활성화합니다.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _judgementEnumMatches = false;
+                WarnOnce("enum.EJudgements.Parse",
+                    $"[JudgePatch] EJudgements.BLUE 열거형 검증 실패로 올 퍼펙트 패치를 비활성화합니다: {ex.Message}");
+            }
+
+            return _judgementEnumMatches;
+        }
+
         private static bool ShouldApplyAllPerfect()
         {
-            return CustomConfig.AllPerfect
-                && (!CustomConfig.AllPerfectCustomOnly
-                    || (StargazerCustomChartMod.IsCustomChartPlayActive && StargazerCustomChartMod.CurrentPlayAlbum is not null));
+            return SaveGuardLogic.ShouldApplyAllPerfect(
+                CustomConfig.AllPerfect,
+                CustomConfig.AllPerfectCustomOnly,
+                StargazerCustomChartMod.IsCustomChartPlayActive,
+                StargazerCustomChartMod.CurrentPlayAlbum is not null);
         }
 
         // Harmony 위치 기반 바인딩(__0, __2)을 사용해 게임 업데이트로 파라미터 이름이 바뀌거나

@@ -108,7 +108,8 @@ namespace STARGAZER_custom_chart
             }
 
             Type? found = null;
-            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+            Assembly[] loadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
+            foreach (Assembly assembly in loadedAssemblies)
             {
                 if (assembly.IsDynamic)
                 {
@@ -132,7 +133,7 @@ namespace STARGAZER_custom_chart
 
             if (found is null)
             {
-                found = ResolveGameTypeByShortName(fullName);
+                found = ResolveGameTypeByShortName(fullName, loadedAssemblies);
             }
 
             if (found is not null)
@@ -148,10 +149,10 @@ namespace STARGAZER_custom_chart
 
         private static string GetShortTypeKey(string fullName) => PatchResolutionLogic.GetShortTypeKey(fullName);
 
-        private static Type? ResolveGameTypeByShortName(string fullName)
+        private static Type? ResolveGameTypeByShortName(string fullName, Assembly[] loadedAssemblies)
         {
             string shortKey = GetShortTypeKey(fullName);
-            Dictionary<string, List<Type>> index = GetGameTypeIndex();
+            Dictionary<string, List<Type>> index = GetGameTypeIndex(loadedAssemblies);
 
             if (!index.TryGetValue(shortKey, out List<Type>? matches) || matches.Count == 0)
             {
@@ -172,16 +173,25 @@ namespace STARGAZER_custom_chart
             return matches[0];
         }
 
-        // 게임 어셈블리 타입의 짧은 이름 색인. 로드된 어셈블리 수가 바뀌면(지연 로드) 다시 만든다.
+        // 게임 어셈블리 타입의 짧은 이름 색인. 로드된 어셈블리 수가 바뀌면(지연 로드) 락 밖에서 새 색인을 만들어 atomic swap 한다.
         // 반환된 사전은 교체만 되고 수정되지 않으므로 락 밖에서 읽어도 안전하다.
-        private static Dictionary<string, List<Type>> GetGameTypeIndex()
+        private static Dictionary<string, List<Type>> GetGameTypeIndex(Assembly[]? loadedAssemblies = null)
         {
-            Assembly[] loadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
+            loadedAssemblies ??= AppDomain.CurrentDomain.GetAssemblies();
+            lock (TypeLookupLock)
+            {
+                if (_shortTypeNameIndex is not null && _shortTypeNameIndexAssemblyCount == loadedAssemblies.Length)
+                {
+                    return _shortTypeNameIndex;
+                }
+            }
+
+            Dictionary<string, List<Type>> built = BuildShortTypeNameIndex(loadedAssemblies);
             lock (TypeLookupLock)
             {
                 if (_shortTypeNameIndex is null || _shortTypeNameIndexAssemblyCount != loadedAssemblies.Length)
                 {
-                    _shortTypeNameIndex = BuildShortTypeNameIndex(loadedAssemblies);
+                    _shortTypeNameIndex = built;
                     _shortTypeNameIndexAssemblyCount = loadedAssemblies.Length;
                 }
 
@@ -346,7 +356,8 @@ namespace STARGAZER_custom_chart
                 allMethods.Where(m => string.Equals(m.Name, spec.MethodName, StringComparison.Ordinal)),
                 spec.ParameterCount,
                 spec.ParameterTypeNameContains,
-                exactTypeNames: false);
+                exactTypeNames: false,
+                declaringType: type);
             if (exact is not null)
             {
                 return exact;
@@ -358,7 +369,8 @@ namespace STARGAZER_custom_chart
                     allMethods.Where(m => string.Equals(m.Name, alternateName, StringComparison.Ordinal)),
                     spec.ParameterCount,
                     spec.ParameterTypeNameContains,
-                    exactTypeNames: false);
+                    exactTypeNames: false,
+                    declaringType: type);
                 if (alternate is not null)
                 {
                     MelonLogger.Warning($"[HookPatch][resolve] {spec.TypeName}.{spec.MethodName} 대신 대체 이름 {DescribeMethod(alternate)} 로 연결합니다.");

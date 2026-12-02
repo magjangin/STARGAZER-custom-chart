@@ -32,6 +32,9 @@ namespace STARGAZER_custom_chart
         // 못 찾은 대상 경고는 씬 로드마다 반복하지 않도록 키별로 한 번만 남긴다.
         private static readonly HashSet<string> _warned = new HashSet<string>(StringComparer.Ordinal);
         private static bool _disabledLogged;
+        private static int _lastScanAssemblyCount = -1;
+        private static bool _lockTypeEnumValidated;
+        private static bool _lockTypeEnumMatches = true;
 
         public static void Initialize(HarmonyLib.Harmony harmony)
         {
@@ -51,6 +54,13 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
+            int currentAssemblyCount = AppDomain.CurrentDomain.GetAssemblies().Length;
+            if (_lastScanAssemblyCount == currentAssemblyCount)
+            {
+                return;
+            }
+            _lastScanAssemblyCount = currentAssemblyCount;
+
             int patchedBefore = _patched.Count;
 
             // 대상 타입을 컴파일 타임 typeof 대신 ResolveGameType(네임스페이스 변경 시 짧은 이름 폴백)으로 찾고,
@@ -60,12 +70,16 @@ namespace STARGAZER_custom_chart
             Type? unlockModuleType = StargazerCustomChartMod.ResolveGameType(UnlockDataModuleTypeName);
             Type? currencyModuleType = StargazerCustomChartMod.ResolveGameType(CurrencyModuleTypeName);
             Type? lockTypeEnum = StargazerCustomChartMod.ResolveGameType(LockTypeEnumName);
+            bool lockTypeValid = ValidateLockTypeEnumConstant(lockTypeEnum);
 
             // 1. INNER_TrackData.get_IsUnlocked
             PatchGetter(harmony, innerTrackDataType, InnerTrackDataTypeName, typeof(bool), "IsUnlocked", nameof(Get_IsUnlocked_Prefix), "Unlocked");
 
             // 2. INNER_TrackData.get_LockType
-            PatchGetter(harmony, innerTrackDataType, InnerTrackDataTypeName, lockTypeEnum, "LockType", nameof(Get_LockType_Prefix), "TrackLockType");
+            if (lockTypeValid)
+            {
+                PatchGetter(harmony, innerTrackDataType, InnerTrackDataTypeName, lockTypeEnum, "LockType", nameof(Get_LockType_Prefix), "TrackLockType");
+            }
 
             // 3. INNER_TrackData.get_UnlockCost
             PatchGetter(harmony, innerTrackDataType, InnerTrackDataTypeName, typeof(int), "UnlockCost", nameof(Get_UnlockCost_Prefix), "Cost", "Price");
@@ -74,19 +88,59 @@ namespace STARGAZER_custom_chart
             PatchGetter(harmony, iTrackDataType, ITrackDataTypeName, typeof(bool), "IsUnlocked", nameof(Get_IsUnlocked_Prefix), "Unlocked");
 
             // 5. ITrackData.get_LockType
-            PatchGetter(harmony, iTrackDataType, ITrackDataTypeName, lockTypeEnum, "LockType", nameof(Get_LockType_Prefix), "TrackLockType");
+            if (lockTypeValid)
+            {
+                PatchGetter(harmony, iTrackDataType, ITrackDataTypeName, lockTypeEnum, "LockType", nameof(Get_LockType_Prefix), "TrackLockType");
+            }
 
             // 6. UserDataLoader.INNER_UnlockDataModule.IsUnlocked
-            PatchMethod(harmony, unlockModuleType, UnlockDataModuleTypeName, "IsUnlocked", nameof(UnlockDataModule_IsUnlocked_Prefix), typeof(bool), preferredParamCount: 1, "IsTrackUnlocked", "CheckUnlocked");
+            PatchMethod(harmony, unlockModuleType, UnlockDataModuleTypeName, "IsUnlocked", nameof(UnlockDataModule_IsUnlocked_Prefix), typeof(bool), preferredParamCount: 1, expectedFirstParamShortName: "IUnlockItem", "IsTrackUnlocked", "CheckUnlocked");
 
             // 7. UserDataLoader.INNER_CurrencyModule.GetVolts
-            PatchMethod(harmony, currencyModuleType, CurrencyModuleTypeName, "GetVolts", nameof(CurrencyModule_GetVolts_Prefix), typeof(long), preferredParamCount: 0, "GetVolt", "GetCurrency");
+            PatchMethod(harmony, currencyModuleType, CurrencyModuleTypeName, "GetVolts", nameof(CurrencyModule_GetVolts_Prefix), typeof(long), preferredParamCount: 0, expectedFirstParamShortName: null, "GetVolt", "GetCurrency");
 
             HookHealth.Report("전곡 해금", _patched.Count, TotalPatchCount);
             if (_patched.Count != patchedBefore)
             {
                 MelonLogger.Msg($"[UnlockAllPatch] 전곡 해금 패치 적용 ({_patched.Count}/{TotalPatchCount}개 훅 등록)");
             }
+        }
+
+        private static bool ValidateLockTypeEnumConstant(Type? lockTypeEnum)
+        {
+            if (_lockTypeEnumValidated)
+            {
+                return _lockTypeEnumMatches;
+            }
+
+            if (lockTypeEnum is null || !lockTypeEnum.IsEnum)
+            {
+                return true;
+            }
+
+            _lockTypeEnumValidated = true;
+            try
+            {
+                int runtimeValue = Convert.ToInt32(Enum.Parse(lockTypeEnum, "NONE"));
+                if (runtimeValue != (int)ELockType.NONE)
+                {
+                    _lockTypeEnumMatches = false;
+                    if (_warned.Add("enum.ELockType.NONE"))
+                    {
+                        MelonLogger.Warning($"[UnlockAllPatch] ELockType.NONE 값이 변경되어({(int)ELockType.NONE} -> {runtimeValue}) LockType 패치를 건너뜁니다.");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _lockTypeEnumMatches = false;
+                if (_warned.Add("enum.ELockType.Parse"))
+                {
+                    MelonLogger.Warning($"[UnlockAllPatch] ELockType.NONE 검증 실패로 LockType 패치를 건너뜁니다: {ex.Message}");
+                }
+            }
+
+            return _lockTypeEnumMatches;
         }
 
         private static void PatchGetter(
@@ -209,7 +263,7 @@ namespace STARGAZER_custom_chart
                     return found;
                 }
             }
-            catch (AmbiguousMatchException)
+            catch
             {
             }
 
@@ -236,6 +290,7 @@ namespace STARGAZER_custom_chart
             string prefixMethodName,
             Type expectedReturnType,
             int? preferredParamCount = null,
+            string? expectedFirstParamShortName = null,
             params string[] alternateMethodNames)
         {
             string key = $"{targetTypeLabel}.{methodName}";
@@ -252,62 +307,26 @@ namespace STARGAZER_custom_chart
 
             try
             {
-                const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-                var exactMatches = CollectMatchingMethods(targetType, methodName, expectedReturnType, Flags);
+                var (method, fallbackReason, wasAmbiguous, candidateCount) = PatchResolutionLogic.ResolveUnlockMethodCandidate(
+                    targetType,
+                    methodName,
+                    expectedReturnType,
+                    preferredParamCount,
+                    expectedFirstParamShortName,
+                    alternateMethodNames);
 
-                if (exactMatches.Count == 0 && alternateMethodNames.Length > 0)
+                if (fallbackReason is not null && method is not null && _warned.Add($"resolve.method.{key}.{method.Name}"))
                 {
-                    foreach (string altName in alternateMethodNames)
-                    {
-                        exactMatches = CollectMatchingMethods(targetType, altName, expectedReturnType, Flags);
-                        if (exactMatches.Count > 0)
-                        {
-                            if (_warned.Add($"resolve.method.{key}.{altName}"))
-                            {
-                                MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 대체 이름 '{altName}' 후보로 연결합니다.");
-                            }
-                            break;
-                        }
-                    }
+                    MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 {fallbackReason} 후보 '{method.Name}' 로 연결합니다.");
                 }
 
-                MethodInfo? method = null;
-                if (exactMatches.Count == 1)
+                if (wasAmbiguous)
                 {
-                    method = exactMatches[0];
-                }
-                else if (exactMatches.Count > 1)
-                {
-                    if (preferredParamCount.HasValue)
+                    if (_warned.Add(key + "#ambiguous"))
                     {
-                        var arityMatches = new List<MethodInfo>();
-                        foreach (MethodInfo candidate in exactMatches)
-                        {
-                            if (PatchResolutionLogic.SafeGetParameterCount(candidate) == preferredParamCount.Value)
-                            {
-                                arityMatches.Add(candidate);
-                            }
-                        }
-
-                        if (arityMatches.Count > 0)
-                        {
-                            method = arityMatches[0];
-                            if (arityMatches.Count > 1 && _warned.Add(key + "#arityAmbiguous"))
-                            {
-                                MelonLogger.Warning($"[UnlockAllPatch] {key} 에 인자 {preferredParamCount.Value}개 오버로드가 {arityMatches.Count}개 있어 첫 후보({method})만 연결합니다.");
-                            }
-                        }
+                        MelonLogger.Warning($"[UnlockAllPatch] {key} 후보 {candidateCount}개가 모호해 엉뚱한 오버로드를 건드리지 않도록 건너뜁니다.");
                     }
-
-                    if (method == null)
-                    {
-                        // 오버로드가 여럿인데 기대 인자 수와 맞는 게 없으면 첫 후보를 쓰되, 잘못 걸렸을 가능성을 로그로 남긴다.
-                        method = exactMatches[0];
-                        if (_warned.Add(key + "#ambiguous"))
-                        {
-                            MelonLogger.Warning($"[UnlockAllPatch] {key} 오버로드 {exactMatches.Count}개 중 인자 {preferredParamCount?.ToString() ?? "?"}개짜리가 없어 첫 후보({method})로 대체합니다. 게임 업데이트 후 해금이 어긋나면 이 줄부터 확인하세요.");
-                        }
-                    }
+                    return;
                 }
 
                 if (method != null)
@@ -338,23 +357,6 @@ namespace STARGAZER_custom_chart
                     MelonLogger.Warning($"[UnlockAllPatch] {key} 패치 중 예외: {ex.GetType().Name}: {ex.Message}");
                 }
             }
-        }
-
-        private static List<MethodInfo> CollectMatchingMethods(Type targetType, string methodName, Type expectedReturnType, BindingFlags flags)
-        {
-            var matches = new List<MethodInfo>();
-            foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(targetType, flags))
-            {
-                if (!candidate.IsAbstract
-                    && string.Equals(candidate.Name, methodName, StringComparison.Ordinal)
-                    && !candidate.IsGenericMethod
-                    && candidate.ReturnType == expectedReturnType)
-                {
-                    matches.Add(candidate);
-                }
-            }
-
-            return matches;
         }
 
         private static bool Get_IsUnlocked_Prefix(ref bool __result)

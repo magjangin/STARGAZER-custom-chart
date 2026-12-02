@@ -46,7 +46,112 @@ namespace STARGAZER_custom_chart
             string name = type.Name;
             return name.StartsWith("__c", StringComparison.Ordinal)
                 || name.StartsWith("<>c", StringComparison.Ordinal)
-                || name.IndexOf("DisplayClass", StringComparison.Ordinal) >= 0;
+                || name.IndexOf("DisplayClass", StringComparison.Ordinal) >= 0
+                || name.IndexOf("d__", StringComparison.Ordinal) >= 0;
+        }
+
+        internal static bool IsCompilerBackingMember(string name)
+        {
+            return name.EndsWith("k__BackingField", StringComparison.Ordinal)
+                || name.StartsWith("<", StringComparison.Ordinal);
+        }
+
+        internal static bool HasBackingPrefix(string name)
+        {
+            return (name.Length > 1 && name[0] == '_')
+                || (name.Length > 2 && name.StartsWith("m_", StringComparison.OrdinalIgnoreCase));
+        }
+
+        internal static string NormalizeMemberStem(string name)
+        {
+            if (name.Length > 2 && name.StartsWith("m_", StringComparison.OrdinalIgnoreCase))
+            {
+                return name.Substring(2);
+            }
+
+            if (name.Length > 1 && name[0] == '_')
+            {
+                return name.TrimStart('_');
+            }
+
+            return name;
+        }
+
+        internal static string FormatShortTypeName(Type type)
+        {
+            if (type.IsByRef || type.IsPointer)
+            {
+                Type? element = type.GetElementType();
+                if (element is not null)
+                {
+                    return FormatShortTypeName(element);
+                }
+            }
+
+            string baseName = StripGenericArity(type.Name);
+            if (!type.IsGenericType)
+            {
+                return baseName;
+            }
+
+            Type[] args = type.GetGenericArguments();
+            if (args.Length == 0)
+            {
+                return baseName;
+            }
+
+            string formattedArgs = string.Join(",", args.Select(FormatShortTypeName));
+            return $"{baseName}<{formattedArgs}>";
+        }
+
+        internal static bool MatchesShortTypeName(Type memberType, string expectedTypeShortName, bool matchGenericArgs)
+        {
+            string actual = matchGenericArgs
+                ? FormatShortTypeName(memberType)
+                : StripGenericArity(memberType.Name);
+            return string.Equals(actual, expectedTypeShortName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static bool TryExtractListElementShortName(string expectedTypeShortName, out string elementShortName)
+        {
+            if (expectedTypeShortName.StartsWith("List<", StringComparison.OrdinalIgnoreCase)
+                && expectedTypeShortName.EndsWith(">", StringComparison.Ordinal)
+                && expectedTypeShortName.Length > 6)
+            {
+                elementShortName = expectedTypeShortName.Substring(5, expectedTypeShortName.Length - 6).Trim();
+                return elementShortName.Length > 0;
+            }
+
+            elementShortName = string.Empty;
+            return false;
+        }
+
+        internal static bool MatchesCollectionElementShortName(Type memberType, string elementShortName)
+        {
+            if (memberType.IsArray)
+            {
+                Type? elem = memberType.GetElementType();
+                return elem is not null && MatchesShortTypeName(elem, elementShortName, matchGenericArgs: false);
+            }
+
+            if (!memberType.IsGenericType)
+            {
+                return false;
+            }
+
+            Type[] args = memberType.GetGenericArguments();
+            if (args.Length != 1)
+            {
+                return false;
+            }
+
+            string containerName = StripGenericArity(memberType.Name);
+            bool isCollectionContainer = containerName.IndexOf("List", StringComparison.OrdinalIgnoreCase) >= 0
+                || containerName.IndexOf("Array", StringComparison.OrdinalIgnoreCase) >= 0
+                || containerName.IndexOf("Collection", StringComparison.OrdinalIgnoreCase) >= 0
+                || containerName.IndexOf("Enumerable", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            return isCollectionContainer && MatchesShortTypeName(args[0], elementShortName, matchGenericArgs: false);
         }
 
         // 깨진 IL2CPP 인터롭 메서드/생성자에서 GetParameters()가 예외를 던져 전체 탐색이 중단되는 것을 격리한다.
@@ -104,6 +209,18 @@ namespace STARGAZER_custom_chart
             }
         }
 
+        internal static ConstructorInfo[] SafeGetConstructors(Type type, BindingFlags flags)
+        {
+            try
+            {
+                return type.GetConstructors(flags);
+            }
+            catch
+            {
+                return Array.Empty<ConstructorInfo>();
+            }
+        }
+
         internal static ParameterInfo[]? SafeGetIndexParameters(PropertyInfo property)
         {
             try
@@ -120,6 +237,11 @@ namespace STARGAZER_custom_chart
         // exactTypeNames면 포함 일치를 허용하지 않는다("Pattern"이 "PatternLoader"에 걸리지 않게).
         internal static int ScoreSignature(MethodInfo method, int expectedParamCount, string[] expectedTypeNames, bool exactTypeNames)
         {
+            if (expectedTypeNames.Length > expectedParamCount)
+            {
+                return -1;
+            }
+
             ParameterInfo[]? parameters = SafeGetParameters(method);
             if (parameters is null || parameters.Length != expectedParamCount)
             {
@@ -157,17 +279,26 @@ namespace STARGAZER_custom_chart
             IEnumerable<MethodInfo> candidates,
             int expectedParamCount,
             string[] expectedTypeNames,
-            bool exactTypeNames)
+            bool exactTypeNames,
+            Type? declaringType = null)
         {
             MethodInfo? best = null;
             int bestScore = -1;
+            bool bestIsDeclared = false;
             foreach (MethodInfo method in candidates)
             {
                 int score = ScoreSignature(method, expectedParamCount, expectedTypeNames, exactTypeNames);
-                if (score > bestScore)
+                if (score < 0)
+                {
+                    continue;
+                }
+
+                bool isDeclared = declaringType is not null && method.DeclaringType == declaringType;
+                if (score > bestScore || (score == bestScore && isDeclared && !bestIsDeclared))
                 {
                     best = method;
                     bestScore = score;
+                    bestIsDeclared = isDeclared;
                 }
             }
 
@@ -201,13 +332,7 @@ namespace STARGAZER_custom_chart
             string[] expectedTypeNames)
         {
             var scopes = new List<Type> { ownerType };
-            try
-            {
-                scopes.AddRange(ownerType.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic).Where(IsCompilerGeneratedClosureType));
-            }
-            catch
-            {
-            }
+            AppendNestedClosureScopes(ownerType, scopes, remainingDepth: 2);
 
             var sameOwner = new List<MethodInfo>();
             var anyOwner = new List<MethodInfo>();
@@ -240,6 +365,135 @@ namespace STARGAZER_custom_chart
 
             List<MethodInfo> all = sameOwner.Count > 0 ? sameOwner : anyOwner;
             return (chosen, all);
+        }
+
+        private static void AppendNestedClosureScopes(Type type, List<Type> scopes, int remainingDepth)
+        {
+            if (remainingDepth <= 0)
+            {
+                return;
+            }
+
+            try
+            {
+                foreach (Type nested in type.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
+                {
+                    if (!IsCompilerGeneratedClosureType(nested))
+                    {
+                        continue;
+                    }
+
+                    scopes.Add(nested);
+                    AppendNestedClosureScopes(nested, scopes, remainingDepth - 1);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        internal static (MethodInfo? Method, string? FallbackReason, bool WasAmbiguous, int CandidateCount) ResolveUnlockMethodCandidate(
+            Type targetType,
+            string methodName,
+            Type expectedReturnType,
+            int? preferredParamCount,
+            string? expectedFirstParamShortName,
+            params string[] alternateMethodNames)
+        {
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            MethodInfo[] allMethods = SafeGetMethods(targetType, Flags);
+
+            string? usedAlternate = null;
+            List<MethodInfo> matches = FilterMethodsByNameAndReturn(allMethods, methodName, expectedReturnType);
+            if (matches.Count == 0 && alternateMethodNames.Length > 0)
+            {
+                foreach (string altName in alternateMethodNames)
+                {
+                    matches = FilterMethodsByNameAndReturn(allMethods, altName, expectedReturnType);
+                    if (matches.Count > 0)
+                    {
+                        usedAlternate = altName;
+                        break;
+                    }
+                }
+            }
+
+            if (matches.Count == 0)
+            {
+                return (null, null, false, 0);
+            }
+
+            string? reason = usedAlternate is null ? null : $"대체 이름 '{usedAlternate}'";
+            if (matches.Count == 1)
+            {
+                return (matches[0], reason, false, 1);
+            }
+
+            List<MethodInfo> pool = matches;
+            if (preferredParamCount.HasValue)
+            {
+                var arityMatches = pool.Where(m => SafeGetParameterCount(m) == preferredParamCount.Value).ToList();
+                if (arityMatches.Count == 1)
+                {
+                    return (arityMatches[0], reason, false, 1);
+                }
+
+                if (arityMatches.Count > 1)
+                {
+                    pool = arityMatches;
+                }
+            }
+
+            var declaredMatches = pool.Where(m => m.DeclaringType == targetType).ToList();
+            if (declaredMatches.Count == 1)
+            {
+                return (declaredMatches[0], reason, false, 1);
+            }
+
+            if (declaredMatches.Count > 1)
+            {
+                pool = declaredMatches;
+            }
+
+            if (!string.IsNullOrEmpty(expectedFirstParamShortName))
+            {
+                var typedMatches = pool.Where(m =>
+                {
+                    ParameterInfo[]? parameters = SafeGetParameters(m);
+                    return parameters is { Length: > 0 }
+                        && MatchesTypeShortName(parameters[0].ParameterType, expectedFirstParamShortName, expectByRef: false);
+                }).ToList();
+
+                if (typedMatches.Count == 1)
+                {
+                    return (typedMatches[0], reason, false, 1);
+                }
+
+                if (typedMatches.Count > 1)
+                {
+                    pool = typedMatches;
+                }
+            }
+
+            return (null, reason, true, pool.Count);
+        }
+
+        private static List<MethodInfo> FilterMethodsByNameAndReturn(MethodInfo[] allMethods, string methodName, Type expectedReturnType)
+        {
+            var matches = new List<MethodInfo>();
+            for (int i = 0; i < allMethods.Length; i++)
+            {
+                MethodInfo candidate = allMethods[i];
+                if (!candidate.IsAbstract
+                    && !candidate.IsGenericMethod
+                    && string.Equals(candidate.Name, methodName, StringComparison.Ordinal)
+                    && candidate.ReturnType == expectedReturnType)
+                {
+                    matches.Add(candidate);
+                }
+            }
+
+            return matches;
         }
 
         /// <summary>
