@@ -78,5 +78,28 @@ namespace STARGAZER_custom_chart.Tests
 
             Assert.Null(CustomTrackInfo.TryParse(bigPath));
         }
+
+        [Fact]
+        public void TryParse_SupportsKoreanAndTraditionalChineseLevelKeys()
+        {
+            string path = Path.Combine(_tempDir, "info_i18n.txt");
+            File.WriteAllText(path, string.Join("\n",
+                "코스믹 : 4",
+                "스텔라 : 9",
+                "보이드 : 13",
+                "title = Test"));
+
+            CustomTrackInfo? ko = CustomTrackInfo.TryParse(path);
+            Assert.NotNull(ko);
+            Assert.Equal("4", ko!.Levels["cosmic"]);
+            Assert.Equal("9", ko.Levels["stellar"]);
+            Assert.Equal("13", ko.Levels["void"]);
+
+            File.WriteAllText(path, "恆星 : 10\n虛空 : 14");
+            CustomTrackInfo? tc = CustomTrackInfo.TryParse(path);
+            Assert.NotNull(tc);
+            Assert.Equal("10", tc!.Levels["stellar"]);
+            Assert.Equal("14", tc.Levels["void"]);
+        }
     }
 }

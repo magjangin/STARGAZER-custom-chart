@@ -23,12 +23,17 @@ namespace STARGAZER_custom_chart
         private static readonly Dictionary<string, string> LevelKeyMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             { "cosmic", "cosmic" },
+            { "코스믹", "cosmic" },
             { "宇宙", "cosmic" },
             { "星空", "cosmic" },
             { "stellar", "stellar" },
+            { "스텔라", "stellar" },
             { "恒星", "stellar" },
+            { "恆星", "stellar" },
             { "void", "void" },
+            { "보이드", "void" },
             { "虚空", "void" },
+            { "虛空", "void" },
         };
 
         private readonly Dictionary<string, string> _levels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

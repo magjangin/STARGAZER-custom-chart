@@ -127,7 +127,7 @@ namespace STARGAZER_custom_chart
             // 이 경로를 캐시 키로 그대로 쓰므로 호출마다 Path.GetFullPath를 다시 하지 않는다.
             try
             {
-                directoryPath = Path.GetFullPath(directoryPath);
+                directoryPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directoryPath));
             }
             catch
             {
@@ -233,12 +233,20 @@ namespace STARGAZER_custom_chart
             }
 
             var generalBms = new List<string>();
+            var levelCandidates = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             foreach (string file in bmsFiles)
             {
                 string stem = Path.GetFileNameWithoutExtension(file);
                 string? matchedLevel = MatchLevelFromStem(stem);
                 if (matchedLevel is not null)
                 {
+                    if (!levelCandidates.TryGetValue(matchedLevel, out var candidates))
+                    {
+                        candidates = new List<string>();
+                        levelCandidates[matchedLevel] = candidates;
+                    }
+                    candidates.Add(file);
+
                     // 정확히 "cosmic.bms" 형태가 접미사("*_cosmic.bms")보다 우선한다.
                     if (!_levelBmsPaths.ContainsKey(matchedLevel)
                         || string.Equals(stem, matchedLevel, StringComparison.OrdinalIgnoreCase))
@@ -249,6 +257,14 @@ namespace STARGAZER_custom_chart
                 else
                 {
                     generalBms.Add(file);
+                }
+            }
+
+            foreach (var pair in levelCandidates)
+            {
+                if (pair.Value.Count > 1)
+                {
+                    _warnings.Add($"{pair.Key} 난이도 .bms 파일이 {pair.Value.Count}개 발견되어 '{Path.GetFileName(_levelBmsPaths[pair.Key])}' 를 사용합니다.");
                 }
             }
 
