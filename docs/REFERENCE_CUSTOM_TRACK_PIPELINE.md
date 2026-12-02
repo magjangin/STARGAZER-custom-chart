@@ -141,19 +141,21 @@ Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)> InjectedCustomTrackAlbu
 
 ### 훅 지점
 
-대상은 `StargazerNote.Behaviour(Single)`와 `StargazerLongNote.Behaviour(Single)` 두 개이며, **둘 다** Prefix와 Postfix를 겁니다.
+대상은 `StargazerNote.Behaviour(Single)`와 `StargazerLongNote.Behaviour(Single)` 두 개이며, **둘 다** Prefix·Postfix·Finalizer(`[ThreadStatic] _noteMotionCallDepth` 재진입 가드)를 겁니다.
 
 | 시점 | 하는 일 |
 | --- | --- |
-| Prefix | 지난 프레임에 우리가 얹은 오프셋을 되돌려 게임에 원래 위치를 돌려준다 |
+| Prefix | 지난 프레임에 우리가 얹은 오프셋을 되돌려 게임에 원래 위치를 돌려준다 (`TransformPtr` 일치 확인으로 일시정지 후 복귀 시에도 영구 드리프트 방지) |
 | Postfix | 게임이 계산한 위치를 기준으로 오프셋을 다시 얹는다 |
+| Finalizer | `Behaviour` 내부 예외 시에도 재진입 깊이 카운터를 안전하게 복구한다 |
 
 - 인자 `deltatime`은 **판정선까지 남은 초**입니다(`NoteObjectBase.OnUpdate`가 `Timing - 현재시각`을 넘김).
   판정선을 지나면 음수가 됩니다. 흔들림 감쇠가 이 값을 씁니다.
 - Prefix/Postfix 쌍으로 처리하는 이유는, 게임이 위치를 절대값으로 쓰든 이전 값에 누적하든
   **오프셋이 쌓이지 않게** 하기 위함입니다.
 - 롱노트는 `Behaviour`를 따로 override하므로 두 타입 모두 후킹합니다.
-  override가 `base.Behaviour`를 부르면 한 프레임에 두 번 들어오는데, 노트별 프레임 가드가 두 번째를 걸러 냅니다.
+  override가 `base.Behaviour`를 부르면 한 프레임에 두 번 들어오는데, `_noteMotionCallDepth`와 노트별 프레임 가드가 두 번째를 걸러 냅니다.
+- 플레이 종료/비플레이 씬 진입 시 `ResetPlaySessionState()`가 `ResetNoteMotionState()`를 호출해 `RectTransform` 캐시 참조를 즉시 비웁니다.
 - **이 훅은 매 프레임 노트마다 불립니다.** 공용 `HookPrefix`/`HookPostfix`(로깅 포함)를 쓰면 안 됩니다.
   설정이 전부 꺼져 있으면 `Prepare()`가 `false`를 돌려줘 아예 패치되지 않습니다.
 

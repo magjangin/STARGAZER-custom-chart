@@ -41,13 +41,14 @@ namespace STARGAZER_custom_chart
             long now = Stopwatch.GetTimestamp();
             try
             {
-                if (!File.Exists(fullPath))
+                var info = new FileInfo(fullPath);
+                if (!info.Exists)
                 {
                     SetStampCacheEntry(fullPath, now, exists: false, MissingFileStamp);
                     return MissingFileStamp;
                 }
 
-                DateTime stamp = File.GetLastWriteTimeUtc(fullPath);
+                DateTime stamp = info.LastWriteTimeUtc;
                 SetStampCacheEntry(fullPath, now, exists: true, stamp);
                 return stamp;
             }
@@ -68,13 +69,10 @@ namespace STARGAZER_custom_chart
         }
 
         // 서빙 캐시 키. 앨범 경로는 CustomAlbum.TryLoad에서 이미 정규화돼 있어 보통 그대로 돌려주지만,
-        // 상대·혼합 구분자·.. 세그먼트가 섞인 경로는 정규화한다.
+        // 상대·혼합 구분자·중복 \\·실제 도트 세그먼트가 섞인 경로만 정규화한다.
         private static string ToServePath(string path)
         {
-            if (Path.IsPathFullyQualified(path)
-                && path.IndexOf("..", StringComparison.Ordinal) < 0
-                && path.IndexOf('/') < 0
-                && path.IndexOf(@"\.\", StringComparison.Ordinal) < 0)
+            if (!FileStampPathLogic.NeedsFullPathNormalization(path))
             {
                 return path;
             }

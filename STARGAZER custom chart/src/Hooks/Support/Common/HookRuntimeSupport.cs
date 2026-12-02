@@ -13,18 +13,39 @@ namespace STARGAZER_custom_chart
         private const int MaxLoggedOnceEntries = 4096;
         private static readonly HashSet<string> LoggedOnceCache = new HashSet<string>(StringComparer.Ordinal);
         private static readonly object LoggedOnceLock = new object();
+        private static bool _logOnceOverflowWarned;
 
         private static bool LogOnce(string key)
         {
+            bool warnOverflow = false;
+            bool added = false;
             lock (LoggedOnceLock)
             {
-                if (LoggedOnceCache.Count >= MaxLoggedOnceEntries)
+                if (LoggedOnceCache.Contains(key))
                 {
-                    return !LoggedOnceCache.Contains(key);
+                    return false;
                 }
 
-                return LoggedOnceCache.Add(key);
+                if (LoggedOnceCache.Count >= MaxLoggedOnceEntries)
+                {
+                    if (!_logOnceOverflowWarned)
+                    {
+                        _logOnceOverflowWarned = true;
+                        warnOverflow = true;
+                    }
+                }
+                else
+                {
+                    added = LoggedOnceCache.Add(key);
+                }
             }
+
+            if (warnOverflow)
+            {
+                MelonLoader.MelonLogger.Warning($"[LogOnce] 1회 로그 캐시 상한({MaxLoggedOnceEntries})에 도달해 이후 신규 키 로그는 생략합니다.");
+            }
+
+            return added;
         }
 
         // 키는 PatchSpec 논리 이름(TypeName.MethodName)이다. 대체 해석된 대상도 같은 키로 판정된다.
