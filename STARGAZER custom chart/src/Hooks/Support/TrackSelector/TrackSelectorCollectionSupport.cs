@@ -115,7 +115,7 @@ namespace STARGAZER_custom_chart
             {
                 (MethodInfo? insertMethod, Type? targetType) = InsertMethodCache.GetOrAdd(tracks.GetType(), listType =>
                 {
-                    foreach (MethodInfo method in listType.GetMethods(InstanceMemberFlags))
+                    foreach (MethodInfo method in PatchResolutionLogic.SafeGetMethods(listType, InstanceMemberFlags))
                     {
                         if (!string.Equals(method.Name, "Insert", StringComparison.Ordinal))
                         {
@@ -174,8 +174,7 @@ namespace STARGAZER_custom_chart
                 MethodInfo? closedTryCast = null;
                 try
                 {
-                    MethodInfo? openTryCast = key.Source
-                        .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                    MethodInfo? openTryCast = PatchResolutionLogic.SafeGetMethods(key.Source, BindingFlags.Public | BindingFlags.Instance)
                         .FirstOrDefault(m => string.Equals(m.Name, "TryCast", StringComparison.Ordinal)
                             && m.IsGenericMethodDefinition
                             && PatchResolutionLogic.SafeGetParameterCount(m) == 0);

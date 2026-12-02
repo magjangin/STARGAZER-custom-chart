@@ -15,9 +15,6 @@ namespace STARGAZER_custom_chart
         // (AGENTS.md Dead End 2: 2026-08-08 실측, 값을 바꾸면 인게임 진입 시 무한 로딩).
         // 게임 자체의 세터인 LevelItem.FetchLevelText(string)를 호출해 원본 서식을 그대로 유지한다.
 
-        // ELevels 선언 순서. 이름으로 난이도를 못 알아낼 때의 폴백.
-        private static readonly string[] LevelOrderFallback = { "Cosmic", "Stellar", "Void" };
-
         // 지금 난이도 선택 화면에 떠 있는 앨범(없으면 공식 곡). FocusedTrackViewer 판정 결과를 재사용한다.
         private static CustomAlbum? LevelSelectorAlbum;
 
@@ -47,11 +44,12 @@ namespace STARGAZER_custom_chart
         private static IntPtr _lastFocusedTrackPtr;
         private static int _lastFocusedViewerFrame = -1;
 
-        private static bool IsKnownLevelKey(string? key) =>
-            !string.IsNullOrEmpty(key)
-            && (string.Equals(key, "Cosmic", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Stellar", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(key, "Void", StringComparison.OrdinalIgnoreCase));
+        private static void ResetFocusedViewerDebounce()
+        {
+            _lastFocusedViewerPtr = IntPtr.Zero;
+            _lastFocusedTrackPtr = IntPtr.Zero;
+            _lastFocusedViewerFrame = -1;
+        }
 
         private static void HandleLevelSelectorRefresh(object? instance)
         {
@@ -116,11 +114,13 @@ namespace STARGAZER_custom_chart
                     // SelectionItem<ELevels>.selectedValue는 제네릭이라 리플렉션으로 읽으면 enum이 아닌
                     // 포인터성 정수가 나온다(실측: 847634592). LevelItem의 오브젝트 이름이
                     // "Cosmic"/"Stellar"/"Void"로 정확히 들어있어 그걸 키로 쓰고, 실패 시 순서로 폴백한다.
-                    string? levelKey = TryGetMemberValue(levelItem, levelItem.GetType(), "name")?.ToString()?.Trim();
-                    if (!IsKnownLevelKey(levelKey) && (levelKey is null || !info.Levels.ContainsKey(levelKey)))
-                    {
-                        levelKey = seen < LevelOrderFallback.Length ? LevelOrderFallback[seen] : null;
-                    }
+                    string? rawObjectName = TryGetMemberValue(levelItem, levelItem.GetType(), "name")?.ToString();
+                    string? levelKey = LevelKeyResolutionLogic.ResolveLevelKey(
+                        enumText: null,
+                        objectName: rawObjectName,
+                        orderIndex: seen,
+                        fallbackKey: null,
+                        knownLevels: info.Levels);
 
                     seen++;
 
@@ -212,16 +212,14 @@ namespace STARGAZER_custom_chart
                         continue;
                     }
 
-                    string? levelKey = TryGetMemberByType(levelUnit, "ELevels", LevelUnitTargetLevelNames)?.ToString();
-                    if (!IsKnownLevelKey(levelKey) && (levelKey is null || !info.Levels.ContainsKey(levelKey)))
-                    {
-                        levelKey = TryGetMemberValue(levelUnit, levelUnit.GetType(), "name")?.ToString()?.Trim();
-                    }
-
-                    if (!IsKnownLevelKey(levelKey) && (levelKey is null || !info.Levels.ContainsKey(levelKey)))
-                    {
-                        levelKey = seen < LevelOrderFallback.Length ? LevelOrderFallback[seen] : null;
-                    }
+                    string? enumText = TryGetMemberByType(levelUnit, "ELevels", LevelUnitTargetLevelNames)?.ToString();
+                    string? unitObjectName = TryGetMemberValue(levelUnit, levelUnit.GetType(), "name")?.ToString();
+                    string? levelKey = LevelKeyResolutionLogic.ResolveLevelKey(
+                        enumText,
+                        unitObjectName,
+                        orderIndex: seen,
+                        fallbackKey: null,
+                        knownLevels: info.Levels);
 
                     seen++;
 
@@ -306,14 +304,33 @@ namespace STARGAZER_custom_chart
 
         private static PropertyInfo? ResolvePropertySafe(Type type, string name, BindingFlags flags)
         {
-            try
+            for (Type? cur = type; cur is not null; cur = cur.BaseType)
             {
-                return type.GetProperty(name, flags);
+                try
+                {
+                    PropertyInfo? found = cur.GetProperty(name, flags | BindingFlags.DeclaredOnly);
+                    if (found is not null)
+                    {
+                        return found;
+                    }
+                }
+                catch (AmbiguousMatchException)
+                {
+                    foreach (PropertyInfo candidate in PatchResolutionLogic.SafeGetProperties(cur, flags | BindingFlags.DeclaredOnly))
+                    {
+                        if (string.Equals(candidate.Name, name, StringComparison.Ordinal)
+                            && PatchResolutionLogic.SafeGetIndexParameters(candidate) is { Length: 0 })
+                        {
+                            return candidate;
+                        }
+                    }
+                }
+                catch
+                {
+                }
             }
-            catch (AmbiguousMatchException)
-            {
-                return type.GetProperty(name, flags | BindingFlags.DeclaredOnly);
-            }
+
+            return null;
         }
 
         private static bool TryInvokeLevelUnitSet(object levelUnit, string levelValue)
@@ -448,8 +465,13 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                string? levelKey = (playData is not null ? TryGetMemberByType(playData, "ELevels", ResultPlayLevelNames)?.ToString() : null)
-                    ?? CustomChartPlayLevelKey;
+                string? enumText = playData is not null ? TryGetMemberByType(playData, "ELevels", ResultPlayLevelNames)?.ToString() : null;
+                string? levelKey = LevelKeyResolutionLogic.ResolveLevelKey(
+                    enumText,
+                    objectName: null,
+                    orderIndex: -1,
+                    fallbackKey: CustomChartPlayLevelKey,
+                    knownLevels: info.Levels);
                 if (levelKey is null || !info.Levels.TryGetValue(levelKey, out string? levelValue))
                 {
                     return;

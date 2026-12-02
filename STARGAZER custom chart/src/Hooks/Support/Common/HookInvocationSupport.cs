@@ -224,18 +224,9 @@ namespace STARGAZER_custom_chart
                     FieldInfo? field = null;
                     if (_autoPlayProp is null)
                     {
-                        FieldInfo? candidate = null;
-                        try
-                        {
-                            candidate = type.GetField("IsAutoPlay", Flags)
-                                ?? type.GetField("isAutoPlay", Flags)
-                                ?? type.GetField("autoPlay", Flags);
-                        }
-                        catch (AmbiguousMatchException)
-                        {
-                            candidate = PatchResolutionLogic.SafeGetFields(type, Flags)
-                                .FirstOrDefault(f => string.Equals(f.Name, "IsAutoPlay", StringComparison.OrdinalIgnoreCase));
-                        }
+                        FieldInfo? candidate = ResolveFieldWithHierarchy(type, "IsAutoPlay")
+                            ?? ResolveFieldWithHierarchy(type, "isAutoPlay")
+                            ?? ResolveFieldWithHierarchy(type, "autoPlay");
                         if (candidate is not null && candidate.FieldType == typeof(bool))
                         {
                             field = candidate;
@@ -244,8 +235,12 @@ namespace STARGAZER_custom_chart
                     _autoPlayField = field;
 
                     _autoPlaySetter = (_autoPlayProp is null && _autoPlayField is null)
-                        ? (type.GetMethod("set_IsAutoPlay", Flags, null, new[] { typeof(bool) }, null)
-                            ?? type.GetMethod("SetAutoPlay", Flags, null, new[] { typeof(bool) }, null))
+                        ? PatchResolutionLogic.SafeGetMethods(type, Flags)
+                            .FirstOrDefault(m =>
+                                (string.Equals(m.Name, "set_IsAutoPlay", StringComparison.Ordinal)
+                                    || string.Equals(m.Name, "SetAutoPlay", StringComparison.Ordinal))
+                                && PatchResolutionLogic.SafeGetParameters(m) is { Length: 1 } p
+                                && p[0].ParameterType == typeof(bool))
                         : null;
 
                     _autoPlayOwnerType = type;
@@ -471,17 +466,23 @@ namespace STARGAZER_custom_chart
             {
                 bool lambdaHooked = false;
                 bool loadHooked = false;
+                Type? resolvedLoaderType = null;
                 lock (ResolvedTargetLock)
                 {
-                    foreach (string logicalName in ResolvedTargetLogicalNames.Values)
+                    foreach (KeyValuePair<MethodBase, string> pair in ResolvedTargetLogicalNames)
                     {
+                        string logicalName = pair.Value;
                         lambdaHooked |= string.Equals(logicalName, PatternLoaderTypeName + "." + PatternLoaderLambdaName, StringComparison.Ordinal);
-                        loadHooked |= string.Equals(logicalName, PatternLoaderTypeName + ".Load", StringComparison.Ordinal);
+                        if (string.Equals(logicalName, PatternLoaderTypeName + ".Load", StringComparison.Ordinal))
+                        {
+                            loadHooked = true;
+                            resolvedLoaderType ??= pair.Key.DeclaringType;
+                        }
                     }
                 }
 
                 bool wrapperAvailable = false;
-                if (loadHooked && ResolveGameType(PatternLoaderTypeName) is { } loaderType)
+                if (loadHooked && (resolvedLoaderType ?? ResolveGameType(PatternLoaderTypeName)) is { } loaderType)
                 {
                     ResolvePatternLoaderOnCompletedMember(loaderType);
                     wrapperAvailable = _patternLoaderOnCompletedProperty is not null || _patternLoaderOnCompletedField is not null;
@@ -541,10 +542,12 @@ namespace STARGAZER_custom_chart
                 }
 
                 // 지난 플레이에서 설치한 우리 래퍼가 살아있으면 다시 감싸지 않는다(겹겹이 쌓임 방지).
+                // 단, ResetPlaySessionState에서 _activePatternLoaderWrapper가 비워지므로 비동기 로드 중 GC되지 않도록 다시 강참조한다.
                 if (origAction.Pointer != IntPtr.Zero
                     && OwnPatternLoaderWrappers.TryGetValue(origAction.Pointer, out WeakReference<object>? weakRef)
-                    && weakRef.TryGetTarget(out _))
+                    && weakRef.TryGetTarget(out object? existingWrapper))
                 {
+                    _activePatternLoaderWrapper = existingWrapper;
                     if (loaderPtr != IntPtr.Zero)
                     {
                         WrappedPatternLoaders[loaderPtr] = origAction.Pointer;

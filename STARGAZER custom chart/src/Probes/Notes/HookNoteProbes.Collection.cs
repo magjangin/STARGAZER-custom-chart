@@ -10,18 +10,37 @@ namespace STARGAZER_custom_chart
     {
         private sealed class CollectionAccessor
         {
-            public CollectionAccessor(PropertyInfo? countProp, MethodInfo? getItemMethod, MethodInfo? addMethod, MethodInfo? clearMethod)
+            public CollectionAccessor(
+                PropertyInfo? countProp,
+                MethodInfo? getItemMethod,
+                MethodInfo? addMethod,
+                Type? addItemType,
+                MethodInfo? clearMethod,
+                Func<object, int>? fastCount,
+                Func<object, int, object?>? fastGetItem,
+                Action<object, object?>? fastAdd,
+                Action<object>? fastClear)
             {
                 CountProp = countProp;
                 GetItemMethod = getItemMethod;
                 AddMethod = addMethod;
+                AddItemType = addItemType;
                 ClearMethod = clearMethod;
+                FastCount = fastCount;
+                FastGetItem = fastGetItem;
+                FastAdd = fastAdd;
+                FastClear = fastClear;
             }
 
             public PropertyInfo? CountProp { get; }
             public MethodInfo? GetItemMethod { get; }
             public MethodInfo? AddMethod { get; }
+            public Type? AddItemType { get; }
             public MethodInfo? ClearMethod { get; }
+            public Func<object, int>? FastCount { get; }
+            public Func<object, int, object?>? FastGetItem { get; }
+            public Action<object, object?>? FastAdd { get; }
+            public Action<object>? FastClear { get; }
         }
 
         private static readonly ConcurrentDictionary<Type, CollectionAccessor> CollectionAccessorCache =
@@ -47,6 +66,8 @@ namespace STARGAZER_custom_chart
                         && (string.Equals(p.Name, "Count", StringComparison.Ordinal) || string.Equals(p.Name, "Length", StringComparison.Ordinal)));
             }
 
+            MethodInfo[] methods = PatchResolutionLogic.SafeGetMethods(type, InstanceMemberFlags);
+
             MethodInfo? getItemMethod = null;
             try
             {
@@ -54,12 +75,18 @@ namespace STARGAZER_custom_chart
             }
             catch
             {
+                getItemMethod = methods.FirstOrDefault(m =>
+                    string.Equals(m.Name, "get_Item", StringComparison.Ordinal)
+                    && PatchResolutionLogic.SafeGetParameters(m) is { Length: 1 } p
+                    && p[0].ParameterType == typeof(int));
             }
 
-            MethodInfo[] methods = PatchResolutionLogic.SafeGetMethods(type, InstanceMemberFlags);
             MethodInfo? addMethod = methods
                 .FirstOrDefault(m => string.Equals(m.Name, "Add", StringComparison.Ordinal)
                     && PatchResolutionLogic.SafeGetParameterCount(m) == 1);
+            Type? addItemType = addMethod is not null && PatchResolutionLogic.SafeGetParameters(addMethod) is { Length: 1 } addParams
+                ? addParams[0].ParameterType
+                : null;
 
             MethodInfo? clearMethod = null;
             try
@@ -72,7 +99,16 @@ namespace STARGAZER_custom_chart
                     && PatchResolutionLogic.SafeGetParameterCount(m) == 0);
             }
 
-            var resolved = new CollectionAccessor(countProp, getItemMethod, addMethod, clearMethod);
+            var resolved = new CollectionAccessor(
+                countProp,
+                getItemMethod,
+                addMethod,
+                addItemType,
+                clearMethod,
+                CompiledMemberHelper.BuildIntGetter(countProp),
+                CompiledMemberHelper.BuildIntIndexerGetter(getItemMethod),
+                CompiledMemberHelper.BuildCollectionAdd(addMethod),
+                CompiledMemberHelper.BuildCollectionClear(clearMethod));
             CollectionAccessorCache.TryAdd(type, resolved);
             return resolved;
         }
@@ -147,29 +183,43 @@ namespace STARGAZER_custom_chart
                 yield break;
             }
 
-            object? countObj;
-            try
-            {
-                countObj = accessor.CountProp.GetValue(collectionValue);
-            }
-            catch
-            {
-                yield break;
-            }
-
-            if (countObj is null)
-            {
-                yield break;
-            }
-
             int reflectedCount;
-            try
+            if (accessor.FastCount is not null)
             {
-                reflectedCount = Convert.ToInt32(countObj);
+                try
+                {
+                    reflectedCount = accessor.FastCount(collectionValue);
+                }
+                catch
+                {
+                    yield break;
+                }
             }
-            catch
+            else
             {
-                yield break;
+                object? countObj;
+                try
+                {
+                    countObj = accessor.CountProp.GetValue(collectionValue);
+                }
+                catch
+                {
+                    yield break;
+                }
+
+                if (countObj is null)
+                {
+                    yield break;
+                }
+
+                try
+                {
+                    reflectedCount = Convert.ToInt32(countObj);
+                }
+                catch
+                {
+                    yield break;
+                }
             }
 
             int limit = Math.Min(maxCount, reflectedCount);
@@ -178,14 +228,22 @@ namespace STARGAZER_custom_chart
                 yield break;
             }
 
-            object[] indexArgs = new object[1];
+            Func<object, int, object?>? fastGetItem = accessor.FastGetItem;
+            object[]? indexArgs = fastGetItem is null ? new object[1] : null;
             for (int i = 0; i < limit; i++)
             {
                 object? item;
                 try
                 {
-                    indexArgs[0] = i;
-                    item = accessor.GetItemMethod.Invoke(collectionValue, indexArgs);
+                    if (fastGetItem is not null)
+                    {
+                        item = fastGetItem(collectionValue, i);
+                    }
+                    else
+                    {
+                        indexArgs![0] = i;
+                        item = accessor.GetItemMethod.Invoke(collectionValue, indexArgs);
+                    }
                 }
                 catch
                 {
@@ -208,7 +266,23 @@ namespace STARGAZER_custom_chart
                 return array.Length;
             }
 
+            if (value is System.Collections.ICollection collection)
+            {
+                return collection.Count;
+            }
+
             CollectionAccessor accessor = GetCollectionAccessor(value.GetType());
+            if (accessor.FastCount is not null)
+            {
+                try
+                {
+                    return accessor.FastCount(value);
+                }
+                catch
+                {
+                }
+            }
+
             if (accessor.CountProp is null)
             {
                 return null;
