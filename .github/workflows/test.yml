@@ -25,13 +25,14 @@ jobs:
         shell: pwsh
         run: |
           $csproj = [xml](Get-Content 'STARGAZER custom chart/STARGAZER custom chart.csproj' -Raw -Encoding UTF8)
-          $ver = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
+          $ver = ($csproj.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1).Trim()
+          if ($ver -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid version format in csproj: $ver" }
           $asm = Get-Content 'STARGAZER custom chart/Properties/AssemblyInfo.cs' -Raw -Encoding UTF8
-          if ($asm -notmatch "AssemblyVersion\(`"$([regex]::Escape($ver))\.0`"\)") {
-            throw "AssemblyVersion mismatch for $ver"
+          if ($asm -notmatch 'MelonInfo\(\s*typeof\([^)]*\)\s*,\s*"[^"]*"\s*,\s*"(?<v>[^"]+)"') {
+            throw "MelonInfo version not found in AssemblyInfo.cs"
           }
-          if ($asm -notmatch "AssemblyFileVersion\(`"$([regex]::Escape($ver))\.0`"\)") {
-            throw "AssemblyFileVersion mismatch for $ver"
+          if ($Matches['v'] -ne $ver) {
+            throw "AssemblyInfo.cs MelonInfo version mismatch: expected $ver, got $($Matches['v'])"
           }
           $cl = Get-Content 'CHANGELOG.md' -Raw -Encoding UTF8
           if ($cl -notmatch "(?m)^## \[$([regex]::Escape($ver))\]") {

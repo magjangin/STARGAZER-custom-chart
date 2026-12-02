@@ -31,3 +31,7 @@ dist/
 # 로컬 에이전트 설정
 .agents/
 .claude/
+
+# Python 바이트코드 캐시
+__pycache__/
+*.py[cod]
