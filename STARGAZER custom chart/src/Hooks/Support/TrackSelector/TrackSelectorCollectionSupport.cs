@@ -10,7 +10,7 @@ namespace STARGAZER_custom_chart
     public sealed partial class StargazerCustomChartMod
     {
         // 복제 원본 선택(CloneSourceSelection.Pick)에만 쓴다. 트랙 본체에 ID 프로퍼티가 없으면 메타데이터의 trackid로 폴백한다.
-        // 주의: 커스텀 트랙도 공식 Starting Point의 복제본이라 TrackID가 똑같다 — 커스텀 식별에는 IsCustomChartTrack(포인터)만 쓴다.
+        // 주의: 커스텀 트랙도 공식 Starting Point의 복제본이라 TrackID가 똑같다 — 커스텀 식별에는 TryGetAlbumForTrack(포인터)만 쓴다.
         private static string? GetTrackIdText(object? track)
         {
             if (track is null)
@@ -83,8 +83,6 @@ namespace STARGAZER_custom_chart
             track = null;
             return false;
         }
-
-        private static bool IsCustomChartTrack(object? track) => TryGetAlbumForTrack(track) is not null;
 
         // 트랙 객체 -> 앨범. 자켓/BGM/차트/난이도 등 모든 커스텀 처리는 이걸로 어느 폴더를 쓸지 정한다.
         private static CustomAlbum? TryGetAlbumForTrack(object? track)

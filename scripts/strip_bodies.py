@@ -72,12 +72,6 @@ def _scrub_line(line, in_block_comment=False):
     return "".join(out), in_block_comment
 
 
-def scrub(line):
-    """중괄호 개수를 셀 때 방해되는 문자열/문자 리터럴과 줄 주석을 지운다."""
-    cleaned, _ = _scrub_line(line, False)
-    return cleaned
-
-
 def find_block_end(lines, open_idx):
     """`{` 줄(open_idx)에 대응하는 `}` 줄 인덱스를 찾는다."""
     depth = 0
