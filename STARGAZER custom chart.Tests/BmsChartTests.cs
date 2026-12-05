@@ -572,5 +572,48 @@ namespace STARGAZER_custom_chart.Tests
 
             Assert.Null(BmsChart.TryGetOrParse(path));
         }
+
+        [Fact]
+        public void TryParse_ExtendedChartWithBpmMaxAnd2DigitChannel08_PreservesTwoDigitWidth()
+        {
+            string path = WriteBms("ext_bpmmax_ch08.bms", string.Join("\n",
+                "#BPM 120",
+                "#BPM01 180",
+                "#BPM02 210",
+                "#BPMMAX 220",
+                "#BPMMIN 100",
+                "#WAV001 tap.wav",
+                "#00008:010002",
+                "#00016:001"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Single(chart!.Measures);
+            Assert.Equal(210.0, chart.Measures[0].Bpm);
+        }
+
+        [Fact]
+        public void TryParse_WavHoldPairWithMatchingLnObj_PreservesValidHoldEnd()
+        {
+            string path = WriteBms("wav_hold_with_lnobj.bms", string.Join("\n",
+                "#BPM 150",
+                "#WAV01 hold 시작.wav",
+                "#WAV02 hold 끝.wav",
+                "#LNOBJ 02",
+                "#00016:01020000",
+                "#00116:02000000"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Equal(2, chart!.Measures.Count);
+            Assert.Equal(2, chart.Measures[0].Notes.Count);
+            Assert.Equal(BmsNoteKind.HoldStart, chart.Measures[0].Notes[0].Kind);
+            Assert.Equal(BmsNoteKind.HoldEnd, chart.Measures[0].Notes[1].Kind);
+            // 마디 1의 단독 #WAV02 고아만 Normal로 정리되고, 마디 0의 유효 HoldStart-HoldEnd 쌍은 유지돼야 한다.
+            Assert.Single(chart.Measures[1].Notes);
+            Assert.Equal(BmsNoteKind.Normal, chart.Measures[1].Notes[0].Kind);
+        }
     }
 }

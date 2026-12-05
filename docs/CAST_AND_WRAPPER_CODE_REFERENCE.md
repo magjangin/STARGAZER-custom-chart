@@ -71,7 +71,7 @@ STARGAZER의 게임 타입은 대부분 `Il2Cpp...` 네임스페이스 아래의
 
 1. 원본 트랙을 `CastToConcreteTrackData`로 concrete wrapper에 맞춥니다.
 2. `_metaData`, `metaData`, `m_metaData`, `MetaData` 후보에서 원본 메타데이터를 찾습니다.
-3. `CloneMetaData`로 메타데이터 객체를 복제하고, 얕은 복사된 `artistInfos` 대신 새 `Il2CppSystem.Collections.Generic.Dictionary<string, string>`을 생성·연결해 원본 `"Starting Point"` 사전이 변조되지 않게 합니다(`TrySetArtistInfos`에서도 동일하게 독립 사전을 유지).
+3. `CloneMetaData`로 메타데이터 객체를 복제하고, 얕은 복사된 `artistInfos` 대신 새 `Il2CppSystem.Collections.Generic.Dictionary<string, string>`을 생성·연결해 원본 `"Starting Point"` 사전이 변조되지 않게 합니다.
 4. `CreateTrackDataFromMetaData`로 새 메타데이터를 받는 `INNER_TrackData` 생성자를 호출합니다.
 5. 메타데이터 관련 멤버를 제외하고 원본 트랙의 writable 필드/프로퍼티를 새 트랙에 복사합니다.
 6. 새 트랙이 원본 메타데이터가 아니라 새 메타데이터를 가리키는지 검증합니다.
@@ -108,8 +108,8 @@ STARGAZER의 게임 타입은 대부분 `Il2Cpp...` 네임스페이스 아래의
 
 콜백 객체가 일반 C# `Action<T>`가 아니라 `Il2CppSystem.Action<T>` 래퍼이므로 다음처럼 처리합니다.
 
-1. 콜백 객체의 런타임 타입에서 public instance `Invoke` 메서드를 찾아 `CallbackInvokeCache`에 캐시합니다.
-2. 찾으면 `invoke.Invoke(callback, new[] { arg })`로 호출합니다.
+1. 콜백 객체의 런타임 타입에서 public instance `Invoke` 메서드를 찾고, 참조 타입 단일 인자인 경우 `CompiledMemberHelper.BuildSingleObjectArgMethod`로 델리게이트를 컴파일해 `CallbackInvokeCache`에 캐시합니다.
+2. 컴파일된 `FastInvoke`가 있으면 배열 할당 없이 바로 호출하고, 없으면 `invoke.Invoke(callback, new[] { arg })`로 폴백합니다.
 3. 없거나 실패하면 경고 로그를 남깁니다.
 
 > **주의 (Dead End 7)**: 예전에는 `TrackLoader`의 콜백 타입(`Il2CppSystem.Action<List<ITrackData>>.Invoke`)에 직접 Harmony 패치를 걸었으나, IL2CPP가 참조 타입 제네릭 델리게이트의 네이티브 구현을 공유하기 때문에 게임 전체의 `Action<참조형>` 콜백(오디오/스프라이트 등)에 트램펄린이 붙는 병목과 오발동이 발생했습니다(2026-11-14 제거). **공유 제네릭 델리게이트의 `Invoke`는 절대 Harmony로 패치하지 말고**, 아래처럼 인스턴스 필드의 델리게이트 참조를 교체하거나 리플렉션으로 호출만 해야 합니다.
@@ -146,7 +146,7 @@ IL2CPP 래퍼 타입은 프로퍼티, 필드, getter 메서드 노출 방식이 
 
 ## 수정 시 주의사항
 
-- `Pointer`, `m_CachedPtr`, `pooledPtr`, `isWrapped`, `ObjectClass`는 일반 데이터 필드처럼 복사하지 마세요.
+- `Pointer`, `m_CachedPtr`, `pooledPtr`, `isWrapped`, `ObjectClass`, `WasCollected`는 일반 데이터 필드처럼 복사하지 마세요.
 - `IntPtr` 생성자 호출은 네이티브 훅이 아니라 기존 IL2CPP 객체를 가리키는 managed wrapper 재구성입니다.
 - `CastToType`은 `TryCast<T>()` 실패나 전체 변환 실패 시 `null`을 반환해 `TryInsertAtStart`가 원인 경고를 남긴 뒤 폴백하도록 동작합니다.
 - `TryCast<T>()` 탐색은 메서드 이름과 generic 정의 여부에 의존합니다. 오버로드가 늘어나는 경우 파라미터 수와 generic 조건을 같이 확인해야 합니다.

@@ -173,8 +173,18 @@ namespace STARGAZER_custom_chart
         private static readonly ConcurrentDictionary<Type, Func<object?>?> InstantiatorCache =
             new ConcurrentDictionary<Type, Func<object?>?>();
 
-        private static readonly ConcurrentDictionary<Type, MethodInfo?> CallbackInvokeCache =
-            new ConcurrentDictionary<Type, MethodInfo?>();
+        private static object? UnwrapAliveIl2Cpp(object? value)
+        {
+            if (value is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase il2cpp && il2cpp.Pointer == IntPtr.Zero)
+            {
+                return null;
+            }
+
+            return value;
+        }
+
+        private static readonly ConcurrentDictionary<Type, (MethodInfo? Method, Action<object, object?>? FastInvoke)> CallbackInvokeCache =
+            new ConcurrentDictionary<Type, (MethodInfo?, Action<object, object?>?)>();
 
         private static readonly MethodInfo? ScriptableObjectCreateInstanceIl2CppMethod =
             typeof(ScriptableObject).GetMethod(
@@ -231,6 +241,38 @@ namespace STARGAZER_custom_chart
                     {
                         if (string.Equals(candidate.Name, memberName, StringComparison.Ordinal)
                             && candidate.CanRead
+                            && PatchResolutionLogic.SafeGetIndexParameters(candidate) is { Length: 0 })
+                        {
+                            return candidate;
+                        }
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            return null;
+        }
+
+        private static PropertyInfo? ResolveWritableProperty(Type type, string memberName)
+        {
+            for (Type? cur = type; cur is not null; cur = cur.BaseType)
+            {
+                try
+                {
+                    PropertyInfo? found = cur.GetProperty(memberName, InstanceMemberFlags | BindingFlags.DeclaredOnly);
+                    if (found is not null && found.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(found) is { Length: 0 })
+                    {
+                        return found;
+                    }
+                }
+                catch (AmbiguousMatchException)
+                {
+                    foreach (PropertyInfo candidate in PatchResolutionLogic.SafeGetProperties(cur, InstanceMemberFlags | BindingFlags.DeclaredOnly))
+                    {
+                        if (string.Equals(candidate.Name, memberName, StringComparison.Ordinal)
+                            && candidate.CanWrite
                             && PatchResolutionLogic.SafeGetIndexParameters(candidate) is { Length: 0 })
                         {
                             return candidate;
@@ -504,6 +546,14 @@ namespace STARGAZER_custom_chart
 
         // candidates는 밑줄 없는 소문자(예: "displayname")로 넘긴다.
         // exact면 정규화한 이름이 후보와 완전히 같아야 하고, 아니면 포함만 해도 된다.
+        private static bool NameMatchesSingle(string sourceName, string candidate, bool exact)
+        {
+            string normalized = sourceName.Replace("_", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
+            return exact
+                ? string.Equals(normalized, candidate, StringComparison.Ordinal)
+                : normalized.Contains(candidate, StringComparison.Ordinal);
+        }
+
         private static bool NameMatchesAny(string sourceName, IReadOnlyList<string> candidates, bool exact = false)
         {
             string normalized = sourceName.Replace("_", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
@@ -607,31 +657,39 @@ namespace STARGAZER_custom_chart
             IReadOnlyList<string> names,
             bool exact)
         {
-            foreach (PropertyInfo property in properties)
+            for (int i = 0; i < names.Count; i++)
             {
-                if (!property.CanWrite
-                    || PatchResolutionLogic.SafeGetIndexParameters(property) is not { Length: 0 }
-                    || (!exact && IsCompilerBackingMember(property.Name)))
+                string candidate = names[i];
+                foreach (PropertyInfo property in properties)
                 {
-                    continue;
-                }
+                    if (!property.CanWrite
+                        || PatchResolutionLogic.SafeGetIndexParameters(property) is not { Length: 0 }
+                        || (!exact && IsCompilerBackingMember(property.Name)))
+                    {
+                        continue;
+                    }
 
-                if (NameMatchesAny(property.Name, names, exact))
-                {
-                    return new MemberSetter(property, null, null);
+                    if (NameMatchesSingle(property.Name, candidate, exact))
+                    {
+                        return new MemberSetter(property, null, null);
+                    }
                 }
             }
 
-            foreach (FieldInfo field in fields)
+            for (int i = 0; i < names.Count; i++)
             {
-                if (field.IsInitOnly || (!exact && IsCompilerBackingMember(field.Name)))
+                string candidate = names[i];
+                foreach (FieldInfo field in fields)
                 {
-                    continue;
-                }
+                    if (field.IsInitOnly || (!exact && IsCompilerBackingMember(field.Name)))
+                    {
+                        continue;
+                    }
 
-                if (NameMatchesAny(field.Name, names, exact))
-                {
-                    return new MemberSetter(null, field, null);
+                    if (NameMatchesSingle(field.Name, candidate, exact))
+                    {
+                        return new MemberSetter(null, field, null);
+                    }
                 }
             }
 

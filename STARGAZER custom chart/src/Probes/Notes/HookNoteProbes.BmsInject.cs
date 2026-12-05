@@ -272,9 +272,10 @@ namespace STARGAZER_custom_chart
                     builtAreas.Add(newArea);
                 }
 
-                if (builtAreas.Count == 0)
+                bool chartHasNotes = chart.Measures.Any(m => m.Notes.Count > 0);
+                if (builtAreas.Count == 0 || (chartHasNotes && notesCreated == 0))
                 {
-                    MelonLogger.Warning($"[BmsInject] 생성된 Area가 없어 원본 차트를 보존합니다: {Path.GetFileName(bmsPath)}");
+                    MelonLogger.Warning($"[BmsInject] 생성된 Area({builtAreas.Count}) 또는 노트({notesCreated})가 비어 있어 원본 차트를 보존합니다: {Path.GetFileName(bmsPath)}");
                     return false;
                 }
 
@@ -402,10 +403,10 @@ namespace STARGAZER_custom_chart
             return BeatInfoMetaCache.GetOrAdd(beatInfoType, type =>
             {
                 ConstructorInfo? defaultCtor = type.GetConstructor(InstanceMemberFlags, null, Type.EmptyTypes, null);
-                FieldInfo? splitField = type.GetField("BeatSplit", InstanceMemberFlags) ?? type.GetField("beatSplit", InstanceMemberFlags);
-                PropertyInfo? splitProp = type.GetProperty("BeatSplit", InstanceMemberFlags) ?? type.GetProperty("beatSplit", InstanceMemberFlags);
-                FieldInfo? indexField = type.GetField("BeatIndex", InstanceMemberFlags) ?? type.GetField("beatIndex", InstanceMemberFlags);
-                PropertyInfo? indexProp = type.GetProperty("BeatIndex", InstanceMemberFlags) ?? type.GetProperty("beatIndex", InstanceMemberFlags);
+                FieldInfo? splitField = ResolveFieldWithHierarchy(type, "BeatSplit") ?? ResolveFieldWithHierarchy(type, "beatSplit");
+                PropertyInfo? splitProp = ResolveWritableProperty(type, "BeatSplit") ?? ResolveWritableProperty(type, "beatSplit");
+                FieldInfo? indexField = ResolveFieldWithHierarchy(type, "BeatIndex") ?? ResolveFieldWithHierarchy(type, "beatIndex");
+                PropertyInfo? indexProp = ResolveWritableProperty(type, "BeatIndex") ?? ResolveWritableProperty(type, "beatIndex");
 
                 return new BeatInfoInjectorMetadata
                 {
@@ -439,18 +440,18 @@ namespace STARGAZER_custom_chart
                     }
                 }
 
-                PropertyInfo? propProp = type.GetProperty("property", InstanceMemberFlags)
-                    ?? type.GetProperty("Property", InstanceMemberFlags)
-                    ?? type.GetProperty("noteProperty", InstanceMemberFlags)
-                    ?? type.GetProperty("NoteProperty", InstanceMemberFlags);
-                FieldInfo? propField = (propProp is null || !propProp.CanWrite)
-                    ? (type.GetField("property", InstanceMemberFlags)
-                        ?? type.GetField("_property", InstanceMemberFlags)
-                        ?? type.GetField("noteProperty", InstanceMemberFlags))
+                PropertyInfo? propProp = ResolveWritableProperty(type, "property")
+                    ?? ResolveWritableProperty(type, "Property")
+                    ?? ResolveWritableProperty(type, "noteProperty")
+                    ?? ResolveWritableProperty(type, "NoteProperty");
+                FieldInfo? propField = propProp is null
+                    ? (ResolveFieldWithHierarchy(type, "property")
+                        ?? ResolveFieldWithHierarchy(type, "_property")
+                        ?? ResolveFieldWithHierarchy(type, "noteProperty"))
                     : null;
 
                 // 업데이트로 Note.property 이름이 바뀐 경우 NoteProperty 타입의 유일 쓰기 가능 멤버로 폴백한다.
-                if ((propProp is null || !propProp.CanWrite) && propField is null)
+                if (propProp is null && propField is null)
                 {
                     TryFindUniqueWritableMember(
                         type,
@@ -524,20 +525,20 @@ namespace STARGAZER_custom_chart
             return NotePropertyMetaCache.GetOrAdd(propType, type =>
             {
                 ConstructorInfo? defaultCtor = type.GetConstructor(InstanceMemberFlags, null, Type.EmptyTypes, null);
-                PropertyInfo? exprProp = type.GetProperty("expressionHolder", InstanceMemberFlags)
-                    ?? type.GetProperty("ExpressionHolder", InstanceMemberFlags);
-                FieldInfo? exprField = (exprProp is null || !exprProp.CanWrite)
-                    ? (type.GetField("expressionHolder", InstanceMemberFlags) ?? type.GetField("ExpressionHolder", InstanceMemberFlags))
+                PropertyInfo? exprProp = ResolveWritableProperty(type, "expressionHolder")
+                    ?? ResolveWritableProperty(type, "ExpressionHolder");
+                FieldInfo? exprField = exprProp is null
+                    ? (ResolveFieldWithHierarchy(type, "expressionHolder") ?? ResolveFieldWithHierarchy(type, "ExpressionHolder"))
                     : null;
 
-                PropertyInfo? linkedProp = type.GetProperty("linked", InstanceMemberFlags)
-                    ?? type.GetProperty("Linked", InstanceMemberFlags);
-                FieldInfo? linkedField = (linkedProp is null || !linkedProp.CanWrite)
-                    ? (type.GetField("linked", InstanceMemberFlags) ?? type.GetField("Linked", InstanceMemberFlags))
+                PropertyInfo? linkedProp = ResolveWritableProperty(type, "linked")
+                    ?? ResolveWritableProperty(type, "Linked");
+                FieldInfo? linkedField = linkedProp is null
+                    ? (ResolveFieldWithHierarchy(type, "linked") ?? ResolveFieldWithHierarchy(type, "Linked"))
                     : null;
 
                 // 업데이트로 linked 이름이 바뀐 경우 None/StartPoint/EndPoint를 가진 유일 enum 멤버로 폴백한다.
-                if ((linkedProp is null || !linkedProp.CanWrite) && linkedField is null)
+                if (linkedProp is null && linkedField is null)
                 {
                     TryFindUniqueWritableMember(
                         type,

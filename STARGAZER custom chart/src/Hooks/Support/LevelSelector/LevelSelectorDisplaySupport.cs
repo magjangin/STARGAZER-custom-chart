@@ -251,24 +251,19 @@ namespace STARGAZER_custom_chart
         private static readonly string[] LevelItemSetterCandidates = { "FetchLevelText", "SetLevelText", "Set", "SetText" };
         private static readonly string[] TextProviderSetterCandidates = { "DoTextSetter", "SetText", "Set" };
 
-        private static readonly ConcurrentDictionary<Type, MethodInfo?> LevelUnitSetterCache = new();
-        private static readonly ConcurrentDictionary<Type, MethodInfo?> LevelItemSetterCache = new();
-        private static readonly ConcurrentDictionary<Type, (MethodInfo? Setter, PropertyInfo? TextProp)> TextProviderSetterCache = new();
+        private static readonly ConcurrentDictionary<Type, (MethodInfo? Method, Action<object, string>? FastInvoke)> LevelUnitSetterCache = new();
+        private static readonly ConcurrentDictionary<Type, (MethodInfo? Method, Action<object, string>? FastInvoke)> LevelItemSetterCache = new();
+        private static readonly ConcurrentDictionary<Type, (MethodInfo? Setter, Action<object, string>? FastSetter, PropertyInfo? TextProp, Action<object, object?>? FastTextPropSetter)> TextProviderSetterCache = new();
 
-        // 곡 선택 커서 이동마다 불리는 UI 세터 호출에서 매번 object[1]을 할당하지 않도록 재사용한다(메인 스레드 전용).
-        private static readonly object?[] LevelDisplayArgBuffer = new object?[1];
-
-        private static void InvokeSingleStringSetter(MethodInfo method, object target, string value)
+        private static void InvokeSingleStringSetter(MethodInfo? method, Action<object, string>? fastInvoke, object target, string value)
         {
-            LevelDisplayArgBuffer[0] = value;
-            try
+            if (fastInvoke is not null)
             {
-                method.Invoke(target, LevelDisplayArgBuffer);
+                fastInvoke(target, value);
+                return;
             }
-            finally
-            {
-                LevelDisplayArgBuffer[0] = null;
-            }
+
+            method!.Invoke(target, new object[] { value });
         }
 
         private static MethodInfo? ResolveSingleStringSetterMethod(Type type, IReadOnlyList<string> candidates)
@@ -302,52 +297,25 @@ namespace STARGAZER_custom_chart
             return null;
         }
 
-        private static PropertyInfo? ResolvePropertySafe(Type type, string name, BindingFlags flags)
-        {
-            for (Type? cur = type; cur is not null; cur = cur.BaseType)
-            {
-                try
-                {
-                    PropertyInfo? found = cur.GetProperty(name, flags | BindingFlags.DeclaredOnly);
-                    if (found is not null)
-                    {
-                        return found;
-                    }
-                }
-                catch (AmbiguousMatchException)
-                {
-                    foreach (PropertyInfo candidate in PatchResolutionLogic.SafeGetProperties(cur, flags | BindingFlags.DeclaredOnly))
-                    {
-                        if (string.Equals(candidate.Name, name, StringComparison.Ordinal)
-                            && PatchResolutionLogic.SafeGetIndexParameters(candidate) is { Length: 0 })
-                        {
-                            return candidate;
-                        }
-                    }
-                }
-                catch
-                {
-                }
-            }
-
-            return null;
-        }
-
         private static bool TryInvokeLevelUnitSet(object levelUnit, string levelValue)
         {
             try
             {
                 Type type = levelUnit.GetType();
-                MethodInfo? setter = LevelUnitSetterCache.GetOrAdd(
+                (MethodInfo? setter, Action<object, string>? fastInvoke) = LevelUnitSetterCache.GetOrAdd(
                     type,
-                    static t => ResolveSingleStringSetterMethod(t, LevelUnitSetterCandidates));
+                    static t =>
+                    {
+                        MethodInfo? method = ResolveSingleStringSetterMethod(t, LevelUnitSetterCandidates);
+                        return (method, CompiledMemberHelper.BuildSingleStringMethod(method));
+                    });
 
-                if (setter is null)
+                if (setter is null && fastInvoke is null)
                 {
                     return false;
                 }
 
-                InvokeSingleStringSetter(setter, levelUnit, levelValue);
+                InvokeSingleStringSetter(setter, fastInvoke, levelUnit, levelValue);
                 return true;
             }
             catch (Exception ex)
@@ -399,19 +367,26 @@ namespace STARGAZER_custom_chart
         private static bool TrySetTextProviderText(object textProvider, string value)
         {
             Type type = textProvider.GetType();
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            (MethodInfo? setter, PropertyInfo? textProp) = TextProviderSetterCache.GetOrAdd(
-                type,
-                static t => (
-                    ResolveSingleStringSetterMethod(t, TextProviderSetterCandidates),
-                    ResolvePropertySafe(t, "Text", flags) ?? ResolvePropertySafe(t, "text", flags)));
+            (MethodInfo? setter, Action<object, string>? fastSetter, PropertyInfo? textProp, Action<object, object?>? fastTextPropSetter) =
+                TextProviderSetterCache.GetOrAdd(
+                    type,
+                    static t =>
+                    {
+                        MethodInfo? resolvedSetter = ResolveSingleStringSetterMethod(t, TextProviderSetterCandidates);
+                        PropertyInfo? resolvedProp = ResolveWritableProperty(t, "Text") ?? ResolveWritableProperty(t, "text");
+                        return (
+                            resolvedSetter,
+                            CompiledMemberHelper.BuildSingleStringMethod(resolvedSetter),
+                            resolvedProp,
+                            CompiledMemberHelper.BuildObjectSetter(resolvedProp, null));
+                    });
 
             // textChain까지 전파하는 게임 자체 세터를 우선 사용한다.
             try
             {
-                if (setter is not null)
+                if (setter is not null || fastSetter is not null)
                 {
-                    InvokeSingleStringSetter(setter, textProvider, value);
+                    InvokeSingleStringSetter(setter, fastSetter, textProvider, value);
                     return true;
                 }
             }
@@ -425,6 +400,12 @@ namespace STARGAZER_custom_chart
 
             try
             {
+                if (fastTextPropSetter is not null)
+                {
+                    fastTextPropSetter(textProvider, value);
+                    return true;
+                }
+
                 if (textProp is not null && textProp.CanWrite)
                 {
                     textProp.SetValue(textProvider, value);
@@ -448,14 +429,14 @@ namespace STARGAZER_custom_chart
         {
             try
             {
-                object? resultData = args.Length > 0 ? args[0] : null;
+                object? resultData = UnwrapAliveIl2Cpp(args.Length > 0 ? args[0] : null);
                 if (instance is null || resultData is null)
                 {
                     return;
                 }
 
-                object? playData = TryGetMemberByType(resultData, "TravelArgs", ResultPlayDataNames);
-                object? playTrack = playData is null ? null : TryGetMemberByType(playData, "ITrackData", ResultPlayTrackNames);
+                object? playData = UnwrapAliveIl2Cpp(TryGetMemberByType(resultData, "TravelArgs", ResultPlayDataNames));
+                object? playTrack = UnwrapAliveIl2Cpp(playData is null ? null : TryGetMemberByType(playData, "ITrackData", ResultPlayTrackNames));
                 CustomAlbum? album = playTrack is not null
                     ? TryGetAlbumForTrack(playTrack)
                     : (IsCustomChartPlayActive ? CurrentPlayAlbum : null);
@@ -500,16 +481,20 @@ namespace STARGAZER_custom_chart
             try
             {
                 Type type = levelItem.GetType();
-                MethodInfo? setter = LevelItemSetterCache.GetOrAdd(
+                (MethodInfo? setter, Action<object, string>? fastInvoke) = LevelItemSetterCache.GetOrAdd(
                     type,
-                    static t => ResolveSingleStringSetterMethod(t, LevelItemSetterCandidates));
+                    static t =>
+                    {
+                        MethodInfo? method = ResolveSingleStringSetterMethod(t, LevelItemSetterCandidates);
+                        return (method, CompiledMemberHelper.BuildSingleStringMethod(method));
+                    });
 
-                if (setter is null)
+                if (setter is null && fastInvoke is null)
                 {
                     return false;
                 }
 
-                InvokeSingleStringSetter(setter, levelItem, levelValue);
+                InvokeSingleStringSetter(setter, fastInvoke, levelItem, levelValue);
                 return true;
             }
             catch (Exception ex)

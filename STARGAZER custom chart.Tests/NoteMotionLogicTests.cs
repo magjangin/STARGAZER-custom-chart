@@ -54,5 +54,19 @@ namespace STARGAZER_custom_chart.Tests
             float past = NoteMotionLogic.ComputeSwayOffset(0.25f, 1f, 0f, 20f, enableDamping: true, dampingTime: 0.4f, deltatime: -0.1f);
             Assert.Equal(0f, past, 3);
         }
+
+        [Fact]
+        public void ShouldPruneState_PreservesLiveNotesAcrossLongPauseAndPrunesDestroyedOrExpired()
+        {
+            // 장시간 일시정지 후 복귀 첫 프레임에서도 활성 틱 차이는 1이므로 살아 있는 노트는 보존된다.
+            Assert.False(NoteMotionLogic.ShouldPruneState(currentActiveTick: 51, stateLastActiveTick: 50, isTransformAlive: true));
+            Assert.False(NoteMotionLogic.ShouldPruneState(currentActiveTick: 170, stateLastActiveTick: 50, isTransformAlive: true));
+
+            // 120 활성 프레임 이상 갱신되지 않은 노트만 만료로 제거한다.
+            Assert.True(NoteMotionLogic.ShouldPruneState(currentActiveTick: 171, stateLastActiveTick: 50, isTransformAlive: true));
+
+            // RectTransform이 파괴된 노트는 활성 틱 차이와 무관하게 즉시 제거 대상이다.
+            Assert.True(NoteMotionLogic.ShouldPruneState(currentActiveTick: 51, stateLastActiveTick: 50, isTransformAlive: false));
+        }
     }
 }
