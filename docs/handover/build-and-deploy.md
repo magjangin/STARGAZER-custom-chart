@@ -22,7 +22,7 @@
   .\tools\release.ps1            # 버전 일치 확인 + Release 빌드(SkipDeploy) + 단위 테스트 + bodycheck(인터롭 포함) → dist\STARGAZER custom chart.dll, 노트 초안
   .\tools\release.ps1 -Publish   # 위 + main=origin/main·깨끗한 트리 확인 → 태그 v<버전> 푸시 → gh release create
   ```
-  네이티브 명령 성공 여부는 종료 코드로만 본다(`Invoke-Native` / `Invoke-GitQuery`로 PS 5.1 stderr 중단·오프라인 dry-run·기존 로컬 태그 삭제 방지 처리). 태그 푸시 후 릴리즈 생성만 실패하면 스크립트가 출력하는 `gh release create …` 명령으로 마무리. 버전 기준은 csproj `<Version>`이며 `Properties/AssemblyInfo.cs` `MelonInfo`·`CHANGELOG.md` `## [<버전>]`이 다르면 `-Publish` 시 중단한다. 이미 있는 태그면 중단하므로 먼저 세 곳의 버전을 올릴 것. DLL 파일을 그대로 올린다. 배포 복사를 건너뛰려면 `-p:SkipDeploy=true`.
+  네이티브 명령 성공 여부는 종료 코드로만 본다(`Invoke-Native` / `Invoke-GitQuery`로 PS 5.1 stderr 중단·오프라인 dry-run·기존 로컬 태그 삭제 방지 처리). 태그 푸시 후 릴리즈 생성만 실패하면 스크립트가 출력하는 `gh release create …` 명령으로 마무리. 버전 기준은 csproj `<Version>`이며 `Properties/AssemblyInfo.cs` `MelonInfo`·`CHANGELOG.md` `## [<버전>]`이 다르면(또는 CHANGELOG 항목이 비어 있으면) `-Publish` 시 중단한다. 이미 있는 태그면 중단하므로 먼저 세 곳의 버전을 올릴 것. DLL 파일을 그대로 올린다. 배포 복사를 건너뛰려면 `-p:SkipDeploy=true`. (`local` 베어 리모트가 있다면 `main`과 함께 새 태그 `refs/tags/v<버전>`도 푸시해 동기화할 것.)
 - **배포 산출물 위치**:
   - `STARGAZER custom chart\bin\Release\net6.0\STARGAZER custom chart.dll`
   - 배포 경로: `H:\steam\steamapps\common\Sixtar Gate STARGAZER\Mods\STARGAZER custom chart.dll`
@@ -35,7 +35,7 @@
   1. Steam 자동 업데이트가 걸렸다면 `[Health] GameAssembly.dll / global-metadata.dat 이(가) 지난 실행과 다릅니다` 및 `[Health] Steam BuildID … 가 고정 빌드 … 와 다릅니다` 경고가 뜬다. 고정 빌드(Build ID `21205351`)라면 `고정 빌드와 일치합니다`가 떠야 정상. `[Health][CRITICAL]`이나 `[HookPatch][table]` Error가 있으면 그것부터 고칠 것.
   2. 로그에서 `[HookPatch][attr] target not found` → `[HookPatch][resolve]`(대체 해석) → `[DualWrapper]` → `[FocusedTrackViewerProbe]` → `[Health]` 요약 순으로 본다.
   3. `[Health]` 가 "일부/실패"면 해당 기능의 `PatchSpec`(PatchTargetSupport.cs) 또는 수동 패치 대상 이름을 `dump_game_reference` 등으로 재확인.
-  4. 인터롭 어셈블리(`MelonLoader\Il2CppAssemblies\`)가 재생성됐으면 빌드부터 다시 해서 컴파일 오류(타입/멤버 이동)를 확인. 수동 패치 3종(Judge·UnlockAll·FocusedTrackViewer)은 일부가 컴파일 타임 타입(`typeof`)을 참조하므로 타입 이동 시 여기서 먼저 깨진다.
+  4. 인터롭 어셈블리(`MelonLoader\Il2CppAssemblies\`)가 재생성됐으면 빌드부터 다시 해서 컴파일 오류(타입/멤버 이동)를 확인. 수동 패치 3종(Judge·UnlockAll·FocusedTrackViewer)은 타입 해석을 `ResolveGameType`으로 하지만, Judge/UnlockAll 핸들러 시그니처가 `EJudgements`/`TickEventData`/`ELockType`을 직접 참조하므로 해당 enum/이벤트 타입이 이동·삭제되면 여기서 먼저 깨진다.
   5. 커스텀 곡을 실제로 1곡 플레이해 `[BmsInject] 완료`, `[SaveGuard]`, `[CustomLevel][Result]` 확인.
 - **알려진 한계 (BGM 첫 로드 실패, 2026-11-23 감사)**: 커스텀 음원 디코딩이 처음 실패하면 그 사이 대기열에 있던 콜백은 `null` AudioClip을 받는다(원본 로더는 이미 `return false`로 건너뜀). 이후 요청은 `CustomBgmFailedCache`로 원본(공식 Starting Point 음원)에 위임된다. 원본 재호출 폴백(우회 플래그 + `__originalMethod.Invoke`)은 실기 검증 수단이 없어 보류 — `[CustomBgm] 커스텀 BGM 로드에 실패했습니다` 로그가 보이면 음원 파일(ogg/mp3/wav)부터 확인할 것.
 - **알려진 한계**: `JudgeAllPerfectPatch`/`TrackUnlockAllPatch`의 `Initialize()`는 `ResolveGameType`으로 런타임 해석·격리되지만, 개별 훅 핸들러 시그니처는 `EJudgements`/`TickEventData`/`ELockType`을 직접 참조한다. 인터롭에서 해당 enum/이벤트 타입이 이동·삭제되면 재빌드 시 컴파일 오류로 드러난다.

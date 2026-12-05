@@ -36,7 +36,9 @@ namespace STARGAZER_custom_chart
 
         // 디코딩을 시작하는 등 "지금 값"이 필요한 곳에서 쓴다. 본 값을 캐시에도 넣어, 직후 throttled 조회가
         // 낡은 값을 돌려줘 방금 만든 캐시 항목을 수정 시각 불일치로 버리는 일이 없게 한다.
-        private static DateTime GetLastWriteTimeUtcFresh(string fullPath)
+        private static DateTime GetLastWriteTimeUtcFresh(string fullPath) => GetLastWriteTimeUtcFresh(fullPath, out _);
+
+        private static DateTime GetLastWriteTimeUtcFresh(string fullPath, out long fileLength)
         {
             long now = Stopwatch.GetTimestamp();
             try
@@ -44,16 +46,19 @@ namespace STARGAZER_custom_chart
                 var info = new FileInfo(fullPath);
                 if (!info.Exists)
                 {
+                    fileLength = -1;
                     SetStampCacheEntry(fullPath, now, exists: false, MissingFileStamp);
                     return MissingFileStamp;
                 }
 
+                fileLength = info.Length;
                 DateTime stamp = info.LastWriteTimeUtc;
                 SetStampCacheEntry(fullPath, now, exists: true, stamp);
                 return stamp;
             }
             catch
             {
+                fileLength = -1;
                 return MissingFileStamp;
             }
         }

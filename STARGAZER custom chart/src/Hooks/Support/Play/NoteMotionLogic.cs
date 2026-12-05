@@ -109,5 +109,23 @@ namespace STARGAZER_custom_chart
 
             return amplitude * wave * damping;
         }
+
+        internal const int StaleNoteActiveTickThreshold = 120;
+        internal const int PruneIntervalActiveTicks = 600;
+
+        internal static bool ShouldPruneState(
+            int currentActiveTick,
+            int stateLastActiveTick,
+            bool isTransformAlive,
+            int staleThreshold = StaleNoteActiveTickThreshold)
+        {
+            if (!isTransformAlive)
+            {
+                return true;
+            }
+
+            return currentActiveTick >= stateLastActiveTick
+                && (currentActiveTick - stateLastActiveTick) > staleThreshold;
+        }
     }
 }

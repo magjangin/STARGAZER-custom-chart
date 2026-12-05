@@ -82,22 +82,37 @@ namespace STARGAZER_custom_chart
         // 단, GameAssembly.dll 자체가 바뀌었다면 새 ga를 즉시 기록해 매 실행마다 업데이트 경고가 반복되지 않게 한다.
         internal static bool ShouldWriteFingerprint(string? previous, string current, bool hasMetadata)
         {
-            if (string.Equals(previous, current, StringComparison.Ordinal))
+            string? trimmedPrev = previous?.Trim();
+            if (string.IsNullOrEmpty(trimmedPrev))
+            {
+                return true;
+            }
+
+            if (string.Equals(trimmedPrev, current, StringComparison.Ordinal))
             {
                 return false;
             }
 
-            if (hasMetadata || previous is null)
+            if (trimmedPrev.StartsWith(V2Prefix, StringComparison.Ordinal))
+            {
+                string? prevGa = TryGetPart(trimmedPrev, "ga");
+                if (string.IsNullOrEmpty(prevGa) || string.Equals(prevGa, MissingPart, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            if (hasMetadata)
             {
                 return true;
             }
 
-            if (HasPartChanged(previous, current, "ga"))
+            if (HasPartChanged(trimmedPrev, current, "ga"))
             {
                 return true;
             }
 
-            string? prevMeta = TryGetPart(previous, "meta");
+            string? prevMeta = TryGetPart(trimmedPrev, "meta");
             return string.IsNullOrEmpty(prevMeta) || string.Equals(prevMeta, MissingPart, StringComparison.Ordinal);
         }
 

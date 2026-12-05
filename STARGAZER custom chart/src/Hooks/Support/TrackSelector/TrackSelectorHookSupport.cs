@@ -179,7 +179,7 @@ namespace STARGAZER_custom_chart
 
                     // 커스텀 트랙 식별은 표시명도 TrackID도 아닌 객체 동일성으로 하므로,
                     // 표시명에는 "테스트 " 같은 내부용 접두를 붙이지 않는다.
-                    ApplyStartingPointMetadataOverrides(clone, concreteTrackType!, album.DisplayName, album.Artist, artistInfosAlreadyPopulated: true);
+                    ApplyStartingPointMetadataOverrides(clone, concreteTrackType!, album.DisplayName, album.Artist);
 
                     // 자켓/BGM/차트가 공식 트랙을 건드리지 않도록, 방금 만든 이 객체만 앨범과 함께 등록한다.
                     // 포인터를 못 얻어 식별 등록이 안 된 복제본은 공식 곡으로 오인되므로 목록에 넣지 않는다.

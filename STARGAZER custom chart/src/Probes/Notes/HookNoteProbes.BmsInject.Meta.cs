@@ -294,6 +294,67 @@ namespace STARGAZER_custom_chart
                     return null;
                 }
             }
+
+            public static Action<object, string>? BuildSingleStringMethod(MethodInfo? method)
+            {
+                try
+                {
+                    if (method is null || method.IsStatic || method.DeclaringType is null)
+                    {
+                        return null;
+                    }
+
+                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(method);
+                    if (parameters is not { Length: 1 } || parameters[0].ParameterType != typeof(string))
+                    {
+                        return null;
+                    }
+
+                    ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
+                    ParameterExpression val = Expression.Parameter(typeof(string), "val");
+                    MethodCallExpression call = Expression.Call(Expression.Convert(inst, method.DeclaringType), method, val);
+                    return Expression.Lambda<Action<object, string>>(Expression.Block(typeof(void), call), inst, val).Compile();
+                }
+                catch
+                {
+                    return null;
+                }
+            }
+
+            public static Action<object, object?>? BuildSingleObjectArgMethod(MethodInfo? method)
+            {
+                try
+                {
+                    if (method is null || method.IsStatic || method.DeclaringType is null)
+                    {
+                        return null;
+                    }
+
+                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(method);
+                    if (parameters is not { Length: 1 })
+                    {
+                        return null;
+                    }
+
+                    Type paramType = parameters[0].ParameterType;
+                    if (paramType.IsByRef || paramType.IsValueType)
+                    {
+                        return null;
+                    }
+
+                    ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
+                    ParameterExpression arg = Expression.Parameter(typeof(object), "arg");
+                    MethodCallExpression call = Expression.Call(
+                        Expression.Convert(inst, method.DeclaringType),
+                        method,
+                        Expression.Convert(arg, paramType));
+                    return Expression.Lambda<Action<object, object?>>(Expression.Block(typeof(void), call), inst, arg).Compile();
+                }
+                catch
+                {
+                    return null;
+                }
+            }
         }
 
         private sealed class AreaInjectorMetadata

@@ -387,36 +387,47 @@ namespace STARGAZER_custom_chart
 
                 yield return www.SendWebRequest();
 
-                if (www.result != UnityWebRequest.Result.Success)
+                try
                 {
-                    CustomBgmFailedCache[filePath] = lastWriteUtc;
-                    MelonLogger.Error($"[CustomBgm] 커스텀 BGM 로드에 실패했습니다: {www.error}");
-                }
-                else
-                {
-                    AudioClip? clip = DownloadHandlerAudioClip.GetContent(www);
-                    if (clip != null)
+                    if (www.result != UnityWebRequest.Result.Success)
                     {
-                        completedClip = clip;
-                        clip.name = "CustomBGM_" + Path.GetFileNameWithoutExtension(filePath);
-                        clip.hideFlags |= HideFlags.DontUnloadUnusedAsset;
-                        EvictBgmCacheEntry(filePath);
-                        EnforceBgmCacheLimit(filePath);
-                        CustomBgmFailedCache.Remove(filePath);
-                        CustomBgmClipCache[filePath] = new BgmCacheEntry(clip, lastWriteUtc, ++_bgmAccessSeq);
-                        cachedClip = true;
-                        if (downloadHandler != null)
-                        {
-                            CustomBgmDownloadHandlerCache[filePath] = downloadHandler;
-                            cachedHandler = true;
-                        }
-                        MelonLogger.Msg($"[CustomBgm] Cached custom BGM: {filePath} clip={DescribeAudioClip(clip)}");
+                        CustomBgmFailedCache[filePath] = lastWriteUtc;
+                        MelonLogger.Error($"[CustomBgm] 커스텀 BGM 로드에 실패했습니다: {www.error}");
                     }
                     else
                     {
-                        CustomBgmFailedCache[filePath] = lastWriteUtc;
-                        MelonLogger.Error("[CustomBgm] 로드된 클립이 null입니다!");
+                        AudioClip? clip = DownloadHandlerAudioClip.GetContent(www);
+                        if (clip != null)
+                        {
+                            completedClip = clip;
+                            clip.name = "CustomBGM_" + Path.GetFileNameWithoutExtension(filePath);
+                            clip.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+                            EvictBgmCacheEntry(filePath);
+                            EnforceBgmCacheLimit(filePath);
+                            CustomBgmFailedCache.Remove(filePath);
+                            CustomBgmClipCache[filePath] = new BgmCacheEntry(clip, lastWriteUtc, ++_bgmAccessSeq);
+                            cachedClip = true;
+                            if (downloadHandler != null)
+                            {
+                                CustomBgmDownloadHandlerCache[filePath] = downloadHandler;
+                                cachedHandler = true;
+                            }
+                            MelonLogger.Msg($"[CustomBgm] Cached custom BGM: {filePath} clip={DescribeAudioClip(clip)}");
+                        }
+                        else
+                        {
+                            CustomBgmFailedCache[filePath] = lastWriteUtc;
+                            MelonLogger.Error("[CustomBgm] 로드된 클립이 null입니다!");
+                        }
                     }
+                }
+                catch (Exception ex)
+                {
+                    if (ex is not IOException && ex is not UnauthorizedAccessException)
+                    {
+                        CustomBgmFailedCache[filePath] = lastWriteUtc;
+                    }
+                    MelonLogger.Error($"[CustomBgm] 커스텀 BGM 디코딩 처리 실패: {filePath}: {FormatExceptionMessage(ex)}");
                 }
             }
             finally
