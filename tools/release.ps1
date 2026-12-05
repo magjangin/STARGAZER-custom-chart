@@ -120,6 +120,7 @@ if ($fetchOk) {
 }
 
 $problems = @()
+if (-not $changelogBody) { $problems += "CHANGELOG.md 에 '## [$version]' 항목이 없습니다." }
 if ($dirty) { $problems += '작업 트리에 커밋하지 않은 변경이 있습니다.' }
 if ($branch -ne 'main') { $problems += "현재 브랜치가 main 이 아닙니다($branch)." }
 if ($head -ne $originMain) { $problems += 'HEAD 가 origin/main 과 다릅니다(푸시·머지 또는 pull 필요).' }

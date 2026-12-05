@@ -2,6 +2,27 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.18] - 2026-12-05
+### 수정 및 개선 (6차 전수 감사 — 런타임 안정성·병목 해소·업데이트 내성·문서화)
+- **버그 수정 (NoteMotion · BMS 파서 · 지문 복구 · HookHealth · BGM):**
+  - **`NoteMotionLogic` / `NoteMotionSupport`**: 노트 프루닝을 벽시계 `Time.frameCount` 대신 노트가 실제로 갱신된 **활성 프레임 틱(`_noteMotionActiveTick`)** + `RectTransform != null` 검사로 전환해, 장시간 일시정지 후 복귀 프레임에서 살아 있는 노트가 대량 삭제되어 영구 드리프트·순간이동하던 문제를 해결했다.
+  - **`NoteMotionPatches` / `PatchTargetSupport`**: `PrepareTargets`에 `targetFilter` 인자를 도입해 잘못된 시그니처(비-`float`) 메서드를 등록·집계 전에 걸러 내도록 수정하고, 사후 `RemoveAt` + `HookHealth.Report` 재호출로 인한 거짓 정상 보고 및 `ResolvedTargetLogicalNames` 잔류를 제거했다.
+  - **`BmsChart`**: `#BPMMAX`/`#BPMMIN`/`#BPMINFO` 확장 지시어를 무시해 3글자 BPM ID 오탐으로 확장 차트의 2자리 채널 `08` 폭 판정이 깨지던 문제를 수정하고, `#WAV` 홀드 쌍과 `#LNOBJ` 동시 선언 시 직전이 `HoldStart`인 정상 `HoldEnd`가 `Normal`로 파괴되던 문제를 막았다.
+  - **`GameVersionLogic`**: `ShouldWriteFingerprint`가 손상된 v2 지문(`v2|ga=none|...`, `v2|ga=|...`, 공백)을 `global-metadata.dat` 미발견 시에도 즉시 재기록하도록 수정해 매 실행 `FirstRun`이 반복되는 현상을 방지했다.
+  - **`CustomBgmSupport`**: `LoadCustomAudioClipCoroutine`에서 `DownloadHandlerAudioClip.GetContent(www)` 예외도 격리·실패 캐시(`CustomBgmFailedCache`)에 기록해 에러로 인한 상태 불일치를 막았다.
+- **병목 해소 & 업데이트 내성 강화:**
+  - **`CompiledMemberHelper` / `LevelSelectorDisplaySupport` / `ReflectionSupport.Instantiation`**: `LevelUnit.Set`·`LevelItem.FetchLevelText`·`TextProvider.DoTextSetter`·단일 인자 콜백(`TryInvokeSingleArgCallback`)에 `Expression` 컴파일 델리게이트를 적용하고 공유 `LevelDisplayArgBuffer`를 제거했다. `ResolvePropertySafe`는 공용 `ResolveWritableProperty`로 통합했고, 결과 화면 `HandleResultPlayInfoLevelDisplay`에도 `UnwrapAliveIl2Cpp`를 적용했다.
+  - **`FileStampSupport` / `CustomJacketSupport`**: `GetLastWriteTimeUtcFresh(path, out long fileLength)` 단일 `FileInfo` 조회로 자켓 로드 시 중복 stat·중복 `ToServePath`를 제거하고, `cached.Texture != null` 검사를 추가했다.
+  - **`HookNoteProbes.BmsInject` / `FocusedTrackViewerProbe` / `ReflectionSupport` / `TrackSelectorReflectionSupport` / `TrackUnlockAllPatch`**:
+    - `BeatInfo`/`Note`/`NoteProperty` 메타 탐색을 `ResolveWritableProperty`/`ResolveFieldWithHierarchy`로 예외 격리하고, 노트가 있는 차트에서 `notesCreated == 0`이면 원본 차트를 보존하도록 보강했다.
+    - `FocusedTrackViewerProbe`에 `(Module, MetadataToken)` 기반 `FocusedTokenAllowsSameFrameSkip` 폴백과 `_focusedViewerLastScanAssemblyCount` 씬 재스캔 생략을 추가했다.
+    - `ReflectionSupport.FindSetterInMembers`가 후보 목록 순서를 보장하도록 개선했고, `TrackMetaFallbackCache`에서 컴파일러 백킹·원시/열거형/문자열 오탐을 차단했으며, 미사용 `TrySetArtistInfos`·`artistInfosAlreadyPopulated`를 제거했다. `TrackUnlockAllPatch`는 `ELockType.NONE` 검증 실패 사유를 `HookHealth`에 명시한다.
+- **도구·스크립트·CI 및 문서 정합성:**
+  - `tools/release.ps1`: `CHANGELOG.md` 누락 시 `-Publish`를 중단 목록에 포함해 경고와 동작을 일치시켰다. `scripts/disasm.ps1`/`dump_il2cpp.ps1`/`slice.ps1`의 도달 불가 중복 체크를 제거했다.
+  - CI(`.github/workflows/test.yml`) 버전 동기화·Linux 경로 테스트(`FileStampPathLogic`)·`__pycache__` 정리(857f243) 및 미사용 코드 제거(0d0d825)를 반영했다.
+  - `AGENTS.md`, `docs/GUIDE_CUSTOM_ALBUM.md`, `docs/REFERENCE_*.md`, `docs/CAST_AND_WRAPPER_CODE_REFERENCE.md`, `docs/handover/*.md`를 최신 코드 기준으로 현행화하고 Dead Ends 21~22번을 추가했다.
+- **검증:** `py_compile`, 단위 테스트 199건(신규 7건 포함), Release 빌드(경고 0·오류 0), `tools/bodycheck`(자체 검사·게임 인터롭 포함) 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.17] - 2026-12-02
 ### 수정 및 개선 (툴링 · 빌드 스크립트 · CI · 문서 감사 — 5차)
 - **릴리즈 스크립트 (`tools/release.ps1`):**

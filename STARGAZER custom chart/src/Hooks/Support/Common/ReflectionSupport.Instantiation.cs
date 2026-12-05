@@ -148,19 +148,18 @@ namespace STARGAZER_custom_chart
             try
             {
                 Type callbackType = callback.GetType();
-                if (!CallbackInvokeCache.TryGetValue(callbackType, out MethodInfo? invoke))
+                (MethodInfo? invoke, Action<object, object?>? fastInvoke) = CallbackInvokeCache.GetOrAdd(callbackType, static type =>
                 {
-                    foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(callbackType, BindingFlags.Instance | BindingFlags.Public))
+                    foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(type, BindingFlags.Instance | BindingFlags.Public))
                     {
                         if (string.Equals(candidate.Name, "Invoke", StringComparison.Ordinal)
                             && PatchResolutionLogic.SafeGetParameterCount(candidate) == 1)
                         {
-                            invoke = candidate;
-                            break;
+                            return (candidate, CompiledMemberHelper.BuildSingleObjectArgMethod(candidate));
                         }
                     }
-                    CallbackInvokeCache.TryAdd(callbackType, invoke);
-                }
+                    return (null, null);
+                });
 
                 if (invoke is null)
                 {
@@ -168,7 +167,14 @@ namespace STARGAZER_custom_chart
                     return false;
                 }
 
-                invoke.Invoke(callback, new[] { arg });
+                if (fastInvoke is not null)
+                {
+                    fastInvoke(callback, arg);
+                }
+                else
+                {
+                    invoke.Invoke(callback, new[] { arg });
+                }
                 return true;
             }
             catch (Exception ex)

@@ -103,16 +103,6 @@ namespace STARGAZER_custom_chart
                     return true;
                 }
             }
-
-            private static object? UnwrapAliveIl2Cpp(object? value)
-            {
-                if (value is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase il2cpp && il2cpp.Pointer == IntPtr.Zero)
-                {
-                    return null;
-                }
-
-                return value;
-            }
         }
     }
 }

@@ -37,7 +37,4 @@ try {
 } finally {
     $ErrorActionPreference = $prevEap
 }
-if ($LASTEXITCODE -ne 0) {
-    throw "Il2CppDumper 실행 실패 (exit=$LASTEXITCODE)"
-}
 Write-Host "Dump completed: $OutputDir" -ForegroundColor Green

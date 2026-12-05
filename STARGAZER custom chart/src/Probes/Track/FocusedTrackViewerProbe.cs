@@ -32,6 +32,8 @@ namespace STARGAZER_custom_chart
         private static readonly HashSet<MethodBase> PatchedFocusedTrackViewerMethods = new HashSet<MethodBase>();
         private static readonly HashSet<string> PatchedFocusedTrackViewerRoles = new HashSet<string>(StringComparer.Ordinal);
         private static readonly Dictionary<MethodBase, bool> FocusedMethodAllowsSameFrameSkip = new Dictionary<MethodBase, bool>();
+        private static readonly Dictionary<(Module Module, int Token), bool> FocusedTokenAllowsSameFrameSkip = new Dictionary<(Module, int), bool>();
+        private static int _focusedViewerLastScanAssemblyCount = -1;
 
         [ThreadStatic]
         private static bool _isProbingFocusedTrackViewer;
@@ -42,6 +44,13 @@ namespace STARGAZER_custom_chart
             {
                 return;
             }
+
+            int currentAssemblyCount = AppDomain.CurrentDomain.GetAssemblies().Length;
+            if (_focusedViewerLastScanAssemblyCount == currentAssemblyCount)
+            {
+                return;
+            }
+            _focusedViewerLastScanAssemblyCount = currentAssemblyCount;
 
             try
             {
@@ -114,6 +123,7 @@ namespace STARGAZER_custom_chart
                             if (tokenKey is { } addedTk)
                             {
                                 PatchedFocusedTrackViewerTokenKeys.Add(addedTk);
+                                FocusedTokenAllowsSameFrameSkip[addedTk] = roleAllowsSameFrameSkip;
                             }
                             FocusedMethodAllowsSameFrameSkip[method] = roleAllowsSameFrameSkip;
                             PatchedFocusedTrackViewerRoles.Add(expectedRole);
@@ -192,8 +202,11 @@ namespace STARGAZER_custom_chart
             try
             {
                 bool allowSameFrameSkip = __originalMethod is not null
-                    && FocusedMethodAllowsSameFrameSkip.TryGetValue(__originalMethod, out bool cachedSkip)
-                    && cachedSkip;
+                    && (FocusedMethodAllowsSameFrameSkip.TryGetValue(__originalMethod, out bool cachedSkip)
+                        ? cachedSkip
+                        : (TryGetMethodTokenKey(__originalMethod) is { } tokenKey
+                            && FocusedTokenAllowsSameFrameSkip.TryGetValue(tokenKey, out bool tokenSkip)
+                            && tokenSkip));
                 // 게임이 난이도 표시를 채운 뒤에 덮어쓴다(표시 전용 — 메타데이터는 건드리지 않는다).
                 ApplyCustomLevelDisplayToFocusedViewer(__instance, allowSameFrameSkip);
             }

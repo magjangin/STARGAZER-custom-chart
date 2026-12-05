@@ -99,7 +99,7 @@ namespace STARGAZER_custom_chart
             // 7. UserDataLoader.INNER_CurrencyModule.GetVolts
             PatchMethod(harmony, currencyModuleType, CurrencyModuleTypeName, "GetVolts", nameof(CurrencyModule_GetVolts_Prefix), typeof(long), preferredParamCount: 0, expectedFirstParamShortName: null, "GetVolt", "GetCurrency");
 
-            HookHealth.Report("전곡 해금", _patched.Count, TotalPatchCount);
+            HookHealth.Report("전곡 해금", _patched.Count, TotalPatchCount, lockTypeValid ? null : "ELockType.NONE 값 변경됨");
             if (_patched.Count != patchedBefore)
             {
                 MelonLogger.Msg($"[UnlockAllPatch] 전곡 해금 패치 적용 ({_patched.Count}/{TotalPatchCount}개 훅 등록)");

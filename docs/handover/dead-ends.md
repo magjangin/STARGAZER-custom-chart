@@ -74,4 +74,10 @@
 20. **비동기 로드 대기열에 콜백을 먼저 걸고 로드 시작 (무한 대기, 2026-11-25 수정)**
     - 원인: 원본 로더를 `return false`로 건너뛴 뒤 콜백을 대기열에만 두면, 로드가 실제로 시작되지 않은 경우(파일 삭제·실패 캐시·코루틴 시작 예외) 그 콜백을 부를 주체가 없다. 스로틀된 파일 존재 확인은 몇 초 묵은 값이라 이 어긋남이 실제로 생긴다.
     - 규칙: "로드 시작/진행 중"이 확인된 뒤에만 콜백을 걸고, 아니면 원본 로더로 되돌릴 것(`CustomAudioLoadState`). 원본을 건너뛰는 Prefix는 콜백이 반드시 불리는 경로가 있는지부터 확인할 것.
+21. **`PrepareTargets` 호출 후 사후 필터링 + `HookHealth.Report` 재호출 (거짓 정상 보고, 2026-12-05 수정)**
+    - 원인: `HookHealth.Report`는 지연 재시도를 위해 `Math.Max(entry.Applied, applied)`로 감소하지 않도록 설계돼 있다. `PrepareTargets`가 필터링 전 개수로 먼저 `Report(2/2)`를 찍고 `RegisterResolvedTarget`에 등록한 뒤 호출부가 `RemoveAt`하고 다시 `Report(1/2)`를 부르면, `[Health]`에는 `정상 (2/2)`로 남고 제외된 메서드는 `ResolvedTargetLogicalNames`에도 계속 남는다.
+    - 규칙: 대상 메서드 필터는 반드시 `PrepareTargets(..., targetFilter)`에 넘겨 등록·집계 전에 걸러 낼 것.
+22. **`NoteMotion` 상태 프루닝을 벽시계 `Time.frameCount`로 노트 루프 중간에 실행 (일시정지 복귀 드리프트, 2026-12-05 수정)**
+    - 원인: 일시정지 중에는 노트 `Behaviour`가 돌지 않아 `state.LastFrame`이 멈춰 있는 동안 `Time.frameCount`만 계속 증가한다. 2초 이상 일시정지 후 복귀한 프레임에서 첫 번째 노트가 `PruneNoteMotionStates`를 밟으면, 아직 `ApplyNoteMotion`을 타지 않은 나머지 살아 있는 노트 전부가 `frame - LastFrame > 120`으로 삭제돼 새 노트로 취급되고, 가로 흔들림 오프셋이 영구 드리프트로 굳을 수 있었다.
+    - 규칙: 노트 상태 만료는 벽시계 프레임이 아니라 노트 갱신이 실제로 일어난 **활성 프레임 틱(`_noteMotionActiveTick`)**과 `RectTransform != null`로 판정할 것(`NoteMotionLogic.ShouldPruneState`).
 ---

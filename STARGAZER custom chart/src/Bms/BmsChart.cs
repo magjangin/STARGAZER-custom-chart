@@ -463,7 +463,9 @@ namespace STARGAZER_custom_chart
                 }
 
                 // 곡 BPM 헤더(#BPM 140) 및 채널 08용 인덱스 BPM 정의(#BPM01 180 / #BPM001 180) 파싱
-                if (line.Length > 4 && line.Slice(0, 4).Equals("#BPM".AsSpan(), StringComparison.OrdinalIgnoreCase))
+                if (line.Length > 4
+                    && line.Slice(0, 4).Equals("#BPM".AsSpan(), StringComparison.OrdinalIgnoreCase)
+                    && !IsIgnoredBpmExtensionDirective(line))
                 {
                     if (char.IsWhiteSpace(line[4]))
                     {
@@ -861,6 +863,13 @@ namespace STARGAZER_custom_chart
                 || HasDirectivePrefix(line, "#WAVPAN");
         }
 
+        private static bool IsIgnoredBpmExtensionDirective(ReadOnlySpan<char> line)
+        {
+            return HasDirectivePrefix(line, "#BPMMAX")
+                || HasDirectivePrefix(line, "#BPMMIN")
+                || HasDirectivePrefix(line, "#BPMINFO");
+        }
+
         private static bool IsFlowControlDirective(ReadOnlySpan<char> line)
         {
             return HasDirectivePrefix(line, "#RANDOM")
@@ -937,7 +946,8 @@ namespace STARGAZER_custom_chart
                             channelNotes[i - 1].Kind = BmsNoteKind.HoldStart;
                             current.Kind = BmsNoteKind.HoldEnd;
                         }
-                        else if (current.Kind == BmsNoteKind.HoldEnd)
+                        else if (current.Kind == BmsNoteKind.HoldEnd
+                            && !(i > 0 && channelNotes[i - 1].Kind == BmsNoteKind.HoldStart))
                         {
                             current.Kind = BmsNoteKind.Normal;
                         }

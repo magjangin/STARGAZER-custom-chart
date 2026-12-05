@@ -143,5 +143,16 @@ namespace STARGAZER_custom_chart.Tests
             string acf = "\"AppState\"\n{\n\t\"name\"\t\t\"\"buildid\" \"999\"\"\n\t\"buildid\"\t\t\"21205351\"\n}\n";
             Assert.Equal("21205351", GameVersionLogic.TryReadAcfValue(acf, "buildid"));
         }
+
+        [Theory]
+        [InlineData("v2|ga=none|meta=300:400")]
+        [InlineData("v2|ga=|meta=300:400")]
+        [InlineData("v2|corrupted")]
+        [InlineData("")]
+        public void ShouldWriteFingerprint_RepairsCorruptedV2WithoutGaEvenIfMetadataMissing(string corruptedPrevious)
+        {
+            string currentNoMeta = GameVersionLogic.BuildFingerprint(100, 200, null, null);
+            Assert.True(GameVersionLogic.ShouldWriteFingerprint(corruptedPrevious, currentNoMeta, hasMetadata: false));
+        }
     }
 }
