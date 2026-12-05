@@ -40,6 +40,3 @@ try {
 } finally {
     $ErrorActionPreference = $prevEap
 }
-if ($LASTEXITCODE -ne 0) {
-    throw "il2cpp_asm.py 실행 실패 (exit=$LASTEXITCODE)"
-}

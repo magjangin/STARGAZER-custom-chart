@@ -30,7 +30,9 @@ namespace STARGAZER_custom_chart
         private static readonly System.Random NoteMotionRandom = new System.Random();
         private static readonly List<IntPtr> StaleNoteMotionKeys = new List<IntPtr>();
 
-        private static int NoteMotionLastPruneFrame;
+        private static int NoteMotionLastPruneActiveTick;
+        private static int _noteMotionActiveTick;
+        private static int _noteMotionLastActiveFrame = -1;
         // 매 프레임 OnUpdate에서 한 번만 읽어 둔 Time.frameCount / Time.time.
         // 인터롭의 Time.* 게터는 호출마다 IL2CPP 호출이라, 노트마다(Prefix+Postfix) 읽으면 프레임당 노트 수 × 2번이 된다.
         // OnUpdate가 아직 한 번도 안 돌았으면(-1) 노트 경로가 직접 읽는다.
@@ -47,6 +49,9 @@ namespace STARGAZER_custom_chart
             NoteMotionStates.Clear();
             NoteMotionLanes.Clear();
             StaleNoteMotionKeys.Clear();
+            _noteMotionActiveTick = 0;
+            _noteMotionLastActiveFrame = -1;
+            NoteMotionLastPruneActiveTick = 0;
             NoteMotionVelocityLogged = false;
         }
 
@@ -113,6 +118,11 @@ namespace STARGAZER_custom_chart
                 }
 
                 int frame = CurrentNoteMotionFrame();
+                if (_noteMotionLastActiveFrame != frame)
+                {
+                    _noteMotionLastActiveFrame = frame;
+                    _noteMotionActiveTick++;
+                }
                 IntPtr pointer = note.Pointer;
 
                 bool hasKnown = NoteMotionStates.TryGetValue(pointer, out NoteMotionState? known);
@@ -180,6 +190,7 @@ namespace STARGAZER_custom_chart
                 state.LastDeltatime = deltatime;
                 state.HasBase = true;
                 state.LastFrame = frame;
+                state.LastActiveTick = _noteMotionActiveTick;
 
                 float offsetX = 0f;
                 float offsetY = 0f;
@@ -213,7 +224,7 @@ namespace STARGAZER_custom_chart
                     transform.anchoredPosition = result;
                 }
 
-                PruneNoteMotionStates(frame);
+                PruneNoteMotionStates();
             }
             catch (Exception ex)
             {
@@ -408,19 +419,22 @@ namespace STARGAZER_custom_chart
             return rect == null ? null : rect;
         }
 
-        private static void PruneNoteMotionStates(int frame)
+        private static void PruneNoteMotionStates()
         {
-            if (frame - NoteMotionLastPruneFrame < 600)
+            if (_noteMotionActiveTick - NoteMotionLastPruneActiveTick < NoteMotionLogic.PruneIntervalActiveTicks)
             {
                 return;
             }
 
-            NoteMotionLastPruneFrame = frame;
+            NoteMotionLastPruneActiveTick = _noteMotionActiveTick;
 
             StaleNoteMotionKeys.Clear();
             foreach (KeyValuePair<IntPtr, NoteMotionState> pair in NoteMotionStates)
             {
-                if (frame - pair.Value.LastFrame > 120)
+                if (NoteMotionLogic.ShouldPruneState(
+                    _noteMotionActiveTick,
+                    pair.Value.LastActiveTick,
+                    pair.Value.RectTransform != null))
                 {
                     StaleNoteMotionKeys.Add(pair.Key);
                 }
@@ -463,6 +477,7 @@ namespace STARGAZER_custom_chart
             public Vector2 BasePosition;
             public bool HasBase;
             public int LastFrame = -1;
+            public int LastActiveTick;
             public float LastDeltatime;
 
             public float VelocityX;

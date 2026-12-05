@@ -504,7 +504,11 @@ namespace STARGAZER_custom_chart
         // 그 자리에서 멈춰 나머지 훅까지 전부 안 걸린다(모드 전체 미기동). 게임 업데이트로 로그용 훅
         // 하나만 사라져도 그렇게 되므로, 모든 패치 클래스가 이 함수를 거친다.
         // Prepare()는 클래스 단위로 한 번, 대상마다 한 번씩 더 불리므로 결과를 resolved에 담아 재사용한다.
-        private static bool PrepareTargets(List<MethodBase> resolved, IEnumerable<PatchSpec> specs, string feature)
+        private static bool PrepareTargets(
+            List<MethodBase> resolved,
+            IEnumerable<PatchSpec> specs,
+            string feature,
+            Func<MethodInfo, bool>? targetFilter = null)
         {
             if (resolved.Count > 0)
             {
@@ -519,6 +523,11 @@ namespace STARGAZER_custom_chart
                 if (target is null)
                 {
                     MelonLogger.Warning($"[HookPatch][attr] target not found: {spec.LogicalName}");
+                    continue;
+                }
+
+                if (targetFilter is not null && !targetFilter(target))
+                {
                     continue;
                 }
 

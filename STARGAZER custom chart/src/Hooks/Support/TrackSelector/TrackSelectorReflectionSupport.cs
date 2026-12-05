@@ -57,8 +57,7 @@ namespace STARGAZER_custom_chart
             object track,
             Type concreteTrackType,
             string displayName,
-            string composer,
-            bool artistInfosAlreadyPopulated = false)
+            string composer)
         {
             try
             {
@@ -77,10 +76,6 @@ namespace STARGAZER_custom_chart
                 bool displayNameChanged = TrySetValueByNameCandidates(metaObj, DisplayNameCandidates, displayName);
                 bool displayNameEnChanged = TrySetValueByNameCandidates(metaObj, DisplayNameEnCandidates, displayName);
                 bool composerChanged = TrySetValueByNameCandidates(metaObj, ComposerCandidates, composer);
-                if (!artistInfosAlreadyPopulated)
-                {
-                    TrySetArtistInfos(metaObj, composer);
-                }
                 string actualDisplayName = TryGetMemberValue(metaObj, metaObj.GetType(), "displayName")?.ToString()
                                            ?? TryGetMemberValue(metaObj, metaObj.GetType(), "DisplayName")?.ToString()
                                            ?? "<unreadable>";
@@ -221,34 +216,6 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        // 영문/중문 클라이언트의 작곡가 표시(artistInfos 사전)를 맞춘다.
-        // 새 딕셔너리 연결에 실패하더라도 기존 딕셔너리를 제자리(in-place) 수정하지 않는다 —
-        // Detach 실패 시 원본 "Starting Point"와 같은 사전을 공유하고 있을 수 있기 때문이다.
-        private static void TrySetArtistInfos(object metaObj, string artist)
-        {
-            try
-            {
-                object? existingDict = TryGetMemberByType(metaObj, "Dictionary<String,String>", "artistInfos", "ArtistInfos");
-                var freshDict = CreateClonedArtistInfosDictionary(existingDict);
-                foreach (string lang in ArtistLangCodes)
-                {
-                    freshDict[lang] = artist;
-                }
-
-                if (!TrySetArtistInfosDictionary(metaObj, freshDict) && LogOnce("TrackSelector.artistInfos.assignFail"))
-                {
-                    MelonLogger.Warning($"[TrackSelector.Set] {metaObj.GetType().Name}에 독립 artistInfos 딕셔너리를 대입하지 못해 다국어 작곡가 표시를 건너뜁니다(원본 보호, 이후 생략).");
-                }
-            }
-            catch (Exception ex)
-            {
-                if (LogOnce($"TrackSelector.artistInfos.{ex.GetType().Name}"))
-                {
-                    MelonLogger.Warning($"[TrackSelector.Set] 다국어 작곡가 표시(artistInfos) 갱신 실패(이후 생략): {ex.GetType().Name}: {ex.Message}");
-                }
-            }
-        }
-
         private static object? GetTrackMetaDataObject(object concreteTrack)
         {
             object? metaObj = TryGetMemberByType(
@@ -268,7 +235,9 @@ namespace STARGAZER_custom_chart
             {
                 foreach (FieldInfo candidate in PatchResolutionLogic.SafeGetFields(ct, InstanceMemberFlags))
                 {
-                    if (candidate.Name.IndexOf("meta", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (!IsCompilerBackingMember(candidate.Name)
+                        && IsMetaCandidateType(candidate.FieldType)
+                        && candidate.Name.IndexOf("meta", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         return new MemberAccessor(candidate.Name, null, candidate, null);
                     }
@@ -277,6 +246,8 @@ namespace STARGAZER_custom_chart
                 foreach (PropertyInfo candidate in PatchResolutionLogic.SafeGetProperties(ct, InstanceMemberFlags))
                 {
                     if (candidate.CanRead && PatchResolutionLogic.SafeGetIndexParameters(candidate) is { Length: 0 }
+                        && !IsCompilerBackingMember(candidate.Name)
+                        && IsMetaCandidateType(candidate.PropertyType)
                         && candidate.Name.IndexOf("meta", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         return new MemberAccessor(candidate.Name, candidate, null, null);
@@ -287,6 +258,11 @@ namespace STARGAZER_custom_chart
             });
 
             return fallback.IsEmpty ? null : fallback.GetValue(concreteTrack);
+        }
+
+        private static bool IsMetaCandidateType(Type type)
+        {
+            return !type.IsPrimitive && !type.IsEnum && type != typeof(string);
         }
 
     }

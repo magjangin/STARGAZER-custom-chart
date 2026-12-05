@@ -145,10 +145,10 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        private static Sprite? LoadCustomJacketSprite(string filePath)
+        private static Sprite? LoadCustomJacketSprite(string filePath, bool isNormalizedPath = false)
         {
             // CustomAlbum.TryLoad가 경로를 이미 절대 경로로 정규화해 둔다(호출마다 GetFullPath 생략).
-            string fullPath = ToServePath(filePath);
+            string fullPath = isNormalizedPath ? filePath : ToServePath(filePath);
 
             // 곡 선택 커서 이동마다 불리는 경로라 수정 시각은 경로별로 잠깐 캐시한 값을 쓴다(FileStampSupport).
             DateTime lastWriteUtc = GetLastWriteTimeUtcThrottled(fullPath);
@@ -171,7 +171,7 @@ namespace STARGAZER_custom_chart
 
             if (CustomJacketCache.TryGetValue(fullPath, out JacketCacheEntry? cached))
             {
-                if (cached.Sprite != null && cached.LastWriteUtc == lastWriteUtc)
+                if (cached.Sprite != null && cached.Texture != null && cached.LastWriteUtc == lastWriteUtc)
                 {
                     cached.LastAccessSeq = ++_jacketAccessSeq;
                     return cached.Sprite;
@@ -185,7 +185,7 @@ namespace STARGAZER_custom_chart
             try
             {
                 // 실제로 읽을 때는 지금 값을 다시 본다(캐시에 저장되는 수정 시각과 읽은 내용이 어긋나지 않게).
-                lastWriteUtc = GetLastWriteTimeUtcFresh(fullPath);
+                lastWriteUtc = GetLastWriteTimeUtcFresh(fullPath, out long fileLength);
                 if (lastWriteUtc == MissingFileStamp)
                 {
                     EvictJacketCacheEntry(fullPath);
@@ -194,11 +194,10 @@ namespace STARGAZER_custom_chart
                     return null;
                 }
 
-                var fileInfo = new FileInfo(fullPath);
-                if (fileInfo.Length > MaxJacketFileBytes)
+                if (fileLength > MaxJacketFileBytes)
                 {
                     CustomJacketFailedCache[fullPath] = lastWriteUtc;
-                    MelonLogger.Warning($"[CustomJacket] 자켓 이미지가 너무 큽니다({fileInfo.Length} bytes > {MaxJacketFileBytes}): {fullPath}");
+                    MelonLogger.Warning($"[CustomJacket] 자켓 이미지가 너무 큽니다({fileLength} bytes > {MaxJacketFileBytes}): {fullPath}");
                     return null;
                 }
 
@@ -277,7 +276,7 @@ namespace STARGAZER_custom_chart
 
                     string path = album.JacketPath;
                     string fullPath = ToServePath(path);
-                    Sprite? sprite = LoadCustomJacketSprite(fullPath);
+                    Sprite? sprite = LoadCustomJacketSprite(fullPath, isNormalizedPath: true);
                     if (sprite is null)
                     {
                         return true;

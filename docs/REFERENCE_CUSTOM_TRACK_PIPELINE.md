@@ -57,7 +57,7 @@ Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)> InjectedCustomTrackAlbu
 중복 삽입하지 않습니다(`CustomTrackInjectionLogic.FindAlbumsMissingFromList`, xUnit 대상).
 실기 확인: 재진입 시 `[TrackSelector.Set] … 적용=3/3 (재사용 3) 현재 트랙 수: 90`.
 
-관련 함수: `IsCustomChartTrack`, `TryGetAlbumForTrack`, `RegisterInjectedCustomTrack`, `TryGetInjectedClone`
+관련 함수: `TryGetAlbumForTrack`, `RegisterInjectedCustomTrack`, `TryGetInjectedClone`
 (`src/Hooks/Support/TrackSelector/TrackSelectorCollectionSupport.cs`)
 
 > `GetTrackIdText`(TrackID 읽기)는 **복제 원본 선택(`CloneSourceSelection.Pick`) 용도로만** 씁니다. 식별에 쓰면 안 됩니다.
@@ -155,7 +155,7 @@ Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)> InjectedCustomTrackAlbu
   **오프셋이 쌓이지 않게** 하기 위함입니다.
 - 롱노트는 `Behaviour`를 따로 override하므로 두 타입 모두 후킹합니다.
   override가 `base.Behaviour`를 부르면 한 프레임에 두 번 들어오는데, `_noteMotionCallDepth`와 노트별 프레임 가드가 두 번째를 걸러 냅니다.
-- 플레이 종료/비플레이 씬 진입 시 `ResetPlaySessionState()`가 `ResetNoteMotionState()`를 호출해 `RectTransform` 캐시 참조를 즉시 비웁니다.
+- 플레이 종료/비플레이 씬 진입 시 `ResetPlaySessionState()`가 `ResetNoteMotionState()`를 호출해 `RectTransform` 캐시 참조와 활성 틱을 즉시 비우며, 프루닝은 벽시계 프레임이 아니라 노트 갱신 활성 프레임 틱(`_noteMotionActiveTick`) 기준으로만 동작해 장시간 일시정지 후 복귀해도 살아 있는 노트가 제거되지 않습니다.
 - **이 훅은 매 프레임 노트마다 불립니다.** 공용 `HookPrefix`/`HookPostfix`(로깅 포함)를 쓰면 안 됩니다.
   설정이 전부 꺼져 있으면 `Prepare()`가 `false`를 돌려줘 아예 패치되지 않습니다.
 
@@ -244,7 +244,7 @@ private static IEnumerable<MethodBase> TargetMethods() => Targets;
 - **안전한 건너뛰기**: 대상을 하나도 못 찾으면 `Prepare()`가 `false`를 돌려줘 **그 클래스만** 건너뜁니다. `TargetMethods()`가 빈 목록을 돌려주면 Harmony가 `"Undefined target method"` 예외를 던져 `PatchAll` 전체가 중단되므로 절대 빈 목록을 반환하면 안 됩니다.
 - **상태 요약 및 업데이트 감지**: 모든 패치(지연 패치 포함) 시도가 끝난 뒤 `HookHealth.LogSummary()`가 `[Health]` 블록으로 전체 기능의 `(적용 수 / 기대 수)`를 한 번 출력하며, `GameAssembly.dll`·`global-metadata.dat`의 크기·수정시각(`savecustomkey/.game-fingerprint`, v2 형식 `v2|ga=…|meta=…`)이 이전 실행과 다르면 바뀐 파일 이름과 함께 게임 업데이트 경고와 확인 순서를 안내합니다. 비교 규칙은 순수 로직 `GameVersionLogic`(단위 테스트 대상)에 있으며, v1 지문(`크기:Ticks`)과 `meta=none`(파일 못 찾음)은 거짓 경고를 막기 위해 GameAssembly 부분만 비교하고, `ga=none`이면 최초 실행(`FirstRun`)으로 처리합니다.
 - **Steam 빌드 확인**: `steamapps/appmanifest_3446490.acf`의 `buildid`가 `GameVersionLogic.PinnedSteamBuildId`와 다르면, 업데이트가 대기 중이면(`TargetBuildID`가 `0`/빈 값이 아니면서 `buildid`와 다르거나 `StateFlags`에 `SteamStateFlagUpdatePendingMask`(`2 | 256 | 512 | 1024 | 1048576 | 2097152 | 4194304`) 비트), `AutoUpdateBehavior≠1`이고 읽기 전용도 아니면 각각 경고합니다(ACF가 없으면 Steam 밖 보존 사본으로 보고 조용히 넘어감).
-- **핵심 기능 에스컬레이션**: `HookHealth.CriticalFeatures`(현재 `기록 보호(SaveGuard)`)가 실패/일부이거나, `OnLateInitializeMelon` 이후에도 한 번도 보고되지 않으면(PatchAll 중단 의심) `[Health][CRITICAL]` Error 로그를 별도로 남깁니다.
+- **핵심 기능 에스컬레이션**: `HookHealth.CriticalFeatures`(현재 `기록 보호(SaveGuard)`, `공용 훅(Prefix)`)가 실패/일부이거나, `OnLateInitializeMelon` 이후에도 한 번도 보고되지 않으면(PatchAll 중단 의심) `[Health][CRITICAL]` Error 로그를 별도로 남깁니다.
 - **디스패처 표 자가 검사**: 시작 시 `ValidateInvocationHookTable`이 `InvocationPatchSpecs` ↔ `HookKindsByLogicalName` ↔ `PrefixHookKinds`(단계) ↔ `FocusedHarmonyInvocationMethods`의 어긋남을 `PatchResolutionLogic.FindDispatchTableMismatches`로 찾아 `[HookPatch][table]` Error로 알립니다(훅은 걸렸는데 핸들러가 `HookKind.None`으로 떨어지는 조용한 고장 방지).
 
 ## 기타 실측 메모
