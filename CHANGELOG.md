@@ -2,6 +2,14 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.22] - 2026-12-07
+### 수정 및 개선 (7차 감사 4회차 — 패치 대상 해석 업데이트 내성)
+- **`PatchTargetSupport.ResolveGameTypeByShortName` / `PatchResolutionLogic.PickByNamespaceAffinity`**: FullName이 바뀌고 짧은 이름 후보가 여럿이면 무조건 포기하던 것을, 원래 이름과 네임스페이스 꼬리(`Il2Cpp` 접두사 무시)가 가장 많이 겹치는 후보가 **유일**할 때 채택하도록 했다. 인터롭 재생성으로 `Il2CppStargazer.Play.X` → `Stargazer.Play.X`가 되면서 다른 네임스페이스에 같은 이름 타입이 생겨도 훅이 끊기지 않는다(동점·무관이면 기존처럼 걸지 않음).
+- **`PatchResolutionLogic.IsCompilerGeneratedClosureType`**: 상태 머신 표식 `d__` 뒤에 숫자를 요구해(`_Load_d__5`), `Hold__Info` 같은 일반 중첩 타입이 람다 탐색 범위에 섞이지 않게 했다.
+- **감사 결과(변경 없음):** `PatchTargetSupport` 메서드 해석 3+1단계·중복 등록 가드, `InvocationPatches` 재검토 — 결함 없음.
+- **문서:** `docs/handover/rationale.md` 타입 해석 절 갱신.
+- **검증:** 단위 테스트 220건(신규 4건), Release 빌드, `tools/bodycheck`(게임 인터롭 포함) 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.21] - 2026-12-07
 ### 수정 및 개선 (7차 감사 3회차 — 앨범 폴더 인식 내성)
 - **`CustomAlbum`**: 음원 이름 후보(`music`/`bgm`…)가 없을 때 이름순 첫 `.ogg`/`.mp3`를 곡 음원으로 고르던 것을 **가장 큰 파일**로 바꿨다. 키음을 `.ogg`로 넣는 BMS 패키지에서 짧은 키음(`a_kick.ogg` 등)이 곡 음원으로 잡히던 문제를 막고, 후보가 여럿이면 경고한다.
