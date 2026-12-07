@@ -283,6 +283,15 @@ namespace STARGAZER_custom_chart
             _judgementEnumValidated = true;
             try
             {
+                // 짧은 이름 폴백으로 다른 EJudgements를 골랐다면 핸들러의 ref EJudgements와 타입이 어긋나므로 검증 실패로 본다.
+                if (resolvedEnum != typeof(EJudgements))
+                {
+                    _judgementEnumMatches = false;
+                    WarnOnce("enum.EJudgements.Identity",
+                        $"[JudgePatch] 런타임 판정 열거형({resolvedEnum.FullName})이 컴파일 시 인터롭 타입({typeof(EJudgements).FullName})과 달라 올 퍼펙트 패치를 비활성화합니다.");
+                    return false;
+                }
+
                 object parsed = Enum.Parse(resolvedEnum, "BLUE");
                 int runtimeValue = Convert.ToInt32(parsed);
                 if (runtimeValue != (int)EJudgements.BLUE)

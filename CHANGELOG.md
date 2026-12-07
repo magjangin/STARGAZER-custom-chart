@@ -2,6 +2,16 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.27] - 2026-12-07
+
+### 수정 및 개선 (7차 감사 9회차 — 게임 버전 확인·판정/해금 열거형 내성)
+
+- **Steam `StateFlags` 파싱 범위 확대**: `GameVersionLogic.IsUpdatePending`이 `StateFlags`를 `int`로 읽어, Steam의 uint32 값 중 최상위 비트가 선 값(> 2147483647)은 파싱에 실패하고 업데이트 대기 경고가 조용히 빠졌다. `long`으로 읽도록 고치고 마스크 비트 설명 주석을 실제 마스크와 맞췄다.
+- **판정/해금 열거형 타입 동일성 검증**: `JudgeAllPerfectPatch`·`TrackUnlockAllPatch`가 `ResolveGameType`으로 찾은 `EJudgements`/`ELockType`의 값만 검증하던 것을, 먼저 컴파일 시 인터롭 타입과 같은 타입인지 확인하도록 했다. 짧은 이름 폴백으로 다른 열거형이 잡히면 핸들러의 `ref EJudgements`/`ref ELockType`과 어긋나므로, Harmony 패치 예외를 기다리지 않고 올 퍼펙트 전체 / LockType 패치 2개를 건너뛰며 한 번 경고한다.
+- 감사 결과(변경 없음): `NoteMotionPatches`(호출 깊이·Finalizer 복구), `NoteMotionSupport`(프레임 캐시·주기적 정리), `SaveGuardLogic`, `TrackRecordSaveGuardPatch`, `HookHealth`(지문·ACF 확인 격리)는 문제를 찾지 못했다.
+- 문서: `REFERENCE_ALL_PERFECT.md`, `REFERENCE_CUSTOM_TRACK_PIPELINE.md`, `handover/rationale.md`, `handover/build-and-deploy.md`에 위 동작을 반영했다.
+- 검증: 단위 테스트에 int 범위 밖 `StateFlags` 2건을 추가했다. 빌드·단위 테스트·bodycheck 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.26] - 2026-12-07
 ### 수정 및 개선 (7차 감사 8회차 — BMS 홀드 폴백 병목)
 - **병목 해소 `HookNoteProbes.BmsInject.TryParseLinkedStateCached`**: NoteProperty 홀드 상태(`None/StartPoint/EndPoint`) 폴백 경로가 노트마다 `Enum.Parse`를 부르고, 해석에 실패하면 노트 수천 개만큼 예외를 던졌다(곡 로딩 지연). 이제 (enum 타입, 상태)별 결과를 1회만 계산해 캐시하고 실패는 1회만 경고한다.
