@@ -638,26 +638,51 @@ namespace STARGAZER_custom_chart
                 }
 
                 presentKeys.Add(key);
-                if (sepIndex >= line.Length - 1)
-                {
-                    continue;
-                }
-
-                string rawValue = line.Substring(sepIndex + 1);
+                string rawValue = sepIndex >= line.Length - 1 ? string.Empty : line.Substring(sepIndex + 1);
                 int inlineCommentIndex = rawValue.IndexOf('#');
                 if (inlineCommentIndex >= 0)
                 {
                     rawValue = rawValue.Substring(0, inlineCommentIndex);
                 }
 
-                string value = rawValue.Trim();
-                if (value.Length > 0)
+                string value = StripSurroundingQuotes(rawValue.Trim());
+                if (value.Length == 0)
                 {
-                    result[key] = value;
+                    // "autoplay =" 처럼 값이 빈 줄은 기본값으로 돈다. 사용자는 켰다고 착각하기 쉬우므로 알린다.
+                    LogWarning($"[Config] {key} 값이 비어 있어 기본값을 씁니다.");
+                    continue;
                 }
+
+                if (result.TryGetValue(key, out string? previous)
+                    && !string.Equals(previous, value, StringComparison.OrdinalIgnoreCase))
+                {
+                    // 파일 위쪽 값을 고쳐도 아래쪽 중복 줄이 이겨서 "설정이 안 먹는" 상황이 된다. 어느 값이 쓰이는지 알린다.
+                    LogWarning($"[Config] {key} 이(가) 여러 번 적혀 있습니다. 마지막 값({value})을 쓰고 앞의 값({previous})은 무시합니다.");
+                }
+
+                result[key] = value;
             }
 
             return result;
+        }
+
+        // "true" / 'true' / “true” 처럼 따옴표로 감싼 값도 받아 준다(설정 예시를 그대로 복사해 오는 경우).
+        internal static string StripSurroundingQuotes(string value)
+        {
+            if (value.Length >= 2)
+            {
+                char first = value[0];
+                char last = value[value.Length - 1];
+                if ((first == '"' && last == '"')
+                    || (first == '\'' && last == '\'')
+                    || (first == '“' && last == '”')
+                    || (first == '‘' && last == '’'))
+                {
+                    return value.Substring(1, value.Length - 2).Trim();
+                }
+            }
+
+            return value;
         }
 
         private static int ReadNonNegativeCacheLimit(Dictionary<string, string> values, string key, int fallback)
