@@ -2,6 +2,15 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.21] - 2026-12-07
+### 수정 및 개선 (7차 감사 3회차 — 앨범 폴더 인식 내성)
+- **`CustomAlbum`**: 음원 이름 후보(`music`/`bgm`…)가 없을 때 이름순 첫 `.ogg`/`.mp3`를 곡 음원으로 고르던 것을 **가장 큰 파일**로 바꿨다. 키음을 `.ogg`로 넣는 BMS 패키지에서 짧은 키음(`a_kick.ogg` 등)이 곡 음원으로 잡히던 문제를 막고, 후보가 여럿이면 경고한다.
+- **`CustomAlbum`**: 난이도별 BMS 파일명에 `song cosmic.bms` / `song (cosmic).bms` / `song [cosmic].bms` 형식도 인정한다(기존 `cosmic.bms`, `*_cosmic.bms`, `*-cosmic.bms` 유지).
+- **`CustomTrackInfo`**: info.txt 값의 감싼 따옴표(`"…"`, `'…'`, `“…”`)를 config.txt와 같은 규칙(`CustomConfig.StripSurroundingQuotes`)으로 벗긴다.
+- **감사 결과(변경 없음):** `CustomAlbumRegistry`(폴더별 예외 격리·캐시), `ModEntry`(단계별 `RunStep` 격리) 재검토 — 결함 없음.
+- **문서:** `docs/GUIDE_CUSTOM_ALBUM.md`의 차트·음원 인식 규칙을 갱신했다.
+- **검증:** 단위 테스트 216건(신규 5건), Release 빌드, `tools/bodycheck`(게임 인터롭 포함) 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.20] - 2026-12-07
 ### 수정 및 개선 (7차 감사 2회차 — config.txt 해석 내성)
 - **`CustomConfig`**: 같은 키가 여러 번 적힌 경우 마지막 값이 조용히 이겨 "위쪽 값을 고쳐도 설정이 안 먹는" 상황이 생기던 문제에 경고를 추가했다(어느 값이 쓰이는지 로그로 표시).

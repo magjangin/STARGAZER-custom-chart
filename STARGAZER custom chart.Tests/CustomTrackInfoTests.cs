@@ -23,6 +23,20 @@ namespace STARGAZER_custom_chart.Tests
         }
 
         [Fact]
+        public void TryParse_StripsSurroundingQuotesFromValues()
+        {
+            string path = Path.Combine(_tempDir, "info.txt");
+            File.WriteAllText(path, "title = \"Re:Quote\"\nartist = 'Someone'\ncosmic = \"12\"");
+
+            CustomTrackInfo? info = CustomTrackInfo.TryParse(path);
+
+            Assert.NotNull(info);
+            Assert.Equal("Re:Quote", info!.Title);
+            Assert.Equal("Someone", info.Artist);
+            Assert.Equal("12", info.Levels["cosmic"]);
+        }
+
+        [Fact]
         public void TryParse_SupportsMultilingualKeysAndLevels()
         {
             string path = Path.Combine(_tempDir, "info.txt");
