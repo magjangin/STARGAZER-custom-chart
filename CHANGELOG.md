@@ -2,6 +2,15 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.24] - 2026-12-07
+### 수정 및 개선 (7차 감사 6회차 — BMS 주입 진단)
+- **`HookNoteProbes.BmsInject`**: BeatInfo/Note 생성·위치 기록·`notes.Add` 실패로 빠진 노트를 조용히 건너뛰던 것을 `notesFailed`로 세어 완료 로그에 넣고 경고한다. 예전 완료 로그만으로는 일부 노트가 빠진 차트인지 알 수 없었다.
+- **`HookNoteProbes.BmsInject`**: 기존 `Layer.Areas`를 비운 뒤 일부 Area 추가가 실패하면(되돌릴 수 없어 뒤 마디 싱크가 밀림) `areasCreated/전체`를 경고로 남긴다.
+- **`HookNoteProbes.BmsInject`**: Layer에서 레인 UID를 4개 미만으로 찾으면 일부 채널 노트가 빠진다는 경고를 1회 남긴다.
+- **감사 결과(변경 없음):** `HookNoteProbes`(패턴 포인터 중복 가드·템플릿 탐색), `BmsInject` 메타 캐시(Area/BeatInfo/Note/NoteProperty) 재검토 — 결함 없음.
+- **문서:** `docs/REFERENCE_BMS_CONVERSION.md`, `docs/handover/build-and-deploy.md` 트러블슈팅 맵에 새 진단 로그를 추가했다.
+- **검증:** 단위 테스트 220건, Release 빌드, `tools/bodycheck`(게임 인터롭 포함) 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.23] - 2026-12-07
 ### 수정 및 개선 (7차 감사 5회차 — 리플렉션 세터 안전성·해석 비용)
 - **`ReflectionSupport.ResolveMemberSetter`**: 쓰기 가능한 프로퍼티/필드·`set_*`를 못 찾았을 때의 마지막 메서드 폴백을 `Set`으로 시작하는 1인자 메서드로 한정했다. 예전엔 이름에 후보를 "포함"하는 아무 1인자 메서드나 골라, 게임 업데이트로 멤버가 사라지면 `notes`→`RemoveNotes(x)`, `owner`→`AddOwner(x)` 같은 부작용 메서드를 세터 대신 호출할 수 있었다. 폴백이 쓰이면 `[HookPatch][resolve]` 경고를 1회 남긴다.
