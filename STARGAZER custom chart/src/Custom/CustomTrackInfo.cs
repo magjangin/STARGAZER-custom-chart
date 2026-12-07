@@ -65,7 +65,8 @@ namespace STARGAZER_custom_chart
                 }
 
                 string key = line.Substring(0, sepIndex).Trim();
-                string value = line.Substring(sepIndex + 1).Trim();
+                // 제목 = "곡" 처럼 따옴표로 감싼 값도 config.txt와 같은 규칙으로 벗긴다.
+                string value = CustomConfig.StripSurroundingQuotes(line.Substring(sepIndex + 1).Trim());
                 if (value.Length == 0)
                 {
                     continue;
