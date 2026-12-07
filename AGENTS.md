@@ -41,6 +41,7 @@
   - `scripts/slice.ps1`: `pe_slice.py` 기반 REA/Ghidra 분석용 조각 PE 추출
   - `scripts/decompile.ps1`: `ilspycmd` + `strip_bodies.py` 시그니처 스켈레톤 추출 파이프라인
   - `scripts/strip_bodies.py`: 메서드 바디를 제거하고 `.cs` 시그니처 스켈레톤만 정제 추출하는 툴
+  - `scripts/check_text_hygiene.py`: 추적 중인 소스·문서의 UTF-8·제어 문자 검사(CI·`tools/release.ps1`에서 실행)
   - 주요 분석 어셈블리:
     - `Assembly-CSharp.dll` (게임 코어 루프 및 UI)
     - `Assembly-CSharp-firstpass.dll`

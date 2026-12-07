@@ -83,4 +83,7 @@
 23. **`new Uri(path).AbsoluteUri`로 UnityWebRequest용 file URI 만들기 (`%XX`가 든 경로 오독, 2026-12-07 수정)**
     - 원인: .NET은 암시적 파일 경로 안의 `%41` 같은 조각을 이스케이프로 보고 풀어 버린다(.NET 8 실측: `H:\hwa\a%41b\c.ogg` → `file:///H:/hwa/aAb/c.ogg`). 폴더·파일 이름에 `%`가 들어간 앨범은 없는 파일을 열어 BGM 로드가 실패했다.
     - 규칙: file URI는 `FileStampPathLogic.ToFileUri`처럼 세그먼트마다 `Uri.EscapeDataString`으로 직접 만들 것(드라이브 `C:`·UNC 호스트는 그대로).
+24. **에이전트 셸(Bash) heredoc 안의 Python으로 역슬래시가 든 문서·코드 치환 (보이지 않는 제어 문자 삽입, 2026-12-07 수정)**
+    - 원인: 도구 경유 셸이 heredoc 본문의 `\\`를 `\` 하나로 줄여, Python 문자열 `"\a"`가 BEL(0x07)로 해석돼 문서에 들어갔다(v1.2.26에서 수정, v1.2.28 작업 중에도 한 번 더 재발해 새 검사가 즉시 잡음). C# 문자 리터럴 `'\\'`가 `'\'`로 깨지는 일도 있었다.
+    - 규칙: 역슬래시가 들어간 치환은 파일 편집 도구로 하거나 Python에서 `chr(92)`로 만들 것. 커밋 전 `python scripts/check_text_hygiene.py`(CI·`release.ps1`도 실행)로 확인할 것.
 ---
