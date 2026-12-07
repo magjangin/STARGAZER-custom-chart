@@ -80,4 +80,7 @@
 22. **`NoteMotion` 상태 프루닝을 벽시계 `Time.frameCount`로 노트 루프 중간에 실행 (일시정지 복귀 드리프트, 2026-12-05 수정)**
     - 원인: 일시정지 중에는 노트 `Behaviour`가 돌지 않아 `state.LastFrame`이 멈춰 있는 동안 `Time.frameCount`만 계속 증가한다. 2초 이상 일시정지 후 복귀한 프레임에서 첫 번째 노트가 `PruneNoteMotionStates`를 밟으면, 아직 `ApplyNoteMotion`을 타지 않은 나머지 살아 있는 노트 전부가 `frame - LastFrame > 120`으로 삭제돼 새 노트로 취급되고, 가로 흔들림 오프셋이 영구 드리프트로 굳을 수 있었다.
     - 규칙: 노트 상태 만료는 벽시계 프레임이 아니라 노트 갱신이 실제로 일어난 **활성 프레임 틱(`_noteMotionActiveTick`)**과 `RectTransform != null`로 판정할 것(`NoteMotionLogic.ShouldPruneState`).
+23. **`new Uri(path).AbsoluteUri`로 UnityWebRequest용 file URI 만들기 (`%XX`가 든 경로 오독, 2026-12-07 수정)**
+    - 원인: .NET은 암시적 파일 경로 안의 `%41` 같은 조각을 이스케이프로 보고 풀어 버린다(.NET 8 실측: `H:\hwa%41b\c.ogg` → `file:///H:/hwa/aAb/c.ogg`). 폴더·파일 이름에 `%`가 들어간 앨범은 없는 파일을 열어 BGM 로드가 실패했다.
+    - 규칙: file URI는 `FileStampPathLogic.ToFileUri`처럼 세그먼트마다 `Uri.EscapeDataString`으로 직접 만들 것(드라이브 `C:`·UNC 호스트는 그대로).
 ---
