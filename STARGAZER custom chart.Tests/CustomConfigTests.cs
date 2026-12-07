@@ -139,6 +139,33 @@ namespace STARGAZER_custom_chart.Tests
         }
 
         [Fact]
+        public void LoadFromFolder_QuotedValuesAndDuplicateKeys_LastQuotedValueWins()
+        {
+            File.WriteAllText(Path.Combine(_tempDir, "config.txt"), string.Join("\n",
+                "autoplay = false",
+                "AllPerfect = \"true\"",
+                "NoteSwaySpeed = '1.5'",
+                "autoplay = “true”"));
+
+            CustomConfig.Settings settings = CustomConfig.LoadFromFolder(_tempDir);
+
+            Assert.True(settings.AutoPlay);
+            Assert.True(settings.AllPerfect);
+            Assert.Equal(1.5f, settings.NoteSwaySpeed, 3);
+        }
+
+        [Theory]
+        [InlineData("\"on\"", "on")]
+        [InlineData("'1'", "1")]
+        [InlineData("\"", "\"")]
+        [InlineData("\"abc'", "\"abc'")]
+        [InlineData("plain", "plain")]
+        public void StripSurroundingQuotes_OnlyStripsMatchingPairs(string input, string expected)
+        {
+            Assert.Equal(expected, CustomConfig.StripSurroundingQuotes(input));
+        }
+
+        [Fact]
         public void LoadFromFolder_ParsesInlineCommentsFullwidthSeparatorsAndClampsSwayBounds()
         {
             string configPath = Path.Combine(_tempDir, "config.txt");
