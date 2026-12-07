@@ -28,8 +28,8 @@ Sixtar Gate STARGAZER/
 
 | 역할 | 찾는 순서 |
 | --- | --- |
-| 차트 | 난이도별 파일(`cosmic.bms`, `stellar.bms`, `void.bms` 또는 `*_cosmic.bms` 등) → 없으면 기본 `*.bms` (정렬 기준 첫 번째) |
-| 음원 | `music` / `bgm` / `audio` / `song` / `track` / `음원` / `음악` / `音乐` (`.ogg` `.mp3` `.wav`) → 첫 번째 `*.ogg` → 첫 번째 `*.mp3` |
+| 차트 | 난이도별 파일(`cosmic.bms`, `stellar.bms`, `void.bms` 또는 `*_cosmic.bms` / `*-cosmic.bms` / `* cosmic.bms` / `*(cosmic).bms` / `*[cosmic].bms` 등) → 없으면 기본 `*.bms` (정렬 기준 첫 번째) |
+| 음원 | `music` / `bgm` / `audio` / `song` / `track` / `음원` / `음악` / `音乐` (`.ogg` `.mp3` `.wav`) → 가장 큰 `*.ogg` → 가장 큰 `*.mp3` (여러 개면 경고) |
 | 프리뷰 | `music_preview` / `preview` / `bgm_preview` / `미리듣기` / `프리뷰` / `试听` (`.ogg` `.mp3` `.wav`) → 없으면 음원과 동일 |
 | 자켓 | `jacket` / `cover` / `thumbnail` / `illust` / `illustration` (`.png` `.jpg` `.jpeg`), `자켓` / `커버` / `썸네일` / `일러스트` (`.png` `.jpg` `.jpeg`), `封面` / `封套` / `曲绘` / `插图` (`.png` `.jpg` `.jpeg`) → 없으면 폴더 안 첫 번째 이미지(`.png` `.jpg` `.jpeg`, 배경 이미지 `bg.*` 등 제외, 최대 32MB) |
 | 정보 | `info.txt` → 첫 번째 `*.txt` (`readme.txt`, `license.txt`, `changelog.txt`, `credits.txt` 제외) |
@@ -37,7 +37,7 @@ Sixtar Gate STARGAZER/
 - **핫리로드**: 게임 실행 중에 `.bms`, 음원, 자켓 파일을 수정하면 파일 수정 시각(`LastWriteTimeUtc`, `.bms`는 파일 크기 포함) 변경을 감지해 다음 로드 시 자동으로 새로 읽습니다(음원·자켓의 존재·수정 시각 확인은 최대 2초 주기로 스로틀 캐시됩니다).
 
 확장자 기준 음원 폴백이 `.ogg`/`.mp3`로만 한정된 이유가 있습니다. 폴더에는 BMS 키음(`*.wav`)이 함께 들어있는데,
-임의의 `.wav`를 곡 음원으로 잘못 집으면 짧은 키음이 재생되기 때문입니다. 곡 음원을 `.wav`로 넣을 때는 반드시 `music.wav`처럼 지정된 이름을 쓰거나, 가급적 `.ogg`/`.mp3`로 넣으세요.
+임의의 `.wav`를 곡 음원으로 잘못 집으면 짧은 키음이 재생되기 때문입니다. 곡 음원을 `.wav`로 넣을 때는 반드시 `music.wav`처럼 지정된 이름을 쓰거나, 가급적 `.ogg`/`.mp3`로 넣으세요. 키음을 `.ogg`로 넣는 BMS 패키지도 많아서, 이름 후보가 없을 때는 이름순 첫 파일이 아니라 **가장 큰** `.ogg`(없으면 `.mp3`)를 곡 음원으로 고릅니다.
 
 차트나 음원 중 하나도 없는 폴더는 곡으로 인정하지 않고 건너뜁니다(로그에 이유가 남습니다).
 
