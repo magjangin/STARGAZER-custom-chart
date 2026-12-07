@@ -691,13 +691,21 @@ namespace STARGAZER_custom_chart
             //  2) 7키/2P 확장 LN 채널(예: 51과 58이 둘 다 레인 11로 정규화)이 서로의 토글 상태를 침범하지 않는다.
             var lnNotesByRawChannel = new Dictionary<int, List<(int MeasureIndex, int Order, BmsNoteEvent Note)>>();
             int lnNoteOrder = 0;
+            int widthMismatchLines = 0;
 
             foreach ((int lineIdx, int measureIndex, int channel) in noteDataLines)
             {
                 ReadOnlySpan<char> line = rawLines[lineIdx].AsSpan().Trim();
                 ReadOnlySpan<char> dataSpan = line.Slice(7);
-                if (dataSpan.IsEmpty || dataSpan.Length % chunkWidth != 0)
+                if (dataSpan.IsEmpty)
                 {
+                    continue;
+                }
+
+                if (dataSpan.Length % chunkWidth != 0)
+                {
+                    // 확장(3자리) 차트에 2자리 줄이 섞이는 등 폭이 맞지 않는 줄은 노트를 통째로 잃는다. 조용히 버리지 않고 경고로 남긴다.
+                    widthMismatchLines++;
                     continue;
                 }
 
@@ -760,6 +768,11 @@ namespace STARGAZER_custom_chart
                 }
             }
 
+            if (widthMismatchLines > 0)
+            {
+                chart.Warnings.Add($"노트 데이터 길이가 사운드 ID 폭({chunkWidth}자리)의 배수가 아닌 줄 {widthMismatchLines}개를 무시했습니다(#WAV ID 자릿수와 마디 데이터 자릿수를 맞추세요).");
+            }
+
             bool warnedUnpairedLn = false;
             foreach (List<(int MeasureIndex, int Order, BmsNoteEvent Note)> lnList in lnNotesByRawChannel.Values)
             {
@@ -820,6 +833,7 @@ namespace STARGAZER_custom_chart
 
             double currentBpm = bpm;
             bool warnedMultiBpmInMeasure = false;
+            bool warnedMidMeasureBpm = false;
 
             for (int i = 0; i <= maxMeasureIndex; i++)
             {
@@ -837,6 +851,12 @@ namespace STARGAZER_custom_chart
                             warnedMultiBpmInMeasure = true;
                             chart.Warnings.Add("마디 내 다중 BPM 변경은 지원하지 않아 해당 마디의 마지막 BPM으로 근사 적용됩니다.");
                         }
+                    }
+                    else if (bpms[0].BeatPosition > 0 && !warnedMidMeasureBpm)
+                    {
+                        // 마디 중간의 단일 변속도 마디 시작부터 적용된다(Area 단위 BPM). 다중 변속 경고와 같은 근사이므로 한 번만 알린다.
+                        warnedMidMeasureBpm = true;
+                        chart.Warnings.Add("마디 중간 위치의 BPM 변경은 지원하지 않아 해당 마디 시작부터 적용됩니다.");
                     }
                     currentBpm = bpms[bpms.Count - 1].Bpm;
                 }
@@ -870,12 +890,24 @@ namespace STARGAZER_custom_chart
                 || HasDirectivePrefix(line, "#BPMINFO");
         }
 
+        private static readonly string[] FlowControlDirectives =
+        {
+            "#RANDOM", "#SETRANDOM", "#ENDRANDOM", "#IF", "#ELSEIF", "#ELSE", "#ENDIF",
+            "#SWITCH", "#SETSWITCH", "#CASE", "#SKIP", "#DEF", "#ENDSW",
+        };
+
         private static bool IsFlowControlDirective(ReadOnlySpan<char> line)
         {
-            return HasDirectivePrefix(line, "#RANDOM")
-                || HasDirectivePrefix(line, "#IF")
-                || HasDirectivePrefix(line, "#ELSE")
-                || HasDirectivePrefix(line, "#ENDIF");
+            // BMS 흐름 제어 지시어 전체(#RANDOM 계열 + #SWITCH 계열). 하나라도 있으면 모든 분기가 병합된다는 경고를 남긴다.
+            foreach (string directive in FlowControlDirectives)
+            {
+                if (HasDirectivePrefix(line, directive))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool HasDirectivePrefix(ReadOnlySpan<char> line, string directive)
