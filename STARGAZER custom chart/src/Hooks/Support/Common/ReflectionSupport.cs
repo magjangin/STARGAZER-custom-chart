@@ -546,22 +546,20 @@ namespace STARGAZER_custom_chart
 
         // candidates는 밑줄 없는 소문자(예: "displayname")로 넘긴다.
         // exact면 정규화한 이름이 후보와 완전히 같아야 하고, 아니면 포함만 해도 된다.
-        private static bool NameMatchesSingle(string sourceName, string candidate, bool exact)
-        {
-            string normalized = sourceName.Replace("_", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
-            return exact
+        private static string NormalizeMemberName(string sourceName) =>
+            sourceName.Replace("_", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
+
+        private static bool NormalizedNameMatches(string normalized, string candidate, bool exact) =>
+            exact
                 ? string.Equals(normalized, candidate, StringComparison.Ordinal)
                 : normalized.Contains(candidate, StringComparison.Ordinal);
-        }
 
         private static bool NameMatchesAny(string sourceName, IReadOnlyList<string> candidates, bool exact = false)
         {
-            string normalized = sourceName.Replace("_", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
+            string normalized = NormalizeMemberName(sourceName);
             for (int i = 0; i < candidates.Count; i++)
             {
-                if (exact
-                    ? string.Equals(normalized, candidates[i], StringComparison.Ordinal)
-                    : normalized.Contains(candidates[i], StringComparison.Ordinal))
+                if (NormalizedNameMatches(normalized, candidates[i], exact))
                 {
                     return true;
                 }
@@ -637,13 +635,22 @@ namespace STARGAZER_custom_chart
                 }
             }
 
+            // 마지막 폴백은 "Set"으로 시작하는 1인자 메서드(SetBeatInfo 등)만 본다. 예전엔 이름에 후보를 "포함"하는
+            // 아무 1인자 메서드나 골라, 업데이트로 멤버가 사라지면 "notes"가 RemoveNotes(x)에, "owner"가 AddOwner(x)에
+            // 걸려 세터 대신 부작용 있는 메서드를 호출할 수 있었다.
             foreach (MethodInfo method in methods)
             {
                 if (!method.IsGenericMethod
-                    && !method.Name.StartsWith("get_", StringComparison.Ordinal)
+                    && method.Name.StartsWith("Set", StringComparison.OrdinalIgnoreCase)
+                    && !method.Name.StartsWith("set_", StringComparison.Ordinal)
                     && PatchResolutionLogic.SafeGetParameterCount(method) == 1
                     && NameMatchesAny(method.Name, names))
                 {
+                    if (LogOnce($"setter.method.{type.FullName}.{GetCandidatesKey(names)}"))
+                    {
+                        MelonLogger.Warning($"[HookPatch][resolve] {type.FullName} 에서 쓰기 가능한 멤버({GetCandidatesKey(names)})를 못 찾아 메서드 {method.Name}(1인자)로 값을 넣습니다.");
+                    }
+
                     return new MemberSetter(null, null, method);
                 }
             }
@@ -657,36 +664,43 @@ namespace STARGAZER_custom_chart
             IReadOnlyList<string> names,
             bool exact)
         {
+            // 멤버 이름 정규화(밑줄 제거 + 소문자)는 후보 수와 무관하게 멤버당 1회만 한다.
+            var writableProperties = new List<(PropertyInfo Member, string Normalized)>(properties.Length);
+            foreach (PropertyInfo property in properties)
+            {
+                if (property.CanWrite
+                    && PatchResolutionLogic.SafeGetIndexParameters(property) is { Length: 0 }
+                    && (exact || !IsCompilerBackingMember(property.Name)))
+                {
+                    writableProperties.Add((property, NormalizeMemberName(property.Name)));
+                }
+            }
+
             for (int i = 0; i < names.Count; i++)
             {
-                string candidate = names[i];
-                foreach (PropertyInfo property in properties)
+                foreach ((PropertyInfo property, string normalized) in writableProperties)
                 {
-                    if (!property.CanWrite
-                        || PatchResolutionLogic.SafeGetIndexParameters(property) is not { Length: 0 }
-                        || (!exact && IsCompilerBackingMember(property.Name)))
-                    {
-                        continue;
-                    }
-
-                    if (NameMatchesSingle(property.Name, candidate, exact))
+                    if (NormalizedNameMatches(normalized, names[i], exact))
                     {
                         return new MemberSetter(property, null, null);
                     }
                 }
             }
 
+            var writableFields = new List<(FieldInfo Member, string Normalized)>(fields.Length);
+            foreach (FieldInfo field in fields)
+            {
+                if (!field.IsInitOnly && (exact || !IsCompilerBackingMember(field.Name)))
+                {
+                    writableFields.Add((field, NormalizeMemberName(field.Name)));
+                }
+            }
+
             for (int i = 0; i < names.Count; i++)
             {
-                string candidate = names[i];
-                foreach (FieldInfo field in fields)
+                foreach ((FieldInfo field, string normalized) in writableFields)
                 {
-                    if (field.IsInitOnly || (!exact && IsCompilerBackingMember(field.Name)))
-                    {
-                        continue;
-                    }
-
-                    if (NameMatchesSingle(field.Name, candidate, exact))
+                    if (NormalizedNameMatches(normalized, names[i], exact))
                     {
                         return new MemberSetter(null, field, null);
                     }
