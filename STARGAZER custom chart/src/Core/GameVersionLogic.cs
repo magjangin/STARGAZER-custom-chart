@@ -195,7 +195,9 @@ namespace STARGAZER_custom_chart
         // Steam이 업데이트를 대기 중인지(다음 실행 전에 고정 빌드가 깨질 수 있는지) 판정한다.
         //  - TargetBuildID가 비었거나 "0"이면 "대기 없음"이다. Steam은 대기 중인 업데이트가 없을 때 0을 쓰기도 해서,
         //    예전처럼 buildid와 다르기만 하면 경고하면 "BuildID 0 으로 업데이트 대기 중"이라는 거짓 경고가 뜰 수 있었다.
-        //  - StateFlags에 UpdateRequired/Started/Queued 비트가 있으면 TargetBuildID와 무관하게 대기 중이다.
+        //  - StateFlags에 위 마스크(UpdateRequired/Running/Paused/Started/Downloading/Staging/Committing) 비트가 있으면
+        //    TargetBuildID와 무관하게 대기 중이다. StateFlags는 Steam 쪽에서 uint32라 int로 읽으면 최상위 비트가 선 값
+        //    (> 2147483647)을 파싱하지 못해 경고가 조용히 빠졌다 — long으로 읽는다.
         internal static bool IsUpdatePending(string? buildId, string? targetBuildId, string? stateFlags)
         {
             string? current = buildId?.Trim();
@@ -205,7 +207,7 @@ namespace STARGAZER_custom_chart
                 && !string.Equals(target, "0", StringComparison.Ordinal)
                 && !string.Equals(target, current, StringComparison.Ordinal);
 
-            bool flagPending = int.TryParse(stateFlags?.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int flags)
+            bool flagPending = long.TryParse(stateFlags?.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long flags)
                 && (flags & SteamStateFlagUpdatePendingMask) != 0;
 
             return targetPending || flagPending;
