@@ -44,6 +44,37 @@ namespace STARGAZER_custom_chart.Tests
         }
 
         [Fact]
+        public void TryLoad_WithoutMusicCandidate_PicksLargestOggOverKeysounds()
+        {
+            File.WriteAllText(Path.Combine(_tempDir, "chart.bms"), "#BPM 120");
+            File.WriteAllText(Path.Combine(_tempDir, "a_kick.ogg"), "k");
+            File.WriteAllText(Path.Combine(_tempDir, "full_song.ogg"), new string('x', 4096));
+            File.WriteAllText(Path.Combine(_tempDir, "z_snare.ogg"), "s");
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.EndsWith("full_song.ogg", album!.MusicPath);
+            Assert.Contains(album.Warnings, w => w.Contains("가장 큰"));
+        }
+
+        [Theory]
+        [InlineData("song cosmic.bms")]
+        [InlineData("song (cosmic).bms")]
+        [InlineData("song [COSMIC].bms")]
+        public void TryLoad_LevelStemWithSpaceOrBrackets_IsRecognized(string fileName)
+        {
+            File.WriteAllText(Path.Combine(_tempDir, fileName), "#BPM 120");
+            File.WriteAllText(Path.Combine(_tempDir, "music.ogg"), "dummy");
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.True(album!.LevelBmsPaths.ContainsKey("cosmic"));
+            Assert.EndsWith(fileName, album.GetBmsPath("cosmic"));
+        }
+
+        [Fact]
         public void TryLoad_ResolvesDifficultySpecificBmsWithFallback()
         {
             File.WriteAllText(Path.Combine(_tempDir, "default.bms"), "#BPM 120");

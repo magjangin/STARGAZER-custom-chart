@@ -147,28 +147,18 @@ namespace STARGAZER_custom_chart
             }
 
             var byName = new Dictionary<string, string>(files.Length, StringComparer.OrdinalIgnoreCase);
-            var byExtension = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (string file in files)
             {
-                string fileName = Path.GetFileName(file);
-                byName.TryAdd(fileName, file);
-                if (!PreviewNameCandidateSet.Contains(fileName))
-                {
-                    string ext = Path.GetExtension(file);
-                    if (!string.IsNullOrEmpty(ext))
-                    {
-                        byExtension.TryAdd(ext, file);
-                    }
-                }
+                byName.TryAdd(Path.GetFileName(file), file);
             }
 
             album.ResolveBmsPaths(files);
 
-            // 음원은 MusicNameCandidates 후보를 우선하고, 없으면 .ogg/.mp3 순으로 찾는다.
-            // 폴더 내 BMS 키음(*.wav)과의 충돌을 피하기 위해 명시적인 음악 파일명 후보군을 우선시한다.
+            // 음원은 MusicNameCandidates 후보를 우선하고, 없으면 .ogg/.mp3 중 가장 큰 파일을 쓴다.
+            // BMS 패키지는 키음을 *.wav뿐 아니라 *.ogg로도 넣는 경우가 많아, 이름순 첫 파일을 고르면 짧은 키음이 곡 음원이 된다.
             album.MusicPath = FindFirstCandidate(byName, MusicNameCandidates)
-                ?? FirstWithExtension(byExtension, ".ogg")
-                ?? FirstWithExtension(byExtension, ".mp3");
+                ?? album.FindLargestAudio(files, ".ogg")
+                ?? album.FindLargestAudio(files, ".mp3");
 
             album.PreviewPath = FindFirstCandidate(byName, PreviewNameCandidates) ?? album.MusicPath;
             album.JacketPath = album.FindJacket(files, byName);
@@ -249,7 +239,7 @@ namespace STARGAZER_custom_chart
 
                     // 정확히 "cosmic.bms" 형태가 접미사("*_cosmic.bms")보다 우선한다.
                     if (!_levelBmsPaths.ContainsKey(matchedLevel)
-                        || string.Equals(stem, matchedLevel, StringComparison.OrdinalIgnoreCase))
+                        || string.Equals(stem.Trim(), matchedLevel, StringComparison.OrdinalIgnoreCase))
                     {
                         _levelBmsPaths[matchedLevel] = file;
                     }
@@ -283,11 +273,16 @@ namespace STARGAZER_custom_chart
 
         private static string? MatchLevelFromStem(string stem)
         {
+            // "cosmic", "song_cosmic", "song-cosmic", "song cosmic", "song (cosmic)", "song [cosmic]" 를 모두 인정한다.
+            string trimmed = stem.Trim();
             foreach (string level in CanonicalLevels)
             {
-                if (string.Equals(stem, level, StringComparison.OrdinalIgnoreCase)
-                    || stem.EndsWith("_" + level, StringComparison.OrdinalIgnoreCase)
-                    || stem.EndsWith("-" + level, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(trimmed, level, StringComparison.OrdinalIgnoreCase)
+                    || trimmed.EndsWith("_" + level, StringComparison.OrdinalIgnoreCase)
+                    || trimmed.EndsWith("-" + level, StringComparison.OrdinalIgnoreCase)
+                    || trimmed.EndsWith(" " + level, StringComparison.OrdinalIgnoreCase)
+                    || trimmed.EndsWith("(" + level + ")", StringComparison.OrdinalIgnoreCase)
+                    || trimmed.EndsWith("[" + level + "]", StringComparison.OrdinalIgnoreCase))
                 {
                     return level;
                 }
@@ -339,9 +334,44 @@ namespace STARGAZER_custom_chart
             return byName.TryGetValue(fileName, out string? hit) ? hit : null;
         }
 
-        private static string? FirstWithExtension(Dictionary<string, string> byExtension, string extension)
+        private string? FindLargestAudio(string[] sortedFiles, string extension)
         {
-            return byExtension.TryGetValue(extension, out string? hit) ? hit : null;
+            string? best = null;
+            long bestLength = -1;
+            int count = 0;
+            foreach (string file in sortedFiles)
+            {
+                if (!string.Equals(Path.GetExtension(file), extension, StringComparison.OrdinalIgnoreCase)
+                    || PreviewNameCandidateSet.Contains(Path.GetFileName(file)))
+                {
+                    continue;
+                }
+
+                count++;
+                long length;
+                try
+                {
+                    length = new FileInfo(file).Length;
+                }
+                catch
+                {
+                    continue;
+                }
+
+                // 크기가 같으면 이름순으로 앞선 파일(sortedFiles 순서)을 유지한다.
+                if (length > bestLength)
+                {
+                    bestLength = length;
+                    best = file;
+                }
+            }
+
+            if (count > 1 && best is not null)
+            {
+                _warnings.Add($"music 파일 없이 {extension} 파일이 {count}개 있어 가장 큰 '{Path.GetFileName(best)}' 를 곡 음원으로 사용합니다(music{extension}로 이름을 바꾸면 확실합니다).");
+            }
+
+            return best;
         }
 
         private string? FindJacket(string[] sortedFiles, Dictionary<string, string> byName)
