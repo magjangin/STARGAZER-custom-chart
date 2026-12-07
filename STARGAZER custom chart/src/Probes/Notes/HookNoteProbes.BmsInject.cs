@@ -67,6 +67,12 @@ namespace STARGAZER_custom_chart
                     return false;
                 }
 
+                if (laneUids.Length < BmsChannelLaneOrder.Length && LogOnce($"BmsInject.FewLanes.{laneUids.Length}"))
+                {
+                    // 레인이 4개 미만이면 남는 채널(채널 순서상 뒤쪽 레인)의 노트는 skippedByChannel로 빠진다. 원인을 바로 알 수 있게 남긴다.
+                    MelonLogger.Warning($"[BmsInject] Layer 레인 UID를 {laneUids.Length}개만 찾았습니다(기대 {BmsChannelLaneOrder.Length}개). 일부 채널 노트가 빠질 수 있습니다.");
+                }
+
                 string? bmsPath = album.GetBmsPath(CustomChartPlayLevelKey);
                 if (bmsPath is null)
                 {
@@ -107,7 +113,7 @@ namespace STARGAZER_custom_chart
                     return false;
                 }
 
-                int notesCreated = 0, notesSkippedChannel = 0;
+                int notesCreated = 0, notesSkippedChannel = 0, notesFailed = 0;
                 int holdStarts = 0, holdEnds = 0;
                 var skippedChannels = new HashSet<int>();
 
@@ -239,20 +245,15 @@ namespace STARGAZER_custom_chart
                             continue;
                         }
 
+                        // 생성 단계 어디서든 실패한 노트는 notesFailed로 센다. 예전엔 조용히 건너뛰어
+                        // "완료" 로그만 보고는 일부 노트가 빠진 차트인지 알 수 없었다.
                         object? beatInfo = CreateBeatInfo(beatInfoType, beatInfoMeta);
-                        if (beatInfo is null)
-                        {
-                            continue;
-                        }
-
-                        if (!TryWriteBeatInfoPosition(beatInfo, beatInfoMeta, noteEvent.BeatNumerator, noteEvent.BeatDenominator))
-                        {
-                            continue;
-                        }
-
-                        if (!TryCreateNoteAtPosition(noteType, noteMeta, newArea, laneUids[laneIndex], beatInfo, out object? newNote)
+                        if (beatInfo is null
+                            || !TryWriteBeatInfoPosition(beatInfo, beatInfoMeta, noteEvent.BeatNumerator, noteEvent.BeatDenominator)
+                            || !TryCreateNoteAtPosition(noteType, noteMeta, newArea, laneUids[laneIndex], beatInfo, out object? newNote)
                             || newNote is null)
                         {
+                            notesFailed++;
                             continue;
                         }
 
@@ -266,6 +267,10 @@ namespace STARGAZER_custom_chart
                             notesCreated++;
                             if (noteEvent.Kind == BmsNoteKind.HoldStart) holdStarts++;
                             else if (noteEvent.Kind == BmsNoteKind.HoldEnd) holdEnds++;
+                        }
+                        else
+                        {
+                            notesFailed++;
                         }
                     }
 
@@ -312,8 +317,19 @@ namespace STARGAZER_custom_chart
 
                 string skippedChannelsText = skippedChannels.Count == 0 ? "<none>" : string.Join(",", skippedChannels.OrderBy(c => c));
                 MelonLogger.Msg($"[BmsInject] 완료: file={Path.GetFileName(bmsPath)} level={CustomChartPlayLevelKey ?? "<default>"} bpm={chart.Bpm} areasCreated={areasCreated} "
-                    + $"notesCreated={notesCreated}(hold {holdStarts}시작/{holdEnds}끝) skippedByChannel={notesSkippedChannel}(channels={skippedChannelsText}) "
+                    + $"notesCreated={notesCreated}(hold {holdStarts}시작/{holdEnds}끝) notesFailed={notesFailed} skippedByChannel={notesSkippedChannel}(channels={skippedChannelsText}) "
                     + $"elapsed={(System.Diagnostics.Stopwatch.GetTimestamp() - injectStartTimestamp) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:0.#}ms");
+
+                if (notesFailed > 0)
+                {
+                    MelonLogger.Warning($"[BmsInject] 노트 {notesFailed}개를 만들지 못해 빠졌습니다(BeatInfo/Note 생성·기록 또는 notes.Add 실패). [HookPatch][resolve] 경고와 함께 확인하세요.");
+                }
+
+                if (areasCreated != builtAreas.Count)
+                {
+                    // 기존 Areas는 이미 비웠으므로 되돌릴 수 없다. 빠진 마디만큼 뒤 마디가 당겨져 싱크가 어긋난다.
+                    MelonLogger.Warning($"[BmsInject] Area {builtAreas.Count - areasCreated}개를 Layer.Areas에 넣지 못했습니다({areasCreated}/{builtAreas.Count}). 뒤 마디 싱크가 어긋날 수 있습니다.");
+                }
 
                 if (holdStarts != holdEnds)
                 {
