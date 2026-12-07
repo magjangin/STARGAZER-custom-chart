@@ -364,7 +364,7 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    string uri = new Uri(filePath).AbsoluteUri;
+                    string uri = FileStampPathLogic.ToFileUri(filePath);
                     AudioType audioType = ResolveAudioType(filePath);
                     MelonLogger.Msg($"[CustomBgm] Starting load from uri: {uri} (audioType={audioType})");
                     www = UnityWebRequestMultimedia.GetAudioClip(uri, audioType);
