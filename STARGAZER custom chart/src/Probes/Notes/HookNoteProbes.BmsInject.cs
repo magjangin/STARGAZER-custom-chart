@@ -489,6 +489,33 @@ namespace STARGAZER_custom_chart
             });
         }
 
+        // 폴백 경로는 노트마다 불려 예전엔 노트 수천 개 × Enum.Parse(+실패 시 예외)를 반복했다. (enum 타입, 상태 이름)별 결과를
+        // 1회만 계산해 캐시하고(실패도 null로 캐시), 실패는 타입별로 한 번만 경고한다.
+        private static readonly ConcurrentDictionary<(Type EnumType, string State), object?> LinkedStateParseCache =
+            new ConcurrentDictionary<(Type, string), object?>();
+
+        private static bool TryParseLinkedStateCached(Type enumType, string linkedState, out object? parsed)
+        {
+            parsed = LinkedStateParseCache.GetOrAdd((enumType, linkedState), static key =>
+            {
+                try
+                {
+                    return Enum.Parse(key.EnumType, key.State);
+                }
+                catch (Exception ex)
+                {
+                    if (LogOnce($"BmsInject.LinkedFallback.{key.EnumType.FullName}.{key.State}"))
+                    {
+                        MelonLogger.Warning($"[BmsInject] 홀드 속성({key.State})을 {key.EnumType.FullName} 에서 해석하지 못했습니다: {FormatExceptionMessage(ex)}");
+                    }
+
+                    return null;
+                }
+            });
+
+            return parsed is not null;
+        }
+
         private static bool IsLinkedStateEnum(Type type)
         {
             return type.IsEnum
@@ -932,16 +959,9 @@ namespace STARGAZER_custom_chart
                 object? linkedValue = TryGetMemberValue(targetProp, LinkedReadCandidateNames);
                 if (linkedValue is Enum enumVal)
                 {
-                    try
+                    if (TryParseLinkedStateCached(enumVal.GetType(), linkedState, out object? parsedLinked))
                     {
-                        TrySetValueByNameCandidates(targetProp, LinkedNames, Enum.Parse(enumVal.GetType(), linkedState));
-                    }
-                    catch (Exception ex)
-                    {
-                        if (LogOnce($"BmsInject.LinkedFallback.{enumVal.GetType().FullName}"))
-                        {
-                            MelonLogger.Warning($"[BmsInject] 홀드 속성({linkedState}) 설정 실패: {FormatExceptionMessage(ex)}");
-                        }
+                        TrySetValueByNameCandidates(targetProp, LinkedNames, parsedLinked);
                     }
                 }
                 return;
@@ -962,16 +982,9 @@ namespace STARGAZER_custom_chart
                     object? linkedValue = TryGetMemberValue(cloned, LinkedReadCandidateNames);
                     if (linkedValue is Enum enumVal)
                     {
-                        try
+                        if (TryParseLinkedStateCached(enumVal.GetType(), linkedState, out object? parsedLinked))
                         {
-                            TrySetValueByNameCandidates(cloned, LinkedNames, Enum.Parse(enumVal.GetType(), linkedState));
-                        }
-                        catch (Exception ex)
-                        {
-                            if (LogOnce($"BmsInject.LinkedFallback2.{enumVal.GetType().FullName}"))
-                            {
-                                MelonLogger.Warning($"[BmsInject] 폴백 NoteProperty 홀드 속성({linkedState}) 설정 실패: {FormatExceptionMessage(ex)}");
-                            }
+                            TrySetValueByNameCandidates(cloned, LinkedNames, parsedLinked);
                         }
                     }
 
