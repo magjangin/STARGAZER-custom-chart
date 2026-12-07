@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.26] - 2026-12-07
+### 수정 및 개선 (7차 감사 8회차 — BMS 홀드 폴백 병목)
+- **병목 해소 `HookNoteProbes.BmsInject.TryParseLinkedStateCached`**: NoteProperty 홀드 상태(`None/StartPoint/EndPoint`) 폴백 경로가 노트마다 `Enum.Parse`를 부르고, 해석에 실패하면 노트 수천 개만큼 예외를 던졌다(곡 로딩 지연). 이제 (enum 타입, 상태)별 결과를 1회만 계산해 캐시하고 실패는 1회만 경고한다.
+- **문서:** v1.2.25에서 추가한 Dead End 23 본문에 섞여 들어간 제어 문자(경로 `\a`가 BEL로 저장됨)를 바로잡았다.
+- **감사 결과(변경 없음):** `TrackSelectorHookSupport`(1회 순회 수집·복제 재사용·역순 삽입), `FocusedTrackViewerProbe`(토큰 중복 가드·어셈블리 수 재스캔 생략), `LevelSelectorDisplaySupport`(화면별 난이도 덮어쓰기·1회 로그) 재검토 — 결함 없음.
+- **검증:** 단위 테스트 226건, Release 빌드, `tools/bodycheck`(게임 인터롭 포함) 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.25] - 2026-12-07
 ### 수정 및 개선 (7차 감사 7회차 — BGM 경로 URI 버그)
 - **버그 수정 `CustomBgmSupport` / `FileStampPathLogic.ToFileUri`**: UnityWebRequest용 URI를 `new Uri(path).AbsoluteUri`로 만들던 탓에 폴더·파일 이름의 `%41` 같은 조각이 풀려(.NET 8 실측: `a%41b` → `aAb`) 없는 파일을 열고 BGM/프리뷰 로드가 실패하던 문제를 고쳤다. 이제 세그먼트마다 `Uri.EscapeDataString`으로 URI를 직접 만든다(드라이브·UNC 호스트 유지, 한글·공백은 기존과 같은 UTF-8 퍼센트 인코딩).
