@@ -34,6 +34,18 @@ namespace STARGAZER_custom_chart.Tests
             }
         }
 
+        private sealed class _Load_d__5 { }
+        private sealed class Hold__Info { }
+        private sealed class Kind__d__Extra { }
+
+        [Fact]
+        public void IsCompilerGeneratedClosureType_RequiresDigitAfterStateMachineMarker()
+        {
+            Assert.True(PatchResolutionLogic.IsCompilerGeneratedClosureType(typeof(_Load_d__5)));
+            Assert.False(PatchResolutionLogic.IsCompilerGeneratedClosureType(typeof(Hold__Info)));
+            Assert.False(PatchResolutionLogic.IsCompilerGeneratedClosureType(typeof(Kind__d__Extra)));
+        }
+
         [Fact]
         public void TryParseLambdaName_SupportsBothIl2CppAndManagedPatterns()
         {
@@ -123,6 +135,37 @@ namespace STARGAZER_custom_chart.Tests
             Assert.NotNull(chosen);
             Assert.Equal(typeof(FakeLoaderWithAmbiguousClosures), chosen!.DeclaringType);
             Assert.Equal("_Load_b__2_0", chosen.Name);
+        }
+
+        [Fact]
+        public void PickByNamespaceAffinity_PrefersUniqueLongestNamespaceTail()
+        {
+            var candidates = new[]
+            {
+                "Stargazer.Editor.PlayerBase",
+                "Stargazer.Play.PlayerBase",
+            };
+
+            Assert.Equal(1, PatchResolutionLogic.PickByNamespaceAffinity("Il2CppStargazer.Play.PlayerBase", candidates));
+        }
+
+        [Fact]
+        public void PickByNamespaceAffinity_TieOrNoOverlap_ReturnsMinusOne()
+        {
+            Assert.Equal(-1, PatchResolutionLogic.PickByNamespaceAffinity(
+                "Il2CppStargazer.Play.PlayerBase",
+                new[] { "A.Play.PlayerBase", "B.Play.PlayerBase" }));
+            Assert.Equal(-1, PatchResolutionLogic.PickByNamespaceAffinity(
+                "Il2CppStargazer.Play.PlayerBase",
+                new[] { "X.PlayerBase", "Y.PlayerBase" }));
+        }
+
+        [Fact]
+        public void PickByNamespaceAffinity_NestedTypesCompareOuterNamespace()
+        {
+            Assert.Equal(0, PatchResolutionLogic.PickByNamespaceAffinity(
+                "Il2CppStargazer.Play.StargazerPlayer+INNER_PatternLoader",
+                new[] { "Stargazer.Play.StargazerPlayer+INNER_PatternLoader", "Other.StargazerPlayer+INNER_PatternLoader" }));
         }
 
         [Fact]
