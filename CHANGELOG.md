@@ -2,6 +2,14 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.23] - 2026-12-07
+### 수정 및 개선 (7차 감사 5회차 — 리플렉션 세터 안전성·해석 비용)
+- **`ReflectionSupport.ResolveMemberSetter`**: 쓰기 가능한 프로퍼티/필드·`set_*`를 못 찾았을 때의 마지막 메서드 폴백을 `Set`으로 시작하는 1인자 메서드로 한정했다. 예전엔 이름에 후보를 "포함"하는 아무 1인자 메서드나 골라, 게임 업데이트로 멤버가 사라지면 `notes`→`RemoveNotes(x)`, `owner`→`AddOwner(x)` 같은 부작용 메서드를 세터 대신 호출할 수 있었다. 폴백이 쓰이면 `[HookPatch][resolve]` 경고를 1회 남긴다.
+- **`ReflectionSupport.FindSetterInMembers`**: 멤버 이름 정규화(밑줄 제거·소문자)를 "후보 수 × 멤버 수"번에서 멤버당 1회로 줄였다(BMS 주입 첫 해석 시 할당 감소).
+- **감사 결과(변경 없음):** `HookInvocationSupport`(HookSite 디스패치·Dual-Wrapper 강/약참조), `ReflectionSupport.Instantiation`, `HookRuntimeSupport.LogOnce` 재검토 — 결함 없음.
+- **문서:** `docs/handover/rationale.md` 이름 기반 세터 절 갱신.
+- **검증:** 단위 테스트 220건, Release 빌드, `tools/bodycheck`(게임 인터롭 포함) 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.22] - 2026-12-07
 ### 수정 및 개선 (7차 감사 4회차 — 패치 대상 해석 업데이트 내성)
 - **`PatchTargetSupport.ResolveGameTypeByShortName` / `PatchResolutionLogic.PickByNamespaceAffinity`**: FullName이 바뀌고 짧은 이름 후보가 여럿이면 무조건 포기하던 것을, 원래 이름과 네임스페이스 꼬리(`Il2Cpp` 접두사 무시)가 가장 많이 겹치는 후보가 **유일**할 때 채택하도록 했다. 인터롭 재생성으로 `Il2CppStargazer.Play.X` → `Stargazer.Play.X`가 되면서 다른 네임스페이스에 같은 이름 타입이 생겨도 훅이 끊기지 않는다(동점·무관이면 기존처럼 걸지 않음).
