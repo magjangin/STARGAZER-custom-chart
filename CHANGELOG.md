@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.25] - 2026-12-07
+### 수정 및 개선 (7차 감사 7회차 — BGM 경로 URI 버그)
+- **버그 수정 `CustomBgmSupport` / `FileStampPathLogic.ToFileUri`**: UnityWebRequest용 URI를 `new Uri(path).AbsoluteUri`로 만들던 탓에 폴더·파일 이름의 `%41` 같은 조각이 풀려(.NET 8 실측: `a%41b` → `aAb`) 없는 파일을 열고 BGM/프리뷰 로드가 실패하던 문제를 고쳤다. 이제 세그먼트마다 `Uri.EscapeDataString`으로 URI를 직접 만든다(드라이브·UNC 호스트 유지, 한글·공백은 기존과 같은 UTF-8 퍼센트 인코딩).
+- **감사 결과(변경 없음):** `CustomJacketSupport`(크기 상한·실패 캐시·LRU 고정 목록), `FileStampSupport`(스로틀 캐시), `AssetCacheEvictionLogic`, BGM 콜백 대기열·프리로드 큐 재검토 — 결함 없음.
+- **문서:** `docs/handover/dead-ends.md`에 Dead End 23(파일 URI 생성)을 추가했다.
+- **검증:** 단위 테스트 226건(신규 6건), Release 빌드, `tools/bodycheck`(게임 인터롭 포함) 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.24] - 2026-12-07
 ### 수정 및 개선 (7차 감사 6회차 — BMS 주입 진단)
 - **`HookNoteProbes.BmsInject`**: BeatInfo/Note 생성·위치 기록·`notes.Add` 실패로 빠진 노트를 조용히 건너뛰던 것을 `notesFailed`로 세어 완료 로그에 넣고 경고한다. 예전 완료 로그만으로는 일부 노트가 빠진 차트인지 알 수 없었다.
