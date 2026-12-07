@@ -161,6 +161,13 @@ namespace STARGAZER_custom_chart
 
             if (matches.Count > 1)
             {
+                int affinity = PatchResolutionLogic.PickByNamespaceAffinity(fullName, matches.Select(t => t.FullName ?? string.Empty).ToList());
+                if (affinity >= 0)
+                {
+                    MelonLogger.Warning($"[HookPatch][resolve] {fullName} → {matches[affinity].FullName} (짧은 이름 후보 {matches.Count}개 중 네임스페이스 꼬리가 유일하게 가장 많이 일치해 대체 해석)");
+                    return matches[affinity];
+                }
+
                 if (LogOnce($"type.ambiguous.{fullName}"))
                 {
                     MelonLogger.Warning($"[HookPatch][resolve] {fullName} 정확한 이름이 없고, 짧은 이름 '{shortKey}' 후보가 {matches.Count}개라 모호해서 쓰지 않습니다: {string.Join(", ", matches.Select(t => t.FullName))}");

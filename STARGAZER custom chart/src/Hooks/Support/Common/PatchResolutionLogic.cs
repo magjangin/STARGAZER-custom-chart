@@ -34,6 +34,67 @@ namespace STARGAZER_custom_chart
             return (lastDot < 0 ? outer : outer.Substring(lastDot + 1)) + nested;
         }
 
+        // 짧은 이름 후보가 여럿일 때, 원래 FullName과 네임스페이스 꼬리(끝에서부터 같은 세그먼트 수)가 가장 많이 겹치는
+        // 후보가 "유일"하면 그 인덱스를, 아니면 -1을 돌려준다. 세그먼트 앞의 "Il2Cpp" 접두사는 무시한다
+        // (인터롭 재생성으로 "Il2CppStargazer.Play" ↔ "Stargazer.Play"가 바뀌어도 같은 네임스페이스로 본다).
+        // 겹침이 0이면 근거가 없으므로 고르지 않는다.
+        internal static int PickByNamespaceAffinity(string expectedFullName, IReadOnlyList<string> candidateFullNames)
+        {
+            string[] expected = SplitNamespace(expectedFullName);
+            int bestIndex = -1;
+            int bestScore = 0;
+            bool tie = false;
+            for (int i = 0; i < candidateFullNames.Count; i++)
+            {
+                string[] actual = SplitNamespace(candidateFullNames[i]);
+                int score = 0;
+                for (int e = expected.Length - 1, a = actual.Length - 1; e >= 0 && a >= 0; e--, a--)
+                {
+                    if (!string.Equals(expected[e], actual[a], StringComparison.OrdinalIgnoreCase))
+                    {
+                        break;
+                    }
+
+                    score++;
+                }
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestIndex = i;
+                    tie = false;
+                }
+                else if (score == bestScore && score > 0)
+                {
+                    tie = true;
+                }
+            }
+
+            return tie ? -1 : bestIndex;
+        }
+
+        private static string[] SplitNamespace(string fullName)
+        {
+            int nestedIndex = fullName.IndexOf('+');
+            string outer = nestedIndex < 0 ? fullName : fullName.Substring(0, nestedIndex);
+            int lastDot = outer.LastIndexOf('.');
+            if (lastDot < 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            string[] segments = outer.Substring(0, lastDot).Split('.');
+            for (int i = 0; i < segments.Length; i++)
+            {
+                if (segments[i].StartsWith("Il2Cpp", StringComparison.Ordinal) && segments[i].Length > 6)
+                {
+                    segments[i] = segments[i].Substring(6);
+                }
+            }
+
+            return segments;
+        }
+
         internal static bool TryParseLambdaName(string methodName, out string owner)
         {
             Match match = LambdaNamePattern.Match(methodName);
@@ -47,7 +108,26 @@ namespace STARGAZER_custom_chart
             return name.StartsWith("__c", StringComparison.Ordinal)
                 || name.StartsWith("<>c", StringComparison.Ordinal)
                 || name.IndexOf("DisplayClass", StringComparison.Ordinal) >= 0
-                || name.IndexOf("d__", StringComparison.Ordinal) >= 0;
+                || ContainsStateMachineMarker(name);
+        }
+
+        // 상태 머신 클로저는 "<Load>d__5" / "_Load_d__5" 처럼 "d__" 뒤에 숫자가 온다. 숫자를 요구해
+        // "Hold__Info" 같은 일반 중첩 타입이 람다 탐색 범위에 섞여 들어오지 않게 한다.
+        private static bool ContainsStateMachineMarker(string name)
+        {
+            int index = name.IndexOf("d__", StringComparison.Ordinal);
+            while (index >= 0)
+            {
+                int next = index + 3;
+                if (next < name.Length && char.IsDigit(name[next]))
+                {
+                    return true;
+                }
+
+                index = name.IndexOf("d__", next, StringComparison.Ordinal);
+            }
+
+            return false;
         }
 
         internal static bool IsCompilerBackingMember(string name)
