@@ -615,5 +615,56 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Single(chart.Measures[1].Notes);
             Assert.Equal(BmsNoteKind.Normal, chart.Measures[1].Notes[0].Kind);
         }
+
+        [Fact]
+        public void TryParse_WidthMismatchedDataLine_IsWarnedNotSilentlyDropped()
+        {
+            string path = WriteBms("width_mismatch.bms", string.Join("\n",
+                "#BPM 120",
+                "#WAV001 a.wav",
+                "#00016:001000",
+                "#00112:01"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Single(chart!.Measures[0].Notes);
+            Assert.Contains(chart.Warnings, w => w.Contains("배수가 아닌 줄 1개"));
+        }
+
+        [Fact]
+        public void TryParse_SingleMidMeasureBpmChange_IsWarned()
+        {
+            string path = WriteBms("mid_bpm.bms", string.Join("\n",
+                "#BPM 120",
+                "#WAV01 a.wav",
+                "#00003:0096",
+                "#00016:01"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Equal(150d, chart!.Measures[0].Bpm);
+            Assert.Contains(chart.Warnings, w => w.Contains("마디 중간"));
+        }
+
+        [Theory]
+        [InlineData("#SETRANDOM 1")]
+        [InlineData("#SWITCH 2")]
+        [InlineData("#ELSEIF 2")]
+        [InlineData("#ENDRANDOM")]
+        public void TryParse_ExtendedFlowControlDirectives_AreWarned(string directive)
+        {
+            string path = WriteBms("flow.bms", string.Join("\n",
+                "#BPM 120",
+                "#WAV01 a.wav",
+                directive,
+                "#00016:01"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Contains(chart!.Warnings, w => w.Contains("#RANDOM/#IF"));
+        }
     }
 }
