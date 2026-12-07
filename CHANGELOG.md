@@ -2,6 +2,16 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.28] - 2026-12-07
+
+### 수정 및 개선 (7차 감사 10회차 — 도구·CI·문서)
+
+- **텍스트 위생 검사 추가**: `scripts/check_text_hygiene.py`가 git이 추적하는 소스·문서(`.cs`·`.md`·`.ps1`·`.py`·`.yml`·`.csproj` 등)가 UTF-8인지, 탭·CR·LF 외의 C0 제어 문자/DEL이 없는지 검사하고 `파일:줄:열`로 위치를 알려 준다. v1.2.26에서 고친 BEL(0x07) 삽입 사고의 재발 방지용이며, 이번 작업 중에도 같은 실수를 한 번 더 즉시 잡아냈다.
+- **CI·릴리즈 연동**: GitHub Actions `Tests` 워크플로에 위생 검사 단계를 넣고 Python 문법 검사 대상에 새 스크립트를 추가했다. `tools/release.ps1`도 bodycheck 다음에 같은 검사를 돌린다(Python이 없으면 경고 후 CI에 맡김). 릴리즈 노트의 검증 줄에 통과 여부가 표시된다.
+- 감사 결과(변경 없음): `build.bat`(인수 처리·GAME_PATH 끝 슬래시 정리·MSBuild 폴백), `tools/release.ps1`의 버전 일치·git 상태·태그 중복 확인, 워크플로의 버전 동기화 단계는 문제를 찾지 못했다.
+- 문서: `handover/dead-ends.md`에 Dead End 24(heredoc 역슬래시 축약으로 제어 문자 삽입)를 추가하고, `handover/build-and-deploy.md`·`README.md`·`AGENTS.md`에 새 검사를 반영했다.
+- 검증: 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과, 일부러 BEL을 넣은 임시 파일을 검사기가 잡는 것을 확인했다. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.27] - 2026-12-07
 
 ### 수정 및 개선 (7차 감사 9회차 — 게임 버전 확인·판정/해금 열거형 내성)
