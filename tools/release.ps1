@@ -158,6 +158,15 @@ Invoke-Native '본체 자체 검사' dotnet @('run', '--project', 'tools\bodyche
 $bodyArgs = @('run', '--project', 'tools\bodycheck', '-c', 'Release', '--', '--interop', (Join-Path $GamePath 'MelonLoader\Il2CppAssemblies'))
 Invoke-Native '본체 검사' dotnet $bodyArgs
 
+Step '텍스트 위생 검사 (scripts\check_text_hygiene.py: UTF-8·제어 문자)'
+# CI 와 같은 검사. heredoc 편집으로 BEL(0x07)이 문서에 들어간 적이 있다(v1.2.26). Python 이 없으면 경고만 하고 CI 에 맡긴다.
+$python = @('python', 'python3', 'py') | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue } | Select-Object -First 1
+if ($python) {
+    Invoke-Native '텍스트 위생 검사' $python @('scripts\check_text_hygiene.py')
+} else {
+    Write-Warning 'Python 이 없어 텍스트 위생 검사를 건너뜁니다(CI 에서 다시 확인됩니다).'
+}
+
 # ---------------------------------------------------------------- 4. 패키징
 Step 'DLL 패키징'
 $dist = Join-Path $root 'dist'
@@ -186,7 +195,7 @@ $(if ($changelogBody) { $changelogBody } else { "$tag" })
 검증 대상 게임 빌드: $gameBuild (MelonLoader $melonVer, Unity $unityVer)
 
 ## 릴리즈 스크립트 검증
-- Release 빌드 성공, 단위 테스트 통과, 모드 본체 net6 검사 통과
+- Release 빌드 성공, 단위 테스트 통과, 모드 본체 net6 검사 통과$(if ($python) { ', 텍스트 위생 검사 통과' })
 - SHA256 (${bt}STARGAZER custom chart.dll${bt}): ${bt}$dllHash${bt}
 
 전체 변경 내역은 [CHANGELOG.md](https://github.com/magjangin/STARGAZER-custom-chart/blob/main/CHANGELOG.md).

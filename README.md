@@ -67,6 +67,7 @@ STARGAZER custom chart/
 │   ├── dump_il2cpp.ps1                  # Il2CppDumper 자동 실행
 │   ├── decompile.ps1                    # 게임 어셈블리를 decompiled/로 디컴파일
 │   ├── strip_bodies.py                  # 디컴파일 결과에서 시그니처만 추출 (decompile.ps1이 호출)
+│   ├── check_text_hygiene.py            # 소스·문서 UTF-8/제어 문자 검사 (CI·release.ps1)
 │   ├── disasm.ps1                       # 특정 클래스/메서드 심볼 주석 어셈블리 덤프
 │   └── slice.ps1                        # 조각 PE 추출 (정적 분석용)
 ├── docs/                                # 문서 (목록과 분류는 docs/README.md)
