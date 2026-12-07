@@ -76,7 +76,7 @@
 - `CustomConfig.AllPerfect == true`여야 동작합니다.
 - `CustomConfig.AllPerfectCustomOnly == true`(기본값)이면 `StargazerCustomChartMod.IsCustomChartPlayActive && StargazerCustomChartMod.CurrentPlayAlbum is not null`일 때만 올 퍼펙트를 적용해 공식 수록곡은 정상 판정으로 플레이할 수 있습니다.
 - `AllPerfectCustomOnly == false`로 공식 곡에도 적용할 경우 `TrackRecordSaveGuardPatch`가 공식 기록 저장을 차단합니다.
-- `Initialize` 시 `EJudgements.BLUE`의 런타임 정수 값을 1회 검증해 게임 업데이트로 열거형 순서가 밀렸을 때 잘못된 판정 값을 쓰지 않고 패치를 안전하게 비활성화합니다. 또한 이미 로드된 어셈블리에 대한 씬 전환마다의 중복 리플렉션 탐색을 어셈블리 수 변화 시에만 재시도하도록 최적화했습니다.
+- `Initialize` 시 `EJudgements.BLUE`의 런타임 정수 값을 1회 검증하고(v1.2.27부터는 `ResolveGameType`이 고른 열거형이 컴파일 시 인터롭 `EJudgements`와 같은 타입인지도 함께 확인) 게임 업데이트로 열거형 순서가 밀렸을 때 잘못된 판정 값을 쓰지 않고 패치를 안전하게 비활성화합니다. 또한 이미 로드된 어셈블리에 대한 씬 전환마다의 중복 리플렉션 탐색을 어셈블리 수 변화 시에만 재시도하도록 최적화했습니다.
 
 ---
 
