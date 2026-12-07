@@ -57,7 +57,7 @@ beatSplit   = (슬롯 개수)               / GCD
 
 실제 `LaneUID` 문자열(`L0`, `L1`…)은 곡마다 다를 수 있어 **하드코딩하지 않고 런타임에 `Layer.Lanes`에서 순서대로 조회**합니다.
 
-매핑에 없는 채널의 노트는 건너뛰고, 완료 로그에 `skippedByChannel=N(channels=...)`으로 개수를 남깁니다.
+매핑에 없는 채널의 노트는 건너뛰고, 완료 로그에 `skippedByChannel=N(channels=...)`으로 개수를 남깁니다. BeatInfo/Note 생성·기록이나 `notes.Add`에 실패해 빠진 노트는 `notesFailed=N`으로 따로 세고 경고를 남기며, Layer에서 레인 UID를 4개 미만으로 찾거나 일부 Area를 `Layer.Areas`에 넣지 못한 경우에도 경고합니다(v1.2.24).
 
 ## 특수 채널 지원 현황
 
