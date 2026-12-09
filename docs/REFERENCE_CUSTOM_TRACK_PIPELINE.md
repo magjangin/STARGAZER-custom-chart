@@ -113,7 +113,7 @@ Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)> InjectedCustomTrackAlbu
 - **`LevelSelector.SetTrack`은 실제로 호출되지 않습니다.** 2026-08-08 실측 후 2026-11-15 패치 대상 목록에서 제거했습니다. 난이도 선택 화면은 지금 포커스된 곡으로만 열리므로, `FocusedTrackViewer.currentTrack`으로 확정한 판정을 재사용합니다.
 - **`SelectionItem<T>.selectedValue`는 리플렉션으로 읽으면 enum이 아닙니다.**
   제네릭이라 포인터성 정수가 나옵니다(실측: `847634592`).
-  대신 `LevelItem`의 오브젝트 이름(`Cosmic`/`Stellar`/`Void`)을 키로 씁니다.
+  대신 `LevelItem`의 오브젝트 이름(`Cosmic`/`Stellar`/`Void`)을 키로 씁니다. 이름 끝의 `(Clone)`·` (숫자)` 복제 접미사는 `LevelKeyResolutionLogic.NormalizeUnityObjectName`이 벗겨 내므로(v1.2.29~), 업데이트로 프리팹이 런타임 생성돼도 이름 매칭이 순서 폴백보다 먼저 맞습니다.
 
 ## 오토플레이
 
