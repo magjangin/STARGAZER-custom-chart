@@ -2,6 +2,17 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.36] - 2026-12-09
+
+### 수정 및 개선 (8차 감사 8회차 — 문서·버전 일관성 테스트)
+
+- **저장소 일관성 테스트 추가(`RepositoryConsistencyTests`)**:
+  - AGENTS.md §1의 Steam App ID·Build ID가 `GameVersionLogic.SteamAppId`/`PinnedSteamBuildId`와 같은지 확인한다. 문서는 "고정 빌드를 바꾸면 상수와 문서를 함께 갱신할 것"이라고만 적어 두었는데, 한쪽만 고치면 런타임 `[Health]`가 엉뚱한 빌드와 비교하게 된다.
+  - CHANGELOG의 `## [x.y.z]` 버전 제목이 중복 없이 엄격한 내림차순인지, 맨 위 버전이 csproj `<Version>`과 같은지 확인한다(`tools/release.ps1`이 릴리즈 노트를 이 항목에서 뽑는다).
+  - 저장소 루트는 테스트 실행 폴더에서 위로 올라가며 AGENTS.md + CHANGELOG.md로 찾으므로 CI에서도 그대로 돈다. 일부러 AGENTS.md의 Build ID를 바꿔 테스트가 실패하는 것을 확인한 뒤 되돌렸다.
+- 문서: AGENTS.md §1의 갱신 약속 옆과 `handover/build-and-deploy.md`에 새 테스트를 적었다.
+- 검증: 단위 테스트 2건 추가. 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(모드 동작 변경 없음 — 인게임 확인 불필요.)*
+
 ## [1.2.35] - 2026-12-09
 
 ### 수정 및 개선 (8차 감사 7회차 — 커스텀 곡 주입 상태를 [Health]에 표시)
