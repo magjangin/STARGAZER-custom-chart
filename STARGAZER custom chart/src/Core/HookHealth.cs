@@ -79,6 +79,29 @@ namespace STARGAZER_custom_chart
             }
         }
 
+        // 훅 적용 수와 달리 "지금 상태"를 나타내는 값(커스텀 곡 주입 수 등)용. Math.Max로 고정하지 않고 마지막 값으로 덮어쓴다
+        // (Report를 쓰면 한 번 정상이었다가 나중에 줄어도 정상으로 남는다 — Dead End 21과 같은 함정).
+        public static void ReportCurrent(string feature, int applied, int expected, string? note = null)
+        {
+            lock (Gate)
+            {
+                if (!Entries.TryGetValue(feature, out Entry? entry))
+                {
+                    entry = new Entry();
+                    Entries[feature] = entry;
+                    _dirty = true;
+                }
+
+                if (entry.Applied != applied || entry.Expected != expected || !string.Equals(entry.Note, note, StringComparison.Ordinal))
+                {
+                    entry.Applied = applied;
+                    entry.Expected = expected;
+                    entry.Note = note;
+                    _dirty = true;
+                }
+            }
+        }
+
         // 설정으로 일부러 끈 기능(AllPerfect=false 등)은 실패가 아니라 "꺼짐"으로 기록한다.
         public static void ReportDisabled(string feature, string reason) => Report(feature, 0, 0, reason);
 

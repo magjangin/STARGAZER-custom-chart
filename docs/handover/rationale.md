@@ -93,6 +93,7 @@
 - **핵심 기능 에스컬레이션 (`HookHealth.CriticalFeatures`)**: 실패 시 데이터가 망가지는 기능(`기록 보호(SaveGuard)` = `HookHealth.SaveGuardFeature`, `공용 훅(Prefix)` = `HookHealth.InvocationPrefixFeature`)이 실패/일부거나, `OnLateInitializeMelon`(`MarkStartupComplete`) 이후에도 한 번도 보고되지 않으면(=PatchAll 중단 의심, Dead End 12) `[Health][CRITICAL]` **Error** 로그를 따로 남긴다. 새로 "실패하면 데이터 오염" 성격의 기능을 추가하면 이 표에 등록할 것.
 - **디스패처 표 자가 검사 (`ValidateInvocationHookTable`)**: 시작 시 `InvocationPatchSpecs` ↔ `HookKindsByLogicalName` ↔ `PrefixHookKinds`(Prefix switch 소속) ↔ `FocusedHarmonyInvocationMethods`가 어긋나면 `[HookPatch][table]` Error. 공용 훅을 추가/이름 변경할 때 네 곳을 같이 고치지 않으면 "훅은 걸렸는데 `HookKind.None`이라 아무 일도 안 하는" 조용한 고장이 생기기 때문.
 - **새 패치를 추가할 때 규칙**: `PrepareTargets(…, "기능명")`을 쓰거나, 수동 Patch면 적용 수를 `HookHealth.Report`로 남길 것. 그렇지 않으면 `[Health]`에서 그 기능이 빠진다.
+- **지금 상태 값은 `ReportCurrent` (v1.2.35)**: 훅 적용 수와 달리 줄어들 수 있는 값은 `HookHealth.ReportCurrent`(마지막 값으로 덮어씀)로 남긴다. `Report`는 지연 재시도용 `Math.Max`라서 한 번 정상이었다가 줄어도 정상으로 남는다(Dead End 21). 현재 사용처: `커스텀 곡 주입`(곡 목록에 든 앨범 수 / 전체 앨범 수, `TrackSelectorHookSupport`) — 업데이트로 복제·Insert가 깨지면 `[Health]` 블록에 `일부`/`실패`로 드러난다(다음 씬 로드 때 요약이 찍힘).
 - **FocusedTrackViewer 철자 변형**: 게임 원본에 `FetchJacektImage` 오타가 있어 `FetchJacketImage` ↔ `FetchJacektImage`를 같은 훅으로 취급(`FocusedTrackViewerAlternateNames`). 새 변형이 생기면 이 표에 추가.
 - **UnlockAll 오버로드 모호성**: `PatchResolutionLogic.ResolveUnlockMethodCandidate`가 선언 타입·파라미터 개수·첫 파라미터 타입(`IUnlockItem`)으로 좁힌 뒤에도 후보가 여러 개면 엉뚱한 오버로드를 건드리지 않도록 패치를 건너뛰고 `[UnlockAllPatch] … 모호해 … 건너뜁니다` 경고를 1회 남긴다(v1.2.15).
 
