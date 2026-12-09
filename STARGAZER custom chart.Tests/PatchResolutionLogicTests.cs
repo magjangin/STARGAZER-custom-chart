@@ -521,5 +521,48 @@ namespace STARGAZER_custom_chart.Tests
             Assert.True(isAmbiguous);
             Assert.Equal(2, count);
         }
+
+        private class MetaBase { }
+        private sealed class Meta : MetaBase, IMetaMarker { }
+        private interface IMetaMarker { }
+
+        private sealed class ExactAndWideCtors
+        {
+            public ExactAndWideCtors(object wide) { }
+            public ExactAndWideCtors(Meta exact) { }
+            public ExactAndWideCtors(int unrelated) { }
+        }
+
+        private sealed class WideningCtors
+        {
+            public WideningCtors(object wide) { }
+            public WideningCtors(MetaBase narrower) { }
+            public WideningCtors(Meta a, int b) { }
+        }
+
+        private sealed class AmbiguousCtors
+        {
+            public AmbiguousCtors(MetaBase viaBase) { }
+            public AmbiguousCtors(IMetaMarker viaInterface) { }
+        }
+
+        private static ConstructorInfo? PickFor<T>(System.Type argType) =>
+            PatchResolutionLogic.PickSingleArgumentConstructor(typeof(T).GetConstructors(), argType);
+
+        [Fact]
+        public void PickSingleArgumentConstructor_PrefersExactThenMostSpecific()
+        {
+            Assert.Equal(typeof(Meta), PickFor<ExactAndWideCtors>(typeof(Meta))!.GetParameters()[0].ParameterType);
+            Assert.Equal(typeof(MetaBase), PickFor<WideningCtors>(typeof(Meta))!.GetParameters()[0].ParameterType);
+        }
+
+        [Fact]
+        public void PickSingleArgumentConstructor_ReturnsNullWhenAmbiguousOrMissing_AndAcceptsSoleWideCandidate()
+        {
+            Assert.Null(PickFor<AmbiguousCtors>(typeof(Meta)));
+            // 받을 수 있는 생성자가 object 하나뿐이면 그것이 가장 구체적인 후보다.
+            Assert.Equal(typeof(object), PickFor<ExactAndWideCtors>(typeof(OtherArg))!.GetParameters()[0].ParameterType);
+            Assert.Null(PickFor<AmbiguousCtors>(typeof(OtherArg)));
+        }
     }
 }

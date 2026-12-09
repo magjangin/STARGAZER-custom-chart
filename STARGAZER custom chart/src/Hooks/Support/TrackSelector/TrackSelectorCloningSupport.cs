@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using MelonLoader;
 
@@ -91,14 +90,11 @@ namespace STARGAZER_custom_chart
 
         private static object? CreateTrackDataFromMetaData(Type trackType, Type metaType, object newMeta)
         {
+            // 정확한 타입 일치 → 가장 구체적인 대입 가능 타입 순(PickSingleArgumentConstructor 주석 참고).
             ConstructorInfo? constructor = TrackMetaCtorCache.GetOrAdd((trackType, metaType), key =>
-                PatchResolutionLogic.SafeGetConstructors(key.TrackType, InstanceMemberFlags)
-                    .FirstOrDefault(candidate =>
-                    {
-                        ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(candidate);
-                        return parameters is { Length: 1 }
-                            && parameters[0].ParameterType.IsAssignableFrom(key.MetaType);
-                    }));
+                PatchResolutionLogic.PickSingleArgumentConstructor(
+                    PatchResolutionLogic.SafeGetConstructors(key.TrackType, InstanceMemberFlags),
+                    key.MetaType));
             if (constructor is null)
             {
                 MelonLogger.Warning($"[TrackSelector.Set] INNER_TrackData(metaData) 생성자를 찾지 못했습니다: {trackType.FullName}");
