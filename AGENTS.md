@@ -16,7 +16,7 @@
 - **Steam ACF 설정**: `H:\steam\steamapps\appmanifest_3446490.acf`
   - 자동 업데이트 방지를 위해 `AutoUpdateBehavior`를 `1`로 고정하거나 읽기 전용 속성 유지.
   - ⚠️ **2026-11-19·11-20 실측: 실제 파일은 `AutoUpdateBehavior=0`(항상 최신 유지), 읽기 전용 아님** — 위 고정이 적용돼 있지 않다. 모드가 기동 시 `[Health] Steam 자동 업데이트가 막혀 있지 않습니다` 경고로 알린다. 사용자가 직접 `1` + 읽기 전용으로 바꿀 것(에이전트는 Steam 파일을 임의로 고치지 않는다).
-  - 런타임 확인: `HookHealth.CheckSteamBuild`가 `buildid`를 `GameVersionLogic.PinnedSteamBuildId`(`21205351`)와 비교하고 업데이트 대기 여부(`GameVersionLogic.IsUpdatePending`: `TargetBuildID`가 `0`/빈 값이 아니면서 다르거나 `StateFlags` & `SteamStateFlagUpdatePendingMask`(`2 | 256 | 512 | 1024 | 1048576 | 2097152 | 4194304`))도 경고한다. 2026-11-23 실측 ACF: `StateFlags=4`, `buildid=TargetBuildID=21205351`. **고정 빌드를 바꾸면 이 상수와 본 문서를 함께 갱신할 것.**
+  - 런타임 확인: `HookHealth.CheckSteamBuild`가 `buildid`를 `GameVersionLogic.PinnedSteamBuildId`(`21205351`)와 비교하고 업데이트 대기 여부(`GameVersionLogic.IsUpdatePending`: `TargetBuildID`가 `0`/빈 값이 아니면서 다르거나 `StateFlags` & `SteamStateFlagUpdatePendingMask`(`2 | 256 | 512 | 1024 | 1048576 | 2097152 | 4194304`))도 경고한다. 2026-11-23 실측 ACF: `StateFlags=4`, `buildid=TargetBuildID=21205351`. **고정 빌드를 바꾸면 이 상수와 본 문서를 함께 갱신할 것.** (한쪽만 고치면 단위 테스트 `RepositoryConsistencyTests`가 실패한다 — v1.2.36~)
 - **MelonLoader 버전 (2026-11-19 실측)**: `v0.7.3 Open-Beta`, Runtime `net6`, 게임 버전 문자열 `1.0.7.001`.
 - **오프라인 영구 보존 (Goldberg Emulator)**:
   - 플러그인 위치: `Sixtar Gate STARGAZER_Data\Plugins\x86_64\` 및 게임 루트 디렉터리
