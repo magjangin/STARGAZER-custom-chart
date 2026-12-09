@@ -2,6 +2,15 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.30] - 2026-12-09
+
+### 수정 및 개선 (8차 감사 2회차 — 트랙 복제 생성자 선택 내성)
+
+- **복제 생성자 선택 엄격화**: 커스텀 곡 복제본을 만드는 `INNER_TrackData(metaData)` 생성자를 "메타데이터를 받을 수 있는 첫 생성자"로 고르던 것을 `PatchResolutionLogic.PickSingleArgumentConstructor`로 바꿨다. 매개변수 타입이 정확히 같은 생성자를 먼저 쓰고, 없으면 받을 수 있는 것 중 가장 구체적인 하나를 쓰며, 그런 후보가 여럿이면 모호하므로 고르지 않는다. 업데이트로 `Il2CppSystem.Object`처럼 넓은 타입을 받는 생성자가 앞에 생겨도 엉뚱한 생성자를 부르지 않는다. `TrackSelectorCloningSupport.cs`에서 쓰지 않게 된 `System.Linq`도 뺐다.
+- 감사 결과(변경 없음): `CloneTrackData`의 메타데이터 독립 연결 검증, `CopyFieldsAndProperties`의 멤버 캐시·Il2Cpp 내부 멤버 제외는 문제를 찾지 못했다.
+- 문서: `handover/rationale.md`의 Starting Point 클론 주입 절에 생성자 선택 규칙을 적었다.
+- 검증: 단위 테스트 2건 추가(정확 일치·가장 구체적 후보 / 모호함·유일한 넓은 후보). 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.29] - 2026-12-09
 
 ### 수정 및 개선 (8차 감사 1회차 — 난이도 키 해석 업데이트 내성)

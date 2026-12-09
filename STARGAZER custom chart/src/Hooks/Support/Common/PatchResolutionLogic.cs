@@ -301,6 +301,61 @@ namespace STARGAZER_custom_chart
             }
         }
 
+        // 인자 하나짜리 생성자 중 argType 값을 받을 수 있는 것을 고른다(INNER_TrackData(metaData) 복제용).
+        // 예전에는 "받을 수 있는 첫 번째"를 골라, 업데이트로 Il2CppSystem.Object 같은 더 넓은 타입을 받는 생성자가
+        // 앞에 생기면 메타데이터가 아닌 다른 의미의 생성자를 부를 수 있었다. 정확히 같은 타입을 먼저 보고,
+        // 없으면 받을 수 있는 것 중 가장 구체적인(다른 후보 모두에 대입 가능한) 매개변수 타입 하나를 고른다.
+        // 가장 구체적인 후보가 여럿(서로 대입 불가)이면 모호하므로 null을 돌려준다.
+        internal static ConstructorInfo? PickSingleArgumentConstructor(IEnumerable<ConstructorInfo> constructors, Type argType)
+        {
+            var assignable = new List<(ConstructorInfo Ctor, Type ParamType)>();
+            foreach (ConstructorInfo candidate in constructors)
+            {
+                ParameterInfo[]? parameters = SafeGetParameters(candidate);
+                if (parameters is not { Length: 1 })
+                {
+                    continue;
+                }
+
+                Type paramType = parameters[0].ParameterType;
+                if (paramType == argType)
+                {
+                    return candidate;
+                }
+
+                if (paramType.IsAssignableFrom(argType))
+                {
+                    assignable.Add((candidate, paramType));
+                }
+            }
+
+            ConstructorInfo? best = null;
+            foreach ((ConstructorInfo ctor, Type paramType) in assignable)
+            {
+                bool mostSpecific = true;
+                foreach ((ConstructorInfo other, Type otherType) in assignable)
+                {
+                    if (!ReferenceEquals(other, ctor) && !otherType.IsAssignableFrom(paramType))
+                    {
+                        mostSpecific = false;
+                        break;
+                    }
+                }
+
+                if (mostSpecific)
+                {
+                    if (best is not null)
+                    {
+                        return null;
+                    }
+
+                    best = ctor;
+                }
+            }
+
+            return best;
+        }
+
         internal static ParameterInfo[]? SafeGetIndexParameters(PropertyInfo property)
         {
             try
