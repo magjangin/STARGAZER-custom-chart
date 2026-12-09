@@ -17,6 +17,7 @@
   dotnet test "STARGAZER custom chart.Tests/STARGAZER custom chart.Tests.csproj" -c Release
   ```
 - **모드 본체 net6 컴파일 검사 (게임 DLL 불필요, CI 연동)**: `dotnet run --project tools/bodycheck -c Release` (`--self-test`로 검사기 자체 확인, `--interop "<게임>\MelonLoader\Il2CppAssemblies"`로 로컬 전체 검사). 단위 테스트(net8)는 통과하는데 본체(net6)만 깨지는 Dead End 17 유형과 모드 내부 오타를 CI에서 잡는다. 게임 인터롭에 걸린 오류는 거르므로 게임 API 이름 검사는 못 한다(PC 빌드 몫).
+- **저장소 일관성 테스트 (단위 테스트에 포함)**: `RepositoryConsistencyTests`가 AGENTS.md §1의 Steam App ID·Build ID와 `GameVersionLogic` 상수가 같은지, CHANGELOG의 `## [x.y.z]` 제목이 중복 없이 내림차순이고 맨 위가 csproj `<Version>`과 같은지 본다. 고정 빌드를 바꾸거나 버전을 올릴 때 한쪽만 고치면 여기서 걸린다.
 - **텍스트 위생 검사 (CI·release.ps1 연동)**: `python scripts/check_text_hygiene.py` — git이 추적하는 소스·문서가 UTF-8인지, 탭·CR·LF 외의 C0 제어 문자/DEL이 없는지 본다. 셸 heredoc으로 문서를 고치다 `\a`가 BEL(0x07)로 들어간 사고(v1.2.26 수정)의 재발 방지용. 걸리면 `파일:줄:열: 제어 문자 U+XXXX`로 위치를 알려 준다.
 - **릴리즈 (`tools/release.ps1`, 게임 설치 PC에서 실행 — 빌드에 게임 DLL이 필요해 GitHub Actions에서는 불가)**:
   ```powershell
