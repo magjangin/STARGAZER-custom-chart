@@ -2,6 +2,15 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.31] - 2026-12-09
+
+### 수정 및 개선 (8차 감사 3회차 — 아티스트 표시 언어 키 내성)
+
+- **복제본 아티스트를 모든 언어 키에 적용**: 커스텀 곡 복제본의 `artistInfos`는 원본 Starting Point 사전을 그대로 복사한 뒤 `KR`/`EN`/`JP`/`CN`/`TW` 다섯 키만 커스텀 아티스트로 덮어썼다. 업데이트로 다른 언어 키(새 언어, `en-US` 같은 표기 변경)가 생기면 그 언어에서는 커스텀 곡에 공식 Starting Point 아티스트가 보였다. 이제 복사할 때 원본의 모든 키 값을 커스텀 아티스트로 바꾸고 다섯 기본 키도 계속 채운다(`CreateClonedArtistInfosDictionary`).
+- 감사 결과(변경 없음): `TrackSelectorCollectionSupport`(포인터 등록표·`Insert` 캐시·`CastToType` 전략 캐시), `HookNoteProbes.Collection`(컬렉션 접근자 캐시·열거 예외 격리), `GetTrackMetaDataObject` 폴백 스캔은 문제를 찾지 못했다. `CastToType`은 `TryCast`가 null이면 `(IntPtr)` 생성자로 강제 래핑하지 않는데, 호환되지 않는 객체를 감싸는 타입 혼동을 막는 의도된 동작이다.
+- 문서: `TRACK_METADATA_REFERENCE.md`의 `artistInfos` 복제 설명을 갱신했다.
+- 검증: 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. IL2CPP 사전을 다루는 코드라 단위 테스트는 추가하지 못했다. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.30] - 2026-12-09
 
 ### 수정 및 개선 (8차 감사 2회차 — 트랙 복제 생성자 선택 내성)
