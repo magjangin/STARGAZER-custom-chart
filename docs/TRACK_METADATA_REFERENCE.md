@@ -55,7 +55,7 @@
   주입한 복제 트랙을 공식 트랙과 구분하는 데(`Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)>`)만 씁니다
   ([REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#커스텀-트랙-식별--객체-동일성)).
 * **딕셔너리 구조 필드 (`artistInfos` 독립 복제)**:
-  `artistInfos`는 `Il2CppSystem.Collections.Generic.Dictionary<string, string>`이므로, 복제 시 얕은 복사를 그대로 쓰면 공식 `"Starting Point"` 사전이 덮어씌워집니다. 현재 코드(`TrackSelectorCloningSupport`·`TrackSelectorReflectionSupport`, v1.2.9~v1.2.10)는 새 `Il2CppSystem.Collections.Generic.Dictionary<string, string>`을 생성해 `KR`/`EN`/`JP`/`CN`/`TW` 키에 커스텀 아티스트를 채우고, 교체에 실패해도 기존 사전을 제자리에서 변조하지 않습니다.
+  `artistInfos`는 `Il2CppSystem.Collections.Generic.Dictionary<string, string>`이므로, 복제 시 얕은 복사를 그대로 쓰면 공식 `"Starting Point"` 사전이 덮어씌워집니다. 현재 코드(`TrackSelectorCloningSupport`·`TrackSelectorReflectionSupport`, v1.2.9~v1.2.10)는 새 `Il2CppSystem.Collections.Generic.Dictionary<string, string>`을 생성해 원본에 있던 모든 언어 키와 `KR`/`EN`/`JP`/`CN`/`TW` 키에 커스텀 아티스트를 채우고(v1.2.31부터 원본의 다른 언어 키도 덮어씀 — 업데이트로 언어 키가 늘어도 공식 아티스트가 새지 않음), 교체에 실패해도 기존 사전을 제자리에서 변조하지 않습니다.
 * **`levelString`은 바꾸면 안 됩니다**: 
   값을 바꾸면 곡 진입 후 로딩이 멈춥니다(2026-08-08 실측). 난이도는 UI 표시만 덮어씁니다
   ([REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#난이도-표시)).

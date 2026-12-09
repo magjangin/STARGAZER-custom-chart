@@ -91,7 +91,10 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        private static Il2CppSystem.Collections.Generic.Dictionary<string, string> CreateClonedArtistInfosDictionary(object? sourceDict)
+        // overrideValue가 있으면 원본에 있던 모든 언어 키의 값을 그것으로 바꾼다. 예전에는 원본을 그대로 복사한 뒤
+        // ArtistLangCodes(KR/EN/JP/CN/TW)만 덮어써서, 업데이트로 다른 언어 키(예: "ko", "en-US", 새 언어)가 생기면
+        // 그 언어에서는 커스텀 곡에 공식 Starting Point 아티스트가 그대로 보였다.
+        private static Il2CppSystem.Collections.Generic.Dictionary<string, string> CreateClonedArtistInfosDictionary(object? sourceDict, string? overrideValue = null)
         {
             var fresh = new Il2CppSystem.Collections.Generic.Dictionary<string, string>();
             Il2CppSystem.Collections.Generic.Dictionary<string, string>? src =
@@ -108,7 +111,7 @@ namespace STARGAZER_custom_chart
                         var entry = enumerator.Current;
                         if (entry.Key is not null)
                         {
-                            fresh[entry.Key] = entry.Value;
+                            fresh[entry.Key] = overrideValue ?? entry.Value;
                         }
                     }
                 }
@@ -194,12 +197,13 @@ namespace STARGAZER_custom_chart
             try
             {
                 object? sourceDict = TryGetMemberByType(sourceMeta, "Dictionary<String,String>", "artistInfos", "ArtistInfos");
-                var fresh = CreateClonedArtistInfosDictionary(sourceDict);
-                if (!string.IsNullOrEmpty(artistOverride))
+                string? overrideValue = string.IsNullOrEmpty(artistOverride) ? null : artistOverride;
+                var fresh = CreateClonedArtistInfosDictionary(sourceDict, overrideValue);
+                if (overrideValue is not null)
                 {
                     foreach (string lang in ArtistLangCodes)
                     {
-                        fresh[lang] = artistOverride;
+                        fresh[lang] = overrideValue;
                     }
                 }
                 if (!TrySetArtistInfosDictionary(targetMeta, fresh) && LogOnce("TrackSelector.artistInfos.detach"))
