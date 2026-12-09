@@ -199,6 +199,43 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Contains(lines, l => l.StartsWith("UnlockAll=", StringComparison.Ordinal));
         }
 
+        [Theory]
+        [InlineData("0.6", 0.6f, false)]
+        [InlineData(" 1.8 ", 1.8f, false)]
+        [InlineData("0,6", 0.6f, true)]
+        [InlineData("０．６", 0.6f, false)]   // 전각 "０．６"
+        [InlineData("１，５", 1.5f, true)]    // 전각 "１，５"
+        [InlineData("-2", -2f, false)]
+        public void TryParseLenientFloat_AcceptsFullWidthAndCommaDecimal(string text, float expected, bool usedComma)
+        {
+            Assert.True(CustomConfig.TryParseLenientFloat(text, out float value, out bool usedCommaDecimal));
+            Assert.Equal(expected, value, 4);
+            Assert.Equal(usedComma, usedCommaDecimal);
+        }
+
+        [Theory]
+        [InlineData("1,000.5")]
+        [InlineData("1,2,3")]
+        [InlineData("abc")]
+        [InlineData("NaN")]
+        [InlineData("")]
+        public void TryParseLenientFloat_RejectsAmbiguousOrInvalid(string text)
+        {
+            Assert.False(CustomConfig.TryParseLenientFloat(text, out _, out _));
+        }
+
+        [Fact]
+        public void LoadFromFolder_ReadsFullWidthIntegersAndCommaDecimals()
+        {
+            File.WriteAllText(Path.Combine(_tempDir, "config.txt"), "BgmCacheMaxEntries=８\nNoteSpeedChaosMin=0,7\nNoteSpeedChaosMax=1,9\n");
+
+            CustomConfig.Settings settings = CustomConfig.LoadFromFolder(_tempDir);
+
+            Assert.Equal(8, settings.BgmCacheMaxEntries);
+            Assert.Equal(0.7f, settings.NoteSpeedChaosMin, 4);
+            Assert.Equal(1.9f, settings.NoteSpeedChaosMax, 4);
+        }
+
         [Fact]
         public void AttachLogger_NullArguments_DoNotThrow()
         {
