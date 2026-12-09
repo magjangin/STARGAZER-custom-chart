@@ -101,6 +101,8 @@ namespace STARGAZER_custom_chart
                 {
                     if (selectionLevel is null)
                     {
+                        // 빈 칸도 자리를 차지한다. 건너뛰면 뒤 항목의 순서 폴백(Cosmic/Stellar/Void)이 한 칸씩 밀린다.
+                        seen++;
                         continue;
                     }
 
@@ -209,6 +211,8 @@ namespace STARGAZER_custom_chart
                 {
                     if (levelUnit is null)
                     {
+                        // 위 LevelSelector 루프와 같이 빈 칸도 순서 폴백 자리를 차지한다.
+                        seen++;
                         continue;
                     }
 
@@ -341,7 +345,11 @@ namespace STARGAZER_custom_chart
                 }
 
                 CustomTrackInfo? info = CurrentPlayAlbum.Info;
-                if (info is null || !info.Levels.TryGetValue(CustomChartPlayLevelKey, out string? levelValue))
+                // 곡 선택·결과 화면과 같은 해석기를 거쳐 공백·숫자형 enum 문자열 같은 쓸 수 없는 키를 거른다.
+                string? playLevelKey = info is null
+                    ? null
+                    : LevelKeyResolutionLogic.ResolveLevelKey(CustomChartPlayLevelKey, objectName: null, orderIndex: -1, fallbackKey: null, knownLevels: info.Levels);
+                if (info is null || playLevelKey is null || !info.Levels.TryGetValue(playLevelKey, out string? levelValue))
                 {
                     return;
                 }
@@ -353,9 +361,9 @@ namespace STARGAZER_custom_chart
                 }
 
                 if (TrySetTextProviderText(levelText, levelValue)
-                    && LogOnce($"CustomLevelDisplay.Play.{CustomChartPlayLevelKey}.{levelValue}"))
+                    && LogOnce($"CustomLevelDisplay.Play.{playLevelKey}.{levelValue}"))
                 {
-                    MelonLogger.Msg($"[CustomLevel][Play] 플레이 화면 난이도 표시를 덮어썼습니다: {CustomChartPlayLevelKey}={levelValue}");
+                    MelonLogger.Msg($"[CustomLevel][Play] 플레이 화면 난이도 표시를 덮어썼습니다: {playLevelKey}={levelValue}");
                 }
             }
             catch (Exception ex)
