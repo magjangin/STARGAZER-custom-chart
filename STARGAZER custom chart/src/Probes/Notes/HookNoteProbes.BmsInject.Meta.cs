@@ -85,23 +85,26 @@ namespace STARGAZER_custom_chart
                 }
             }
 
+            // BeatInfo.BeatSplit/BeatIndex 같은 정수 멤버는 이름으로만 찾는다. 업데이트로 멤버 타입이 int에서 short/long/float 등
+            // 다른 숫자형으로 바뀌면 예전에는 빠른 세터가 만들어지지 않고 리플렉션 SetValue(int)도 축소 변환에서 실패해
+            // 마디 박자 정보가 통째로 빠졌다. 숫자 기본형이면 Expression.Convert로 맞춰 쓴다(IsNumericPrimitive).
             public static Action<object, int>? BuildIntSetter(PropertyInfo? prop, FieldInfo? field)
             {
                 try
                 {
-                    if (field is not null && !field.IsInitOnly && field.FieldType == typeof(int) && field.DeclaringType is not null)
+                    if (field is not null && !field.IsInitOnly && !field.IsStatic && IsNumericPrimitive(field.FieldType) && field.DeclaringType is not null)
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(int), "val");
                         MemberExpression member = Expression.Field(Expression.Convert(inst, field.DeclaringType), field);
-                        return Expression.Lambda<Action<object, int>>(Expression.Assign(member, val), inst, val).Compile();
+                        return Expression.Lambda<Action<object, int>>(Expression.Assign(member, CoerceInt(val, field.FieldType)), inst, val).Compile();
                     }
 
-                    if (prop is not null && prop.CanWrite && prop.PropertyType == typeof(int) && prop.SetMethod is { } setter && prop.DeclaringType is not null)
+                    if (prop is not null && prop.CanWrite && IsNumericPrimitive(prop.PropertyType) && prop.SetMethod is { IsStatic: false } setter && prop.DeclaringType is not null)
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(int), "val");
-                        MethodCallExpression call = Expression.Call(Expression.Convert(inst, prop.DeclaringType), setter, val);
+                        MethodCallExpression call = Expression.Call(Expression.Convert(inst, prop.DeclaringType), setter, CoerceInt(val, prop.PropertyType));
                         return Expression.Lambda<Action<object, int>>(call, inst, val).Compile();
                     }
                 }
@@ -111,6 +114,18 @@ namespace STARGAZER_custom_chart
 
                 return null;
             }
+
+            internal static bool IsNumericPrimitive(Type type) =>
+                type.IsPrimitive && type != typeof(bool) && type != typeof(char) && type != typeof(IntPtr) && type != typeof(UIntPtr);
+
+            private static Expression CoerceInt(ParameterExpression intValue, Type target) =>
+                target == typeof(int) ? intValue : Expression.Convert(intValue, target);
+
+            // 리플렉션 폴백용: 멤버 타입이 int가 아닌 숫자형이면 값을 그 타입으로 바꿔 SetValue의 축소 변환 실패를 피한다.
+            internal static object CoerceIntForMember(int value, Type memberType) =>
+                memberType == typeof(int) || !IsNumericPrimitive(memberType)
+                    ? value
+                    : Convert.ChangeType(value, memberType, System.Globalization.CultureInfo.InvariantCulture);
 
             public static Action<object, object?>? BuildObjectSetter(PropertyInfo? prop, FieldInfo? field)
             {
@@ -387,12 +402,12 @@ namespace STARGAZER_custom_chart
             public void WriteDirect(object beatInfo, int split, int index)
             {
                 if (FastSplitSetter is not null) FastSplitSetter(beatInfo, split);
-                else if (BeatSplitField is not null && !BeatSplitField.IsInitOnly) BeatSplitField.SetValue(beatInfo, split);
-                else BeatSplitProp!.SetValue(beatInfo, split);
+                else if (BeatSplitField is not null && !BeatSplitField.IsInitOnly) BeatSplitField.SetValue(beatInfo, CompiledMemberHelper.CoerceIntForMember(split, BeatSplitField.FieldType));
+                else BeatSplitProp!.SetValue(beatInfo, CompiledMemberHelper.CoerceIntForMember(split, BeatSplitProp.PropertyType));
 
                 if (FastIndexSetter is not null) FastIndexSetter(beatInfo, index);
-                else if (BeatIndexField is not null && !BeatIndexField.IsInitOnly) BeatIndexField.SetValue(beatInfo, index);
-                else BeatIndexProp!.SetValue(beatInfo, index);
+                else if (BeatIndexField is not null && !BeatIndexField.IsInitOnly) BeatIndexField.SetValue(beatInfo, CompiledMemberHelper.CoerceIntForMember(index, BeatIndexField.FieldType));
+                else BeatIndexProp!.SetValue(beatInfo, CompiledMemberHelper.CoerceIntForMember(index, BeatIndexProp.PropertyType));
             }
         }
 
