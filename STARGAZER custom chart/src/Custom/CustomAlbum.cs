@@ -174,6 +174,10 @@ namespace STARGAZER_custom_chart
             }
             album.WarnIfTooLarge(infoPath, "info", warnedLargePaths);
 
+            var sniffedAudioPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            album.WarnIfUnplayableAudio(album.MusicPath, "음원", sniffedAudioPaths);
+            album.WarnIfUnplayableAudio(album.PreviewPath, "프리뷰", sniffedAudioPaths);
+
             album.LoadBmsHeaderFallback();
 
             return album;
@@ -184,6 +188,36 @@ namespace STARGAZER_custom_chart
             if (path is not null && warnedPaths.Add(path) && SafeTextReader.IsTooLarge(path))
             {
                 _warnings.Add($"{label} 파일 '{Path.GetFileName(path)}' 이(가) {SafeTextReader.MaxTextFileBytes / (1024 * 1024)}MB 상한을 넘어 읽지 않습니다.");
+            }
+        }
+
+        // 시작 시 [Album] 로그에서 바로 알 수 있게, Unity가 재생하지 못하는 음원(Ogg Opus·FLAC)을 미리 경고한다.
+        // 예전에는 곡을 고르거나 플레이할 때 [CustomBgm] 오류로만 드러났다(v1.2.32). 파일 머리 512바이트만 읽는다.
+        private void WarnIfUnplayableAudio(string? path, string label, HashSet<string> sniffedPaths)
+        {
+            if (path is null || !sniffedPaths.Add(path))
+            {
+                return;
+            }
+
+            try
+            {
+                byte[] head = new byte[AudioFormatLogic.SniffLength];
+                int read;
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    read = stream.Read(head, 0, head.Length);
+                }
+
+                string? reason = AudioFormatLogic.DescribeUnsupported(AudioFormatLogic.Sniff(new ReadOnlySpan<byte>(head, 0, read)));
+                if (reason is not null)
+                {
+                    _warnings.Add($"{label} 파일 '{Path.GetFileName(path)}': {reason}");
+                }
+            }
+            catch
+            {
+                // 보조 진단이라 읽기 실패는 무시한다(실제 로드 때 [CustomBgm]이 다시 판단한다).
             }
         }
 
