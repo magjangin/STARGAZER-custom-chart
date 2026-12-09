@@ -321,14 +321,25 @@ namespace STARGAZER_custom_chart
                 EvictBgmCacheEntry(fullPath);
             }
 
-            if (!CustomBgmLoadsInProgress.Add(fullPath))
+            if (CustomBgmLoadsInProgress.Contains(fullPath))
             {
                 return CustomAudioLoadState.Loading;
             }
 
+            // 새로 디코딩할 때만(캐시 적중 경로 제외) 파일 머리를 읽어 실제 형식을 본다(AudioFormatLogic 주석 참고).
+            AudioType audioType = ResolveAudioTypeForFile(fullPath, out string? unsupportedReason);
+            if (unsupportedReason is not null)
+            {
+                // 같은 파일(수정 시각)로는 다시 시도하지 않는다. 원본 로더로 되돌아가 공식 음원이 대신 나온다.
+                CustomBgmFailedCache[fullPath] = lastWriteUtc;
+                MelonLogger.Error($"[CustomBgm] 재생할 수 없는 음원 형식입니다: {fullPath} — {unsupportedReason}");
+                return CustomAudioLoadState.Unavailable;
+            }
+
+            CustomBgmLoadsInProgress.Add(fullPath);
             try
             {
-                MelonCoroutines.Start(LoadCustomAudioClipCoroutine(fullPath, lastWriteUtc));
+                MelonCoroutines.Start(LoadCustomAudioClipCoroutine(fullPath, lastWriteUtc, audioType));
                 return CustomAudioLoadState.Loading;
             }
             catch (Exception ex)
@@ -353,7 +364,58 @@ namespace STARGAZER_custom_chart
             };
         }
 
-        private static IEnumerator LoadCustomAudioClipCoroutine(string filePath, DateTime lastWriteUtc)
+        // 파일 머리로 형식을 판별해 AudioType을 정한다. 판별 불가·읽기 실패면 확장자(ResolveAudioType)로 폴백한다.
+        // Unity가 못 여는 형식이면 unsupportedReason에 안내 문구를 넣는다.
+        private static AudioType ResolveAudioTypeForFile(string fullPath, out string? unsupportedReason)
+        {
+            unsupportedReason = null;
+            SniffedAudioFormat sniffed;
+            try
+            {
+                byte[] head = new byte[AudioFormatLogic.SniffLength];
+                int read;
+                using (var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    read = stream.Read(head, 0, head.Length);
+                }
+
+                sniffed = AudioFormatLogic.Sniff(new ReadOnlySpan<byte>(head, 0, read));
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[CustomBgm] 음원 형식 판별 실패(확장자로 진행): {fullPath}: {ex.GetType().Name}: {ex.Message}");
+                return ResolveAudioType(fullPath);
+            }
+
+            unsupportedReason = AudioFormatLogic.DescribeUnsupported(sniffed);
+            if (unsupportedReason is not null)
+            {
+                return AudioType.UNKNOWN;
+            }
+
+            AudioType? byContent = sniffed switch
+            {
+                SniffedAudioFormat.OggVorbis => AudioType.OGGVORBIS,
+                SniffedAudioFormat.Mpeg => AudioType.MPEG,
+                SniffedAudioFormat.Wav => AudioType.WAV,
+                SniffedAudioFormat.Aiff => AudioType.AIFF,
+                _ => null,
+            };
+
+            if (byContent is null)
+            {
+                return ResolveAudioType(fullPath);
+            }
+
+            if (AudioFormatLogic.ContradictsExtension(sniffed, Path.GetExtension(fullPath)))
+            {
+                MelonLogger.Warning($"[CustomBgm] 확장자와 실제 형식이 다릅니다({Path.GetExtension(fullPath)} → {sniffed}). 실제 형식({byContent})으로 읽습니다: {fullPath}");
+            }
+
+            return byContent.Value;
+        }
+
+        private static IEnumerator LoadCustomAudioClipCoroutine(string filePath, DateTime lastWriteUtc, AudioType audioType)
         {
             UnityWebRequest? www = null;
             DownloadHandlerAudioClip? downloadHandler = null;
@@ -365,7 +427,6 @@ namespace STARGAZER_custom_chart
                 try
                 {
                     string uri = FileStampPathLogic.ToFileUri(filePath);
-                    AudioType audioType = ResolveAudioType(filePath);
                     MelonLogger.Msg($"[CustomBgm] Starting load from uri: {uri} (audioType={audioType})");
                     www = UnityWebRequestMultimedia.GetAudioClip(uri, audioType);
                     www.disposeDownloadHandlerOnDispose = false;
@@ -392,7 +453,7 @@ namespace STARGAZER_custom_chart
                     if (www.result != UnityWebRequest.Result.Success)
                     {
                         CustomBgmFailedCache[filePath] = lastWriteUtc;
-                        MelonLogger.Error($"[CustomBgm] 커스텀 BGM 로드에 실패했습니다: {www.error}");
+                        MelonLogger.Error($"[CustomBgm] 커스텀 BGM 로드에 실패했습니다: {filePath} (audioType={audioType}): {www.error}");
                     }
                     else
                     {
@@ -417,7 +478,7 @@ namespace STARGAZER_custom_chart
                         else
                         {
                             CustomBgmFailedCache[filePath] = lastWriteUtc;
-                            MelonLogger.Error("[CustomBgm] 로드된 클립이 null입니다!");
+                            MelonLogger.Error($"[CustomBgm] 로드된 클립이 null입니다: {filePath} (audioType={audioType})");
                         }
                     }
                 }

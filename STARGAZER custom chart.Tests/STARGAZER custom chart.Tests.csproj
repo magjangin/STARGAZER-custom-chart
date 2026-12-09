@@ -28,6 +28,7 @@
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.cs" Link="Source\SafeTextReader.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\LevelSelector\LevelKeyResolutionLogic.cs" Link="Source\LevelKeyResolutionLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Play\NoteMotionLogic.cs" Link="Source\NoteMotionLogic.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Sound\AudioFormatLogic.cs" Link="Source\AudioFormatLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Probes\Notes\BmsInjectionMath.cs" Link="Source\BmsInjectionMath.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\TrackSelector\CloneSourceSelection.cs" Link="Source\CloneSourceSelection.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\TrackSelector\CustomTrackInjectionLogic.cs" Link="Source\CustomTrackInjectionLogic.cs" />
