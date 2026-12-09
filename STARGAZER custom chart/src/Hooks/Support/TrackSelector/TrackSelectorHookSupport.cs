@@ -15,6 +15,10 @@ namespace STARGAZER_custom_chart
             }
         }
 
+        // [Health] 요약에 "커스텀 곡 주입 (목록에 든 앨범 수/전체 앨범 수)"로 남긴다. 업데이트로 복제(생성자·메타데이터)나
+        // Insert가 깨지면 곡 선택 화면에 커스텀 곡이 안 보이는데, 예전에는 흩어진 경고만 있어 Health 블록만 보고는 몰랐다.
+        private const string InjectionHealthFeature = "커스텀 곡 주입";
+
         private static void HandleTrackSelectorSetTracks(object tracks)
         {
             try
@@ -93,8 +97,10 @@ namespace STARGAZER_custom_chart
                 }
 
                 List<int> missingAlbums = CustomTrackInjectionLogic.FindAlbumsMissingFromList(clonePtrs, presentClonePtrs);
+                int alreadyPresent = albums.Count - missingAlbums.Count;
                 if (missingAlbums.Count == 0)
                 {
+                    HookHealth.ReportCurrent(InjectionHealthFeature, albums.Count, albums.Count);
                     if (EnableTrackSelectorVerboseLogging)
                     {
                         MelonLogger.Msg("[TrackSelector.Set] 모든 커스텀 트랙이 이미 목록에 있어 추가 주입을 건너뜁니다.");
@@ -173,7 +179,11 @@ namespace STARGAZER_custom_chart
                     object? clone = CloneTrackData(source, concreteTrackType!, concreteMetaType!, album.Artist);
                     if (clone is null)
                     {
-                        MelonLogger.Warning($"[TrackSelector.Set] 트랙 복제 실패로 건너뜁니다: {album.Name}");
+                        // 곡 선택 화면에 들어올 때마다 다시 시도하지만, 같은 앨범의 실패 경고는 한 번만 남긴다([Health] 요약에는 계속 반영).
+                        if (LogOnce($"TrackSelector.CloneFail.{album.Name}"))
+                        {
+                            MelonLogger.Warning($"[TrackSelector.Set] 트랙 복제 실패로 건너뜁니다(이후 같은 앨범은 로그 생략): {album.Name}");
+                        }
                         continue;
                     }
 
@@ -192,6 +202,7 @@ namespace STARGAZER_custom_chart
                 if (pending.Count == 0)
                 {
                     MelonLogger.Warning("[TrackSelector.Set] 넣을 커스텀 트랙이 없어(복제 실패/원본 없음) 주입을 건너뜁니다.");
+                    HookHealth.ReportCurrent(InjectionHealthFeature, alreadyPresent, albums.Count, source is null ? "복제 원본(startingpoint) 또는 복제 형식 없음" : "트랙 복제 실패");
                     return;
                 }
 
@@ -213,6 +224,13 @@ namespace STARGAZER_custom_chart
                         MelonLogger.Warning($"[TrackSelector.Set] Insert 실패({pending[i].Album.Name}): {ex.Message}");
                     }
                 }
+
+                int injectedTotal = alreadyPresent + applied;
+                HookHealth.ReportCurrent(
+                    InjectionHealthFeature,
+                    injectedTotal,
+                    albums.Count,
+                    injectedTotal >= albums.Count ? null : $"목록에 못 넣은 앨범 {albums.Count - injectedTotal}개(복제/Insert 실패 — 위쪽 [TrackSelector.Set] 경고 확인)");
 
                 if (applied > 0)
                 {
