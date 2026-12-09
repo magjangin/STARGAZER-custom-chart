@@ -10,6 +10,7 @@
 ### 공식 커스텀 미지원 대응 (Starting Point 클론 주입)
 - 게임 내에 외부 곡/채보를 추가하는 API, 에디터, 창작마당이 존재하지 않음.
 - 따라서 이미 등록된 공식 기본 곡인 `"Starting Point"` 객체를 런타임에 `hwa/<곡폴더>` 수만큼 복제(Clone)하여 곡 목록(`TrackSelector`) 최상단에 강제 주입함.
+- 복제본은 `INNER_TrackData(metaData)` 생성자로 만든다. 생성자는 `PatchResolutionLogic.PickSingleArgumentConstructor`가 고른다: 매개변수 타입이 메타데이터 타입과 정확히 같은 것 → 없으면 받을 수 있는 것 중 가장 구체적인 하나 → 그런 후보가 여럿이면 모호하므로 복제를 포기(v1.2.30~). 예전의 "받을 수 있는 첫 생성자"는 업데이트로 `Il2CppSystem.Object`처럼 넓은 타입을 받는 생성자가 앞에 생기면 엉뚱한 생성자를 부를 수 있었다.
 
 ### IntPtr 기반 객체 동일성 판정 (포인터 1:1 매핑)
 - **표시명 기반 식별 불가**: 사용자가 `info.txt`에서 곡명을 임의로 지정하므로 고정 식별자로 사용 불가.
