@@ -2,6 +2,16 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.34] - 2026-12-09
+
+### 수정 및 개선 (8차 감사 6회차 — 난이도 표시 순서 폴백·플레이 화면 키 해석)
+
+- **순서 폴백 자리 계산 수정**: 난이도 선택(`LevelSelector`)과 곡 선택(`FocusedTrackViewer`) 화면은 오브젝트 이름으로 난이도를 못 찾으면 목록 순서(Cosmic/Stellar/Void)로 폴백하는데, 목록의 빈 칸(`null` 항목)은 자리를 세지 않고 건너뛰었다. 빈 칸이 끼면 뒤 항목이 한 칸씩 밀려 다른 난이도 값이 표시될 수 있었다. 이제 빈 칸도 한 자리로 센다(`LevelItem`을 못 찾은 항목은 원래부터 셌음).
+- **플레이 화면 난이도 키 해석 통일**: 플레이 화면(`CurrentTrackViewer`)은 `TravelArgs`의 난이도 문자열을 그대로 사전 키로 썼다. 곡 선택·결과 화면과 같은 `LevelKeyResolutionLogic.ResolveLevelKey`를 거쳐 공백을 다듬고 쓸 수 없는 키(숫자형 enum 문자열 등)를 거른다. 로그도 해석된 키로 남긴다.
+- 감사 결과(변경 없음): 단일 문자열 세터 해석(`ResolveSingleStringSetterMethod`, 모호할 때 `DeclaredOnly` 재시도)과 `TextProvider` 세터→`Text` 프로퍼티 폴백, 결과 화면 처리는 문제를 찾지 못했다. `EnumerateCollectionItems`가 인덱서 실패 항목을 건너뛰는 동작은 호출처 9곳에 영향이 커서 바꾸지 않았다.
+- 문서: `REFERENCE_CUSTOM_TRACK_PIPELINE.md`의 난이도 키 설명에 반영했다.
+- 검증: 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. UI 리플렉션 경로라 단위 테스트는 추가하지 못했다. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.33] - 2026-12-09
 
 ### 수정 및 개선 (8차 감사 5회차 — BMS 주입 멤버 타입 변경 내성)
