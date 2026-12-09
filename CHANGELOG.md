@@ -2,6 +2,15 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.29] - 2026-12-09
+
+### 수정 및 개선 (8차 감사 1회차 — 난이도 키 해석 업데이트 내성)
+
+- **Unity 복제 접미사가 붙은 오브젝트 이름 인식**: 난이도 선택·곡 선택 화면의 난이도 키는 `LevelItem`/`LevelUnit` 오브젝트 이름(`Cosmic`/`Stellar`/`Void`)으로 찾는데, 업데이트로 프리팹을 런타임 생성하면 Unity가 `Cosmic(Clone)`, 에디터 복제본은 `Cosmic (1)`이 된다. 그러면 이름 매칭이 빠지고 목록 순서 폴백에 기대어, 순서가 바뀌면 다른 난이도 값을 표시할 수 있었다. `LevelKeyResolutionLogic.NormalizeUnityObjectName`이 두 접미사를 벗긴 뒤 매칭한다.
+- 감사 결과(변경 없음): `AssetCacheEvictionLogic`, `BmsInjectionMath`, `CloneSourceSelection`, `CustomTrackInjectionLogic`은 문제를 찾지 못했다.
+- 문서: `REFERENCE_CUSTOM_TRACK_PIPELINE.md`에 접미사 정규화를 반영했다.
+- 검증: 단위 테스트 11건 추가(정규화 10건, 순서 폴백보다 이름 우선 1건). 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.28] - 2026-12-07
 
 ### 수정 및 개선 (7차 감사 10회차 — 도구·CI·문서)
