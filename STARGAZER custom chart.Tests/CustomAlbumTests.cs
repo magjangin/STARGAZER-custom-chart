@@ -139,6 +139,32 @@ namespace STARGAZER_custom_chart.Tests
         }
 
         [Fact]
+        public void TryLoad_WarnsOnceForOggOpusMusic_AndNotForVorbis()
+        {
+            // 이름 후보 music.ogg가 음원 겸 프리뷰가 된다 — 같은 파일이라 경고는 한 번만.
+            byte[] opusPage = new byte[64];
+            System.Text.Encoding.ASCII.GetBytes("OggS").CopyTo(opusPage, 0);
+            System.Text.Encoding.ASCII.GetBytes("OpusHead").CopyTo(opusPage, 28);
+            File.WriteAllBytes(Path.Combine(_tempDir, "music.ogg"), opusPage);
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.Equal(1, System.Linq.Enumerable.Count(album!.Warnings, w => w.Contains("Opus")));
+
+            byte[] vorbisPage = new byte[64];
+            System.Text.Encoding.ASCII.GetBytes("OggS").CopyTo(vorbisPage, 0);
+            vorbisPage[28] = 0x01;
+            System.Text.Encoding.ASCII.GetBytes("vorbis").CopyTo(vorbisPage, 29);
+            File.WriteAllBytes(Path.Combine(_tempDir, "music.ogg"), vorbisPage);
+
+            CustomAlbum? vorbisAlbum = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(vorbisAlbum);
+            Assert.DoesNotContain(vorbisAlbum!.Warnings, w => w.Contains("Opus"));
+        }
+
+        [Fact]
         public void TryLoad_SingleOversizedLevelBms_DoesNotEmitDuplicateSizeWarning()
         {
             string bmsPath = Path.Combine(_tempDir, "stellar.bms");

@@ -16,6 +16,7 @@
 ### 🎵 커스텀 곡 추가 (Custom Albums)
 * 게임 폴더의 `hwa/` 아래 폴더 하나가 곡 하나가 됩니다. 공식 곡 "Starting Point"를 폴더 수만큼 복제해 곡 목록 맨 앞에 넣습니다.
 * 제목·아티스트(`info.txt`, 없으면 BMS 헤더의 `#TITLE`/`#ARTIST`), 자켓(`.png`/`.jpg`/`.jpeg`), 음원·프리뷰(`.ogg`/`.mp3`/`.wav`)를 폴더 내용으로 바꿉니다. 난이도 숫자는 화면 표시만 바꿉니다.
+* 음원은 확장자가 아니라 파일 내용으로 형식을 판별합니다. 게임이 재생하지 못하는 **Ogg Opus·FLAC**은 시작 시 `[Album]` 경고와 변환 방법(`ffmpeg … -c:a libvorbis`)을 남기고 공식 음원으로 대신 재생합니다.
 
 ### 🎼 BMS 차트 주입 (BMS Chart Injection)
 * 커스텀 곡을 플레이하면 패턴이 로드된 직후 차트 전체를 폴더의 `.bms` 내용으로 교체합니다.
@@ -44,7 +45,7 @@
 ### 🛡️ 업데이트 내성 & 훅 상태 요약 (`[Health]`)
 * **이중 경로 차트 주입**: 1차 컴파일러 람다(`_Load_b__5_0`) 시그니처 탐색이 막혀도 2차 `INNER_PatternLoader.onCompleted` 이중래퍼(Dual-Wrapper)가 패턴을 가로채며, 네이티브 포인터 기준 중복 가드로 2회 주입을 방지합니다.
 * **타입/이름 폴백 해석**: 메서드 대체 이름(`WithAlternates`), 짧은 타입명 폴백(`ResolveGameType`), 멤버 타입 기반 유일 후보 폴백(`TryGetMemberByType`, 컬렉션 컨테이너 변경 대응 포함), UI 세터 대체 이름 탐색을 갖추고 있습니다.
-* **훅 상태 요약 & 바이너리 지문 감지**: 기동 시 `[Health]` 블록으로 모든 기능의 `(적용 수 / 기대 수)`를 한눈에 요약하고, `GameAssembly.dll` + `global-metadata.dat` 지문(`savecustomkey/.game-fingerprint`)이 달라지면 게임 업데이트 경고를 출력합니다. Steam ACF의 `buildid`가 고정 빌드(`21205351`)와 다르거나 자동 업데이트가 막혀 있지 않으면 함께 경고하며, 기록 보호(SaveGuard)가 걸리지 않으면 `[Health][CRITICAL]` 오류로 따로 알립니다.
+* **훅 상태 요약 & 바이너리 지문 감지**: 기동 시 `[Health]` 블록으로 모든 기능의 `(적용 수 / 기대 수)`를 한눈에 요약하고, `GameAssembly.dll` + `global-metadata.dat` 지문(`savecustomkey/.game-fingerprint`)이 달라지면 게임 업데이트 경고를 출력합니다. Steam ACF의 `buildid`가 고정 빌드(`21205351`)와 다르거나 자동 업데이트가 막혀 있지 않으면 함께 경고하며, 기록 보호(SaveGuard)가 걸리지 않으면 `[Health][CRITICAL]` 오류로 따로 알립니다. 곡 목록에 실제로 들어간 커스텀 곡 수도 `커스텀 곡 주입 (n/전체)`로 함께 표시됩니다.
 
 ### ⏱️ 로그 스로틀링 (Log Throttling)
 * 자주 불리는 후킹 지점의 로그가 쌓이지 않도록, 같은 메서드의 호출 로그를 1초에 최대 3줄까지만 남기며(`InvocationLogMaxPerWindow`), 음원·자켓 서빙 및 대체 해석 경고는 키별 1회(`LogOnce`)만 기록합니다.
