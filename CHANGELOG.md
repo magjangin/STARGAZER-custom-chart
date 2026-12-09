@@ -2,6 +2,15 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.33] - 2026-12-09
+
+### 수정 및 개선 (8차 감사 5회차 — BMS 주입 멤버 타입 변경 내성)
+
+- **BeatInfo 정수 멤버의 숫자형 변환**: BMS 주입은 `BeatInfo.BeatSplit`/`BeatIndex`를 이름으로만 찾는데, 빠른 세터(`CompiledMemberHelper.BuildIntSetter`)는 타입이 정확히 `int`일 때만 만들어졌다. 업데이트로 타입이 `short`/`long`/`float` 등으로 바뀌면 빠른 세터가 없고 리플렉션 폴백 `SetValue(int)`도 축소 변환에서 실패해 마디 박자 정보가 빠질 수 있었다. 이제 숫자 기본형이면 `Expression.Convert`로 맞춰 세터를 만들고, 리플렉션 폴백도 `CoerceIntForMember`로 멤버 타입에 맞춰 값을 바꾼다. 정적 필드·정적 setter는 인스턴스 세터 후보에서 뺀다.
+- 감사 결과(변경 없음): `CompiledMemberHelper`의 나머지 빌더(생성자·객체/실수 세터·게터·인덱서·Add/Clear·단일 인자 메서드)와 주입 메타데이터 캐시는 문제를 찾지 못했다.
+- 문서: `handover/rationale.md`에 숫자형 변환 이유를 적었다.
+- 검증: 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. 게임 타입에 묶인 partial 클래스라 단위 테스트는 추가하지 못했다. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.32] - 2026-12-09
 
 ### 수정 및 개선 (8차 감사 4회차 — 음원 형식 판별)
