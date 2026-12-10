@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace STARGAZER_custom_chart
@@ -180,8 +180,20 @@ namespace STARGAZER_custom_chart
                 return baseName;
             }
 
-            string formattedArgs = string.Join(",", args.Select(FormatShortTypeName));
-            return $"{baseName}<{formattedArgs}>";
+            var sb = new StringBuilder();
+            sb.Append(baseName);
+            sb.Append('<');
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(',');
+                }
+
+                sb.Append(FormatShortTypeName(args[i]));
+            }
+            sb.Append('>');
+            return sb.ToString();
         }
 
         internal static bool MatchesShortTypeName(Type memberType, string expectedTypeShortName, bool matchGenericArgs)
@@ -450,10 +462,28 @@ namespace STARGAZER_custom_chart
 
             if (candidates.Count > 1)
             {
-                MethodInfo[] onOwner = candidates.Where(m => m.DeclaringType == ownerType).ToArray();
-                if (onOwner.Length == 1)
+                MethodInfo? singleOnOwner = null;
+                bool multipleOnOwner = false;
+                for (int i = 0; i < candidates.Count; i++)
                 {
-                    return onOwner[0];
+                    MethodInfo m = candidates[i];
+                    if (m.DeclaringType != ownerType)
+                    {
+                        continue;
+                    }
+
+                    if (singleOnOwner is not null)
+                    {
+                        multipleOnOwner = true;
+                        break;
+                    }
+
+                    singleOnOwner = m;
+                }
+
+                if (!multipleOnOwner && singleOnOwner is not null)
+                {
+                    return singleOnOwner;
                 }
             }
 
@@ -684,7 +714,7 @@ namespace STARGAZER_custom_chart
                 List<MethodInfo>? matches = null;
                 foreach (MethodInfo method in declared)
                 {
-                    if (method.IsAbstract || method.IsGenericMethodDefinition || !methodNames.Contains(method.Name))
+                    if (method.IsAbstract || method.IsGenericMethodDefinition || !ContainsOrdinal(methodNames, method.Name))
                     {
                         continue;
                     }
@@ -721,13 +751,52 @@ namespace STARGAZER_custom_chart
             return (candidates.Count == 1 ? candidates[0] : null, candidates);
         }
 
+        private static bool ContainsOrdinal(IReadOnlyCollection<string> values, string target)
+        {
+            if (values is ICollection<string> collection)
+            {
+                return collection.Contains(target);
+            }
+
+            foreach (string value in values)
+            {
+                if (string.Equals(value, target, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         internal static string DescribeMethod(MethodInfo method)
         {
             ParameterInfo[]? rawParams = SafeGetParameters(method);
-            string parameters = rawParams is null
-                ? "?"
-                : string.Join(", ", rawParams.Select(p => $"{p.ParameterType.Name} {p.Name}"));
-            return $"{method.DeclaringType?.FullName}.{method.Name}({parameters})";
+            var sb = new StringBuilder();
+            sb.Append(method.DeclaringType?.FullName);
+            sb.Append('.');
+            sb.Append(method.Name);
+            sb.Append('(');
+            if (rawParams is null)
+            {
+                sb.Append('?');
+            }
+            else
+            {
+                for (int i = 0; i < rawParams.Length; i++)
+                {
+                    if (i > 0)
+                    {
+                        sb.Append(", ");
+                    }
+
+                    sb.Append(rawParams[i].ParameterType.Name);
+                    sb.Append(' ');
+                    sb.Append(rawParams[i].Name);
+                }
+            }
+            sb.Append(')');
+            return sb.ToString();
         }
 
         internal static (Type? NestedType, bool UsedFallback) ResolveNestedType(
