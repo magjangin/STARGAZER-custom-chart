@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.64] - 2026-12-10
+
+### BMS 템플릿 탐색·컬렉션 열거 IL2CPP 포인터 가드 강화 (12차 감사 5회차 — `HookNoteProbes`)
+- **`HookNoteProbes.ProbeNoteArrayMembers` 생존 가드**: `Pattern`, `Layer`, `Area`, `Note` 템플릿 탐색 전 단계에 `UnwrapAliveIl2Cpp`를 적용해 파괴되거나 널 포인터인 IL2CPP 객체가 템플릿으로 선택되지 않도록 보강했습니다.
+- **`HookNoteProbes.Collection` 가드 및 할당 정리**: `EnumerateCollectionItems` 진입 시 `UnwrapAliveIl2Cpp`를 확인하고, `GetCollectionAccessor`의 `get_Item` 탐색용 `SingleIntParamTypes`를 정적 재사용하도록 정리했습니다.
+
 ## [1.2.63] - 2026-12-10
 
 ### BGM 캐시·IL2CPP 포인터 가드 및 I/O 격리 (12차 감사 4회차 — `CustomBgmSupport`)
