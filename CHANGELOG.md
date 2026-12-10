@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.41] - 2026-12-10
+
+### 성능 및 할당 최적화 (9차 감사 3회차 — 앨범 파일 탐색 LINQ 제거)
+- **`CustomAlbum` 파일 탐색 LINQ·중간 리스트 제거**: `ResolveBmsPaths`와 `ResolveInfoPath`에서 `.Where(...).ToList()` 중간 리스트 생성을 단일 `for` 루프와 카운터 기반으로 바꿔 앨범 스캔 시 할당을 줄였습니다.
+- 검증: Release 빌드·단위 테스트 268건 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.40] - 2026-12-10
 
 ### 성능 및 할당 최적화 (9차 감사 2회차 — Health·BMS 주입 LINQ 정렬 제거)

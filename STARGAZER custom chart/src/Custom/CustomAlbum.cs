@@ -247,19 +247,16 @@ namespace STARGAZER_custom_chart
 
         private void ResolveBmsPaths(string[] sortedFiles)
         {
-            var bmsFiles = sortedFiles
-                .Where(f => string.Equals(Path.GetExtension(f), ".bms", StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-            if (bmsFiles.Count == 0)
-            {
-                return;
-            }
-
             var generalBms = new List<string>();
             var levelCandidates = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-            foreach (string file in bmsFiles)
+            for (int i = 0; i < sortedFiles.Length; i++)
             {
+                string file = sortedFiles[i];
+                if (!string.Equals(Path.GetExtension(file), ".bms", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 string stem = Path.GetFileNameWithoutExtension(file);
                 string? matchedLevel = MatchLevelFromStem(stem);
                 if (matchedLevel is not null)
@@ -333,22 +330,31 @@ namespace STARGAZER_custom_chart
                 return explicitInfo;
             }
 
-            var txtCandidates = sortedFiles
-                .Where(f => string.Equals(Path.GetExtension(f), ".txt", StringComparison.OrdinalIgnoreCase)
-                    && !NonInfoTxtNames.Contains(Path.GetFileName(f)))
-                .ToList();
+            string? firstTxt = null;
+            int txtCount = 0;
+            for (int i = 0; i < sortedFiles.Length; i++)
+            {
+                string f = sortedFiles[i];
+                if (!string.Equals(Path.GetExtension(f), ".txt", StringComparison.OrdinalIgnoreCase)
+                    || NonInfoTxtNames.Contains(Path.GetFileName(f)))
+                {
+                    continue;
+                }
+                firstTxt ??= f;
+                txtCount++;
+            }
 
-            if (txtCandidates.Count == 0)
+            if (firstTxt is null)
             {
                 return null;
             }
 
-            if (txtCandidates.Count > 1)
+            if (txtCount > 1)
             {
-                _warnings.Add($"info.txt 없이 .txt 파일이 {txtCandidates.Count}개 있어 '{Path.GetFileName(txtCandidates[0])}' 를 사용합니다.");
+                _warnings.Add($"info.txt 없이 .txt 파일이 {txtCount}개 있어 '{Path.GetFileName(firstTxt)}' 를 사용합니다.");
             }
 
-            return txtCandidates[0];
+            return firstTxt;
         }
 
         private static string? FindFirstCandidate(Dictionary<string, string> byName, string[] candidates)
