@@ -33,8 +33,8 @@ namespace STARGAZER_custom_chart
         private static readonly string[] LevelSelectorLevelsNames = { "levels", "Levels", "_levels", "levelItems", "LevelItems" };
         private static readonly string[] SelectionLevelItemNames = { "item", "Item", "_item", "levelItem", "LevelItem" };
         private static readonly string[] PlayCurrentLevelTextNames = { "levelText", "LevelText" };
-        private static readonly string[] ResultPlayDataNames = { "PlayData", "playData" };
-        private static readonly string[] ResultPlayTrackNames = { "PlayTrack", "playTrack" };
+        private static readonly string[] ResultPlayDataNames = { "PlayData", "playData", "Args", "args" };
+        private static readonly string[] ResultPlayTrackNames = { "PlayTrack", "playTrack", "TrackData", "trackData" };
         private static readonly string[] ResultPlayLevelNames = { "PlayLevel", "playLevel" };
         private static readonly Type[] SingleStringParamTypes = { typeof(string) };
 
@@ -74,10 +74,12 @@ namespace STARGAZER_custom_chart
         {
             try
             {
-                if (levelSelector is null)
+                object? aliveSelector = UnwrapAliveIl2Cpp(levelSelector);
+                if (aliveSelector is null)
                 {
                     return;
                 }
+                levelSelector = aliveSelector;
 
                 CustomTrackInfo? info = LevelSelectorAlbum?.Info;
                 if (info is null || info.Levels.Count == 0)
@@ -160,6 +162,13 @@ namespace STARGAZER_custom_chart
         {
             try
             {
+                object? aliveViewer = UnwrapAliveIl2Cpp(viewer);
+                if (aliveViewer is null)
+                {
+                    return;
+                }
+                viewer = aliveViewer;
+
                 object? currentTrack = TryGetMemberByType(viewer, "ITrackData", FocusedCurrentTrackNames);
                 CustomAlbum? album = currentTrack is not null ? TryGetAlbumForTrack(currentTrack) : null;
 
@@ -362,10 +371,12 @@ namespace STARGAZER_custom_chart
         {
             try
             {
-                if (viewer is null || CurrentPlayAlbum is null || CustomChartPlayLevelKey is null)
+                object? aliveViewer = UnwrapAliveIl2Cpp(viewer);
+                if (aliveViewer is null || CurrentPlayAlbum is null || CustomChartPlayLevelKey is null)
                 {
                     return;
                 }
+                viewer = aliveViewer;
 
                 CustomTrackInfo? info = CurrentPlayAlbum.Info;
                 // 곡 선택·결과 화면과 같은 해석기를 거쳐 공백·숫자형 enum 문자열 같은 쓸 수 없는 키를 거른다.
@@ -460,11 +471,13 @@ namespace STARGAZER_custom_chart
         {
             try
             {
+                object? aliveInstance = UnwrapAliveIl2Cpp(instance);
                 object? resultData = UnwrapAliveIl2Cpp(args.Length > 0 ? args[0] : null);
-                if (instance is null || resultData is null)
+                if (aliveInstance is null || resultData is null)
                 {
                     return;
                 }
+                instance = aliveInstance;
 
                 object? playData = UnwrapAliveIl2Cpp(TryGetMemberByType(resultData, "TravelArgs", ResultPlayDataNames));
                 object? playTrack = UnwrapAliveIl2Cpp(playData is null ? null : TryGetMemberByType(playData, "ITrackData", ResultPlayTrackNames));
