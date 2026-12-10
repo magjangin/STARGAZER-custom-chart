@@ -171,7 +171,11 @@ namespace STARGAZER_custom_chart
 
             if (CustomJacketCache.TryGetValue(fullPath, out JacketCacheEntry? cached))
             {
-                if (cached.Sprite != null && cached.Texture != null && cached.LastWriteUtc == lastWriteUtc)
+                if (cached.Sprite != null
+                    && cached.Sprite.Pointer != IntPtr.Zero
+                    && cached.Texture != null
+                    && cached.Texture.Pointer != IntPtr.Zero
+                    && cached.LastWriteUtc == lastWriteUtc)
                 {
                     cached.LastAccessSeq = ++_jacketAccessSeq;
                     return cached.Sprite;
@@ -225,14 +229,8 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                if (sprite != null)
-                {
-                    UnityEngine.Object.Destroy(sprite);
-                }
-                if (texture != null)
-                {
-                    UnityEngine.Object.Destroy(texture);
-                }
+                SafeDestroyUnityObject(sprite);
+                SafeDestroyUnityObject(texture);
                 // 파일 잠금 등 일시적인 I/O 오류는 실패 캐시에 영구 고착시키지 않는다.
                 if (ex is not IOException && ex is not UnauthorizedAccessException)
                 {
@@ -240,6 +238,22 @@ namespace STARGAZER_custom_chart
                 }
                 MelonLogger.Warning($"[CustomJacket] 로드 실패: {fullPath}: {ex.Message}");
                 return null;
+            }
+        }
+
+        private static void SafeDestroyUnityObject(UnityEngine.Object? obj)
+        {
+            if (obj == null || obj.Pointer == IntPtr.Zero)
+            {
+                return;
+            }
+
+            try
+            {
+                UnityEngine.Object.Destroy(obj);
+            }
+            catch
+            {
             }
         }
 

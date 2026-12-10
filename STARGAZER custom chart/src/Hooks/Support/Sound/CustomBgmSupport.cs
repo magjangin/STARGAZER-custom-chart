@@ -64,7 +64,9 @@ namespace STARGAZER_custom_chart
 
         private static void EvictBgmCacheEntry(string fullPath)
         {
-            if (CustomBgmClipCache.Remove(fullPath, out BgmCacheEntry? entry) && entry.Clip != null)
+            if (CustomBgmClipCache.Remove(fullPath, out BgmCacheEntry? entry)
+                && entry.Clip != null
+                && entry.Clip.Pointer != IntPtr.Zero)
             {
                 try
                 {
@@ -311,7 +313,7 @@ namespace STARGAZER_custom_chart
 
             if (CustomBgmClipCache.TryGetValue(fullPath, out BgmCacheEntry? cached))
             {
-                if (cached.Clip != null && cached.LastWriteUtc == lastWriteUtc)
+                if (cached.Clip != null && cached.Clip.Pointer != IntPtr.Zero && cached.LastWriteUtc == lastWriteUtc)
                 {
                     cached.LastAccessSeq = ++_bgmAccessSeq;
                     readyClip = cached.Clip;
