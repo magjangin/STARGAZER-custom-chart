@@ -42,6 +42,8 @@ namespace STARGAZER_custom_chart
             public Action<object>? FastClear { get; }
         }
 
+        private static readonly Type[] SingleIntParamTypes = { typeof(int) };
+
         private static readonly ConcurrentDictionary<Type, CollectionAccessor> CollectionAccessorCache =
             new ConcurrentDictionary<Type, CollectionAccessor>();
 
@@ -78,7 +80,7 @@ namespace STARGAZER_custom_chart
             MethodInfo? getItemMethod = null;
             try
             {
-                getItemMethod = type.GetMethod("get_Item", InstanceMemberFlags, null, new[] { typeof(int) }, null);
+                getItemMethod = type.GetMethod("get_Item", InstanceMemberFlags, null, SingleIntParamTypes, null);
             }
             catch
             {
@@ -145,10 +147,12 @@ namespace STARGAZER_custom_chart
 
         private static IEnumerable<object?> EnumerateCollectionItems(object collectionValue, int maxCount)
         {
-            if (maxCount <= 0)
+            object? aliveCollection = UnwrapAliveIl2Cpp(collectionValue);
+            if (aliveCollection is null || maxCount <= 0)
             {
                 yield break;
             }
+            collectionValue = aliveCollection;
 
             if (collectionValue is System.Collections.IEnumerable enumerable)
             {
