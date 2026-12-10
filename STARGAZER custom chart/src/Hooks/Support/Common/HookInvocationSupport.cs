@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using System.Text;
 using MelonLoader;
@@ -57,18 +56,27 @@ namespace STARGAZER_custom_chart
         // 표를 고치다 한쪽만 바꾸면 훅은 걸리는데 핸들러가 안 도는 "조용한 고장"이 생기므로 로그로 드러낸다.
         private static void ValidateInvocationHookTable()
         {
-            var handlers = HookKindsByLogicalName.ToDictionary(
-                pair => pair.Key,
-                pair => PrefixHookKinds.Contains(pair.Value),
-                StringComparer.Ordinal);
+            var handlers = new Dictionary<string, bool>(HookKindsByLogicalName.Count, StringComparer.Ordinal);
+            foreach (KeyValuePair<string, HookKind> pair in HookKindsByLogicalName)
+            {
+                handlers[pair.Key] = PrefixHookKinds.Contains(pair.Value);
+            }
+
+            var specEntries = new List<(string LogicalName, bool IsPrefix)>(InvocationPatchSpecs.Length);
+            for (int i = 0; i < InvocationPatchSpecs.Length; i++)
+            {
+                PatchSpec spec = InvocationPatchSpecs[i];
+                specEntries.Add((spec.LogicalName, spec.Phase == HookPhase.Prefix));
+            }
+
             List<string> problems = PatchResolutionLogic.FindDispatchTableMismatches(
-                InvocationPatchSpecs.Select(spec => (spec.LogicalName, spec.Phase == HookPhase.Prefix)),
+                specEntries,
                 handlers,
                 FocusedHarmonyInvocationMethods);
 
-            foreach (string problem in problems)
+            for (int i = 0; i < problems.Count; i++)
             {
-                MelonLogger.Error($"[HookPatch][table] {problem}");
+                MelonLogger.Error($"[HookPatch][table] {problems[i]}");
             }
         }
 
@@ -203,6 +211,11 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
+            if (playerBaseInstance is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase il2cpp && il2cpp.Pointer == IntPtr.Zero)
+            {
+                return;
+            }
+
             try
             {
                 Type type = playerBaseInstance.GetType();
@@ -216,8 +229,17 @@ namespace STARGAZER_custom_chart
                     }
                     catch (AmbiguousMatchException)
                     {
-                        prop = PatchResolutionLogic.SafeGetProperties(type, Flags)
-                            .FirstOrDefault(p => string.Equals(p.Name, "IsAutoPlay", StringComparison.Ordinal) || string.Equals(p.Name, "AutoPlay", StringComparison.Ordinal));
+                        PropertyInfo[] props = PatchResolutionLogic.SafeGetProperties(type, Flags);
+                        for (int i = 0; i < props.Length; i++)
+                        {
+                            PropertyInfo candidateProp = props[i];
+                            if (string.Equals(candidateProp.Name, "IsAutoPlay", StringComparison.Ordinal)
+                                || string.Equals(candidateProp.Name, "AutoPlay", StringComparison.Ordinal))
+                            {
+                                prop = candidateProp;
+                                break;
+                            }
+                        }
                     }
                     _autoPlayProp = (prop is not null && prop.CanWrite && prop.PropertyType == typeof(bool)) ? prop : null;
 
@@ -234,14 +256,24 @@ namespace STARGAZER_custom_chart
                     }
                     _autoPlayField = field;
 
-                    _autoPlaySetter = (_autoPlayProp is null && _autoPlayField is null)
-                        ? PatchResolutionLogic.SafeGetMethods(type, Flags)
-                            .FirstOrDefault(m =>
-                                (string.Equals(m.Name, "set_IsAutoPlay", StringComparison.Ordinal)
+                    MethodInfo? setter = null;
+                    if (_autoPlayProp is null && _autoPlayField is null)
+                    {
+                        MethodInfo[] methods = PatchResolutionLogic.SafeGetMethods(type, Flags);
+                        for (int i = 0; i < methods.Length; i++)
+                        {
+                            MethodInfo m = methods[i];
+                            if ((string.Equals(m.Name, "set_IsAutoPlay", StringComparison.Ordinal)
                                     || string.Equals(m.Name, "SetAutoPlay", StringComparison.Ordinal))
                                 && PatchResolutionLogic.SafeGetParameters(m) is { Length: 1 } p
                                 && p[0].ParameterType == typeof(bool))
-                        : null;
+                            {
+                                setter = m;
+                                break;
+                            }
+                        }
+                    }
+                    _autoPlaySetter = setter;
 
                     _autoPlayOwnerType = type;
                 }
@@ -316,7 +348,18 @@ namespace STARGAZER_custom_chart
             builder.Append(" instance=");
             builder.Append(instance is null ? "<static>" : instance.GetType().FullName ?? instance.GetType().Name);
             builder.Append(" args=[");
-            builder.Append(string.Join(", ", args.Select((arg, index) => $"arg{index}={FormatInvocationValue(arg)}")));
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (i > 0)
+                {
+                    builder.Append(", ");
+                }
+
+                builder.Append("arg");
+                builder.Append(i);
+                builder.Append('=');
+                builder.Append(FormatInvocationValue(args[i]));
+            }
             builder.Append(']');
             return builder.ToString();
         }
@@ -412,14 +455,10 @@ namespace STARGAZER_custom_chart
             // 업데이트로 onCompleted 이름이 바뀐 경우 타입(Action<Pattern>)으로 유일 멤버를 찾는다.
             if (prop is null && field is null)
             {
-                var matchingProps = PatchResolutionLogic.SafeGetProperties(loaderType, Flags)
-                    .Where(p => p.CanRead && p.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(p) is { Length: 0 } && !IsCompilerBackingMember(p.Name)
-                        && IsPatternActionType(p.PropertyType))
-                    .ToArray();
-
-                if (matchingProps.Length == 1)
+                PropertyInfo? singleProp = FindSinglePatternActionProperty(loaderType, Flags);
+                if (singleProp is not null)
                 {
-                    prop = matchingProps[0];
+                    prop = singleProp;
                     if (LogOnce($"dualwrapper.resolve.{loaderType.FullName}"))
                     {
                         MelonLogger.Warning($"[HookPatch][resolve] {loaderType.FullName}.onCompleted 대신 타입 일치 프로퍼티 '{prop.Name}' 로 연결합니다.");
@@ -427,13 +466,10 @@ namespace STARGAZER_custom_chart
                 }
                 else
                 {
-                    var matchingFields = PatchResolutionLogic.SafeGetFields(loaderType, Flags)
-                        .Where(f => !f.IsInitOnly && !IsCompilerBackingMember(f.Name)
-                            && IsPatternActionType(f.FieldType))
-                        .ToArray();
-                    if (matchingFields.Length == 1)
+                    FieldInfo? singleField = FindSinglePatternActionField(loaderType, Flags);
+                    if (singleField is not null)
                     {
-                        field = matchingFields[0];
+                        field = singleField;
                         if (LogOnce($"dualwrapper.resolve.{loaderType.FullName}"))
                         {
                             MelonLogger.Warning($"[HookPatch][resolve] {loaderType.FullName}.onCompleted 대신 타입 일치 필드 '{field.Name}' 로 연결합니다.");
@@ -445,6 +481,53 @@ namespace STARGAZER_custom_chart
             _patternLoaderOnCompletedProperty = prop;
             _patternLoaderOnCompletedField = field;
             _patternLoaderOnCompletedOwner = loaderType;
+        }
+
+        private static PropertyInfo? FindSinglePatternActionProperty(Type loaderType, BindingFlags flags)
+        {
+            PropertyInfo[] props = PatchResolutionLogic.SafeGetProperties(loaderType, flags);
+            PropertyInfo? single = null;
+            for (int i = 0; i < props.Length; i++)
+            {
+                PropertyInfo p = props[i];
+                if (!p.CanRead || !p.CanWrite || PatchResolutionLogic.SafeGetIndexParameters(p) is not { Length: 0 }
+                    || IsCompilerBackingMember(p.Name) || !IsPatternActionType(p.PropertyType))
+                {
+                    continue;
+                }
+
+                if (single is not null)
+                {
+                    return null;
+                }
+
+                single = p;
+            }
+
+            return single;
+        }
+
+        private static FieldInfo? FindSinglePatternActionField(Type loaderType, BindingFlags flags)
+        {
+            FieldInfo[] fields = PatchResolutionLogic.SafeGetFields(loaderType, flags);
+            FieldInfo? single = null;
+            for (int i = 0; i < fields.Length; i++)
+            {
+                FieldInfo f = fields[i];
+                if (f.IsInitOnly || IsCompilerBackingMember(f.Name) || !IsPatternActionType(f.FieldType))
+                {
+                    continue;
+                }
+
+                if (single is not null)
+                {
+                    return null;
+                }
+
+                single = f;
+            }
+
+            return single;
         }
 
         public const string BmsInjectPathFeature = "BMS 채보 주입 경로";
