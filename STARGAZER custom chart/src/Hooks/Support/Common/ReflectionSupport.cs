@@ -180,6 +180,11 @@ namespace STARGAZER_custom_chart
                 return null;
             }
 
+            if (value is UnityEngine.Object unityObj && unityObj == null)
+            {
+                return null;
+            }
+
             return value;
         }
 
@@ -223,14 +228,22 @@ namespace STARGAZER_custom_chart
             return resolved;
         }
 
-        private static PropertyInfo? ResolveReadableProperty(Type type, string memberName)
+        private static PropertyInfo? ResolveReadableProperty(Type type, string memberName) =>
+            ResolveIndexlessProperty(type, memberName, requireWritable: false);
+
+        private static PropertyInfo? ResolveWritableProperty(Type type, string memberName) =>
+            ResolveIndexlessProperty(type, memberName, requireWritable: true);
+
+        private static PropertyInfo? ResolveIndexlessProperty(Type type, string memberName, bool requireWritable)
         {
             for (Type? cur = type; cur is not null; cur = cur.BaseType)
             {
                 try
                 {
                     PropertyInfo? found = cur.GetProperty(memberName, InstanceMemberFlags | BindingFlags.DeclaredOnly);
-                    if (found is not null && found.CanRead && PatchResolutionLogic.SafeGetIndexParameters(found) is { Length: 0 })
+                    if (found is not null
+                        && (requireWritable ? found.CanWrite : found.CanRead)
+                        && PatchResolutionLogic.SafeGetIndexParameters(found) is { Length: 0 })
                     {
                         return found;
                     }
@@ -240,39 +253,7 @@ namespace STARGAZER_custom_chart
                     foreach (PropertyInfo candidate in PatchResolutionLogic.SafeGetProperties(cur, InstanceMemberFlags | BindingFlags.DeclaredOnly))
                     {
                         if (string.Equals(candidate.Name, memberName, StringComparison.Ordinal)
-                            && candidate.CanRead
-                            && PatchResolutionLogic.SafeGetIndexParameters(candidate) is { Length: 0 })
-                        {
-                            return candidate;
-                        }
-                    }
-                }
-                catch
-                {
-                }
-            }
-
-            return null;
-        }
-
-        private static PropertyInfo? ResolveWritableProperty(Type type, string memberName)
-        {
-            for (Type? cur = type; cur is not null; cur = cur.BaseType)
-            {
-                try
-                {
-                    PropertyInfo? found = cur.GetProperty(memberName, InstanceMemberFlags | BindingFlags.DeclaredOnly);
-                    if (found is not null && found.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(found) is { Length: 0 })
-                    {
-                        return found;
-                    }
-                }
-                catch (AmbiguousMatchException)
-                {
-                    foreach (PropertyInfo candidate in PatchResolutionLogic.SafeGetProperties(cur, InstanceMemberFlags | BindingFlags.DeclaredOnly))
-                    {
-                        if (string.Equals(candidate.Name, memberName, StringComparison.Ordinal)
-                            && candidate.CanWrite
+                            && (requireWritable ? candidate.CanWrite : candidate.CanRead)
                             && PatchResolutionLogic.SafeGetIndexParameters(candidate) is { Length: 0 })
                         {
                             return candidate;
