@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.67] - 2026-12-10
+
+### 트랙 선택·메타데이터 IL2CPP 포인터 가드 보강 (12차 감사 8회차 — `TrackSelectorHookSupport`·`TrackSelectorReflectionSupport`)
+- **`TrackSelectorHookSupport.HandleTrackSelectorSetTracks` 생존 가드**: `tracks` 컬렉션 및 순회 항목(`item`)에 `UnwrapAliveIl2Cpp`를 적용해 파괴된 IL2CPP 래퍼가 주입·비커스텀 목록에 섞이지 않도록 보강했습니다.
+- **`TrackSelectorReflectionSupport` 포인터 가드**: `CreateClonedArtistInfosDictionary`의 `src.Pointer != IntPtr.Zero` 검사 및 `GetTrackMetaDataObject`의 `UnwrapAliveIl2Cpp` 가드를 추가했습니다.
+
 ## [1.2.66] - 2026-12-10
 
 ### 콜백·제네릭 메서드 패치 방어 보강 (12차 감사 7회차 — `ReflectionSupport.Instantiation`·`PatchTargetSupport`)
