@@ -210,22 +210,30 @@ namespace STARGAZER_custom_chart
                 // ELockType 같은 고유 enum 반환 타입이면 이름이 완전히 바뀌어도 유일한 인자 0개 getter로 폴백한다.
                 if (getter == null && expectedReturnType.IsEnum)
                 {
-                    var enumGetters = new List<MethodInfo>();
+                    MethodInfo? singleEnumGetter = null;
+                    bool multipleEnumGetters = false;
                     foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(targetType, Flags))
                     {
                         if (candidate.DeclaringType == targetType
                             && !candidate.IsAbstract
+                            && !candidate.IsGenericMethodDefinition
                             && candidate.Name.StartsWith("get_", StringComparison.Ordinal)
                             && PatchResolutionLogic.SafeGetParameterCount(candidate) == 0
                             && candidate.ReturnType == expectedReturnType)
                         {
-                            enumGetters.Add(candidate);
+                            if (singleEnumGetter is not null)
+                            {
+                                multipleEnumGetters = true;
+                                break;
+                            }
+
+                            singleEnumGetter = candidate;
                         }
                     }
 
-                    if (enumGetters.Count == 1)
+                    if (!multipleEnumGetters && singleEnumGetter is not null)
                     {
-                        getter = enumGetters[0];
+                        getter = singleEnumGetter;
                         if (_warned.Add($"resolve.enum.{key}.{getter.Name}"))
                         {
                             MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 반환 타입({expectedReturnType.Name}) 유일 getter '{getter.Name}' 으로 연결합니다.");
@@ -233,26 +241,7 @@ namespace STARGAZER_custom_chart
                     }
                 }
 
-                if (getter != null)
-                {
-                    MethodInfo? prefix = typeof(TrackUnlockAllPatch).GetMethod(prefixMethodName, BindingFlags.Static | BindingFlags.NonPublic);
-                    if (prefix == null)
-                    {
-                        if (_warned.Add($"prefix.{prefixMethodName}"))
-                        {
-                            MelonLogger.Warning($"[UnlockAllPatch] 내부 프리픽스 {prefixMethodName} 을(를) 찾지 못했습니다.");
-                        }
-                        return;
-                    }
-
-                    harmony.Patch(getter, prefix: new HarmonyMethod(prefix));
-                    _patched.Add(key);
-                    MelonLogger.Msg($"[UnlockAllPatch] ✓ {key} 패치 성공");
-                }
-                else if (_warned.Add(key))
-                {
-                    MelonLogger.Warning($"[UnlockAllPatch] {key} 메서드를 찾을 수 없습니다.");
-                }
+                ApplyPrefixPatch(harmony, getter, key, prefixMethodName);
             }
             catch (Exception ex)
             {
@@ -284,6 +273,7 @@ namespace STARGAZER_custom_chart
             foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(targetType, flags))
             {
                 if (!candidate.IsAbstract
+                    && !candidate.IsGenericMethodDefinition
                     && string.Equals(candidate.Name, getterName, StringComparison.Ordinal)
                     && PatchResolutionLogic.SafeGetParameterCount(candidate) == 0
                     && candidate.ReturnType == expectedReturnType)
@@ -342,26 +332,7 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                if (method != null)
-                {
-                    MethodInfo? prefix = typeof(TrackUnlockAllPatch).GetMethod(prefixMethodName, BindingFlags.Static | BindingFlags.NonPublic);
-                    if (prefix == null)
-                    {
-                        if (_warned.Add($"prefix.{prefixMethodName}"))
-                        {
-                            MelonLogger.Warning($"[UnlockAllPatch] 내부 프리픽스 {prefixMethodName} 을(를) 찾지 못했습니다.");
-                        }
-                        return;
-                    }
-
-                    harmony.Patch(method, prefix: new HarmonyMethod(prefix));
-                    _patched.Add(key);
-                    MelonLogger.Msg($"[UnlockAllPatch] ✓ {key} 패치 성공");
-                }
-                else if (_warned.Add(key))
-                {
-                    MelonLogger.Warning($"[UnlockAllPatch] {key} 메서드를 찾을 수 없습니다.");
-                }
+                ApplyPrefixPatch(harmony, method, key, prefixMethodName);
             }
             catch (Exception ex)
             {
@@ -370,6 +341,32 @@ namespace STARGAZER_custom_chart
                     MelonLogger.Warning($"[UnlockAllPatch] {key} 패치 중 예외: {ex.GetType().Name}: {ex.Message}");
                 }
             }
+        }
+
+        private static void ApplyPrefixPatch(HarmonyLib.Harmony harmony, MethodInfo? method, string key, string prefixMethodName)
+        {
+            if (method is null)
+            {
+                if (_warned.Add(key))
+                {
+                    MelonLogger.Warning($"[UnlockAllPatch] {key} 메서드를 찾을 수 없습니다.");
+                }
+                return;
+            }
+
+            MethodInfo? prefix = typeof(TrackUnlockAllPatch).GetMethod(prefixMethodName, BindingFlags.Static | BindingFlags.NonPublic);
+            if (prefix is null)
+            {
+                if (_warned.Add($"prefix.{prefixMethodName}"))
+                {
+                    MelonLogger.Warning($"[UnlockAllPatch] 내부 프리픽스 {prefixMethodName} 을(를) 찾지 못했습니다.");
+                }
+                return;
+            }
+
+            harmony.Patch(method, prefix: new HarmonyMethod(prefix));
+            _patched.Add(key);
+            MelonLogger.Msg($"[UnlockAllPatch] ✓ {key} 패치 성공");
         }
 
         private static bool Get_IsUnlocked_Prefix(ref bool __result)
