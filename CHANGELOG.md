@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.53] - 2026-12-10
+
+### 안정성 및 리소스 관리 (11차 감사 9회차 — BGM·자켓 Unity/IL2CPP 생존 가드)
+- **`CustomBgmSupport` 포인터 생존 검사**: `StartCustomAudioClipLoad` 캐시 적중 및 `EvictBgmCacheEntry` 파기 시 `AudioClip.Pointer != IntPtr.Zero` 검사를 추가해 네이티브 해제된 클립 재사용·이중 해제를 방지했습니다.
+- **`CustomJacketSupport` 포인터 생존·안전 파기 가드**: `CustomJacketCache` 적중 시 `Sprite`/`Texture2D`의 `Pointer != IntPtr.Zero` 검사를 추가하고, 로드 실패 `catch` 정리 경로에 `SafeDestroyUnityObject` 예외 방어를 적용했습니다.
+- 검증: Release 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.52] - 2026-12-10
 
 ### 성능 및 할당 최적화 (11차 감사 8회차 — `BmsChart` 파서 LINQ 제거·사전 용량 예약)
