@@ -13,10 +13,12 @@ namespace STARGAZER_custom_chart
         {
             try
             {
-                if (instance is null || !IsCustomChartPlayActive || CurrentPlayAlbum is null)
+                object? aliveInstance = UnwrapAliveIl2Cpp(instance);
+                if (aliveInstance is null || !IsCustomChartPlayActive || CurrentPlayAlbum is null)
                 {
                     return;
                 }
+                instance = aliveInstance;
 
                 // 1차(람다 Postfix)와 2차(onCompleted 래퍼)가 둘 다 살아 있으면 같은 Pattern이 두 번 들어온다.
                 // 관리 래퍼 객체는 호출마다 새로 만들어질 수 있어 ReferenceEquals가 아니라 IL2CPP 네이티브 포인터로 비교한다.
@@ -45,14 +47,15 @@ namespace STARGAZER_custom_chart
                 object? templateNote = null;
                 var allLayerAreas = new List<object>();
 
-                foreach (object? layer in EnumerateCollectionItems(layersValue, 12))
+                foreach (object? rawLayer in EnumerateCollectionItems(layersValue, 12))
                 {
+                    object? layer = UnwrapAliveIl2Cpp(rawLayer);
                     if (layer is null)
                     {
                         continue;
                     }
 
-                    object? areasValue = TryGetMemberByType(layer, "List<Area>", LayerAreasCandidateNames);
+                    object? areasValue = UnwrapAliveIl2Cpp(TryGetMemberByType(layer, "List<Area>", LayerAreasCandidateNames));
                     if (areasValue is null)
                     {
                         continue;
@@ -64,21 +67,23 @@ namespace STARGAZER_custom_chart
                         continue;
                     }
 
-                    foreach (object? area in EnumerateCollectionItems(areasValue, 128))
+                    foreach (object? rawArea in EnumerateCollectionItems(areasValue, 128))
                     {
+                        object? area = UnwrapAliveIl2Cpp(rawArea);
                         if (area is null)
                         {
                             continue;
                         }
 
-                        object? notesValue = TryGetMemberByType(area, "List<Note>", AreaNotesCandidateNames);
+                        object? notesValue = UnwrapAliveIl2Cpp(TryGetMemberByType(area, "List<Note>", AreaNotesCandidateNames));
                         if (notesValue is null)
                         {
                             continue;
                         }
 
-                        foreach (object? note in EnumerateCollectionItems(notesValue, 8))
+                        foreach (object? rawNote in EnumerateCollectionItems(notesValue, 8))
                         {
+                            object? note = UnwrapAliveIl2Cpp(rawNote);
                             if (note is not null)
                             {
                                 firstLayer = layer;
