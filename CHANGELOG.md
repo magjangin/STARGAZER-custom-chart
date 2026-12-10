@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.46] - 2026-12-10
+
+### 안정성 및 할당 최적화 (11차 감사 2회차 — `FocusedTrackViewerProbe` LINQ 제거·Unity 생존 검사)
+- **`FocusedTrackViewerProbe` LINQ 제거**: `TryApplyFocusedTrackViewerPatches`와 `FindAlternateMatchesInPriorityOrder`의 `.Where(...).ToArray()`를 직접 루프 기반 헬퍼(`FilterFocusedTrackViewerMethods`, `FilterMethodsByName`)로 대체해 불필요한 중간 배열 할당을 줄였습니다.
+- **파괴된 Unity/IL2CPP 인스턴스 가드**: `FocusedTrackViewerPostfix` 진입 시 `Il2CppObjectBase.Pointer == IntPtr.Zero` 및 `UnityEngine.Object == null` 검사를 추가해 파괴된 뷰어 인스턴스 접근을 차단했습니다.
+- 검증: Release 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.45] - 2026-12-10
 
 ### 성능 및 할당 최적화 (11차 감사 1회차 — `PatchTargetSupport` LINQ 제거)

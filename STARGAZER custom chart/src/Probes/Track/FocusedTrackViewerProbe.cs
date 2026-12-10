@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using MelonLoader;
@@ -70,26 +69,20 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                MethodInfo[] declaredMethods = PatchResolutionLogic.SafeGetMethods(type, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                    .Where(m => !m.IsGenericMethod
-                        && !m.IsAbstract
-                        && m.DeclaringType != typeof(object)
-                        && !IsBaseUnityOrIl2CppType(m.DeclaringType))
-                    .ToArray();
+                List<MethodInfo> declaredMethods = FilterFocusedTrackViewerMethods(
+                    PatchResolutionLogic.SafeGetMethods(type, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic));
 
                 int newlyPatched = 0;
                 var postfixHarmony = new HarmonyMethod(FocusedTrackViewerPostfixMethod);
 
                 foreach (string expectedRole in FocusedTrackViewerHookMethodNames)
                 {
-                    MethodInfo[] exactMatches = declaredMethods
-                        .Where(m => string.Equals(m.Name, expectedRole, StringComparison.Ordinal))
-                        .ToArray();
-                    MethodInfo[] roleMatches = exactMatches.Length > 0
+                    List<MethodInfo> exactMatches = FilterMethodsByName(declaredMethods, expectedRole);
+                    List<MethodInfo> roleMatches = exactMatches.Count > 0
                         ? exactMatches
                         : FindAlternateMatchesInPriorityOrder(declaredMethods, expectedRole);
 
-                    if (roleMatches.Length == 0)
+                    if (roleMatches.Count == 0)
                     {
                         if (LogOnce($"FocusedTrackViewerProbe.Missing.{expectedRole}"))
                         {
@@ -100,8 +93,9 @@ namespace STARGAZER_custom_chart
 
                     bool roleAllowsSameFrameSkip = expectedRole is "FetchJacketImage" or "LoadPreviewBGM";
 
-                    foreach (MethodInfo method in roleMatches)
+                    for (int i = 0; i < roleMatches.Count; i++)
                     {
+                        MethodInfo method = roleMatches[i];
                         (Module Module, int Token)? tokenKey = TryGetMethodTokenKey(method);
                         if (PatchedFocusedTrackViewerMethods.Contains(method)
                             || (tokenKey is { } tk && PatchedFocusedTrackViewerTokenKeys.Contains(tk)))
@@ -172,28 +166,68 @@ namespace STARGAZER_custom_chart
             return ns is not null && ns.StartsWith("UnityEngine", StringComparison.Ordinal);
         }
 
-        private static MethodInfo[] FindAlternateMatchesInPriorityOrder(MethodInfo[] declaredMethods, string expected)
+        private static List<MethodInfo> FilterFocusedTrackViewerMethods(MethodInfo[] rawMethods)
+        {
+            var result = new List<MethodInfo>(rawMethods.Length);
+            for (int i = 0; i < rawMethods.Length; i++)
+            {
+                MethodInfo m = rawMethods[i];
+                if (!m.IsGenericMethod
+                    && !m.IsAbstract
+                    && m.DeclaringType != typeof(object)
+                    && !IsBaseUnityOrIl2CppType(m.DeclaringType))
+                {
+                    result.Add(m);
+                }
+            }
+
+            return result;
+        }
+
+        private static List<MethodInfo> FilterMethodsByName(List<MethodInfo> methods, string methodName)
+        {
+            var result = new List<MethodInfo>();
+            for (int i = 0; i < methods.Count; i++)
+            {
+                if (string.Equals(methods[i].Name, methodName, StringComparison.Ordinal))
+                {
+                    result.Add(methods[i]);
+                }
+            }
+
+            return result;
+        }
+
+        private static List<MethodInfo> FindAlternateMatchesInPriorityOrder(List<MethodInfo> declaredMethods, string expected)
         {
             if (FocusedTrackViewerAlternateNames.TryGetValue(expected, out string[]? alternates))
             {
-                foreach (string alternate in alternates)
+                for (int i = 0; i < alternates.Length; i++)
                 {
-                    MethodInfo[] hits = declaredMethods
-                        .Where(m => string.Equals(m.Name, alternate, StringComparison.Ordinal))
-                        .ToArray();
-                    if (hits.Length > 0)
+                    List<MethodInfo> hits = FilterMethodsByName(declaredMethods, alternates[i]);
+                    if (hits.Count > 0)
                     {
                         return hits;
                     }
                 }
             }
 
-            return Array.Empty<MethodInfo>();
+            return new List<MethodInfo>(0);
         }
 
         private static void FocusedTrackViewerPostfix(MethodBase? __originalMethod, object? __instance)
         {
             if (_isProbingFocusedTrackViewer || __instance is null)
+            {
+                return;
+            }
+
+            if (__instance is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase il2cpp && il2cpp.Pointer == IntPtr.Zero)
+            {
+                return;
+            }
+
+            if (__instance is UnityEngine.Object unityObj && unityObj == null)
             {
                 return;
             }
