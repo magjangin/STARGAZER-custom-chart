@@ -332,7 +332,7 @@ namespace STARGAZER_custom_chart
         private static int TryGetLaneKey(RectTransform transform)
         {
             Transform? parent = transform.parent;
-            return parent == null ? 0 : parent.GetInstanceID();
+            return parent == null || parent.Pointer == IntPtr.Zero ? 0 : parent.GetInstanceID();
         }
 
         private static float PickNoteChaosFactor(int laneKey)
@@ -408,17 +408,22 @@ namespace STARGAZER_custom_chart
 
         private static RectTransform? TryGetNoteRectTransform(Il2CppObjectBase note)
         {
-            // 새 노트를 처음 볼 때만 불린다. 파괴된 객체를 거르려면 여기서는 Unity 비교가 필요하다.
+            // 새 노트를 처음 볼 때만 불린다. 파괴된 객체를 거르려면 여기서는 Unity 비교와 네이티브 포인터를 함께 확인한다.
             Component? component = note.TryCast<Component>();
-            if (component == null)
+            if (component == null || component.Pointer == IntPtr.Zero)
             {
                 return null;
             }
 
             Transform? transform = component.transform;
-            RectTransform? rect = transform == null ? null : transform.TryCast<RectTransform>();
+            if (transform == null || transform.Pointer == IntPtr.Zero)
+            {
+                return null;
+            }
+
+            RectTransform? rect = transform.TryCast<RectTransform>();
             // 캐시 쪽은 is null로만 보므로, 파괴된 Unity 객체 래퍼가 남지 않게 null로 정규화한다.
-            return rect == null ? null : rect;
+            return rect == null || rect.Pointer == IntPtr.Zero ? null : rect;
         }
 
         private static void PruneNoteMotionStates()
@@ -436,7 +441,7 @@ namespace STARGAZER_custom_chart
                 if (NoteMotionLogic.ShouldPruneState(
                     _noteMotionActiveTick,
                     pair.Value.LastActiveTick,
-                    pair.Value.RectTransform != null))
+                    pair.Value.RectTransform != null && pair.Value.RectTransform.Pointer != IntPtr.Zero))
                 {
                     StaleNoteMotionKeys.Add(pair.Key);
                 }

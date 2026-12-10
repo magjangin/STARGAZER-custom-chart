@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.65] - 2026-12-10
+
+### 노트 연출 IL2CPP 포인터 가드 및 정리 정확도 강화 (12차 감사 6회차 — `NoteMotionSupport`)
+- **`TryGetNoteRectTransform`·`TryGetLaneKey` 포인터 가드 보강**: `Component`, `Transform`, `RectTransform`, `parent`의 Unity `== null` 검사에 더해 `Pointer != IntPtr.Zero`를 확인하도록 보강했습니다.
+- **`PruneNoteMotionStates` 생존 판정 보강**: `RectTransform.Pointer != IntPtr.Zero`를 함께 확인해 네이티브 포인터가 해제된 노트 상태가 적시에 정리되도록 개선했습니다.
+
 ## [1.2.64] - 2026-12-10
 
 ### BMS 템플릿 탐색·컬렉션 열거 IL2CPP 포인터 가드 강화 (12차 감사 5회차 — `HookNoteProbes`)
