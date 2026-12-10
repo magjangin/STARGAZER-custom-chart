@@ -315,7 +315,13 @@ namespace STARGAZER_custom_chart
                     }
                 }
 
-                string skippedChannelsText = skippedChannels.Count == 0 ? "<none>" : string.Join(",", skippedChannels.OrderBy(c => c));
+                string skippedChannelsText = "<none>";
+                if (skippedChannels.Count > 0)
+                {
+                    var sortedSkipped = new List<int>(skippedChannels);
+                    sortedSkipped.Sort();
+                    skippedChannelsText = string.Join(",", sortedSkipped);
+                }
                 MelonLogger.Msg($"[BmsInject] 완료: file={Path.GetFileName(bmsPath)} level={CustomChartPlayLevelKey ?? "<default>"} bpm={chart.Bpm} areasCreated={areasCreated} "
                     + $"notesCreated={notesCreated}(hold {holdStarts}시작/{holdEnds}끝) notesFailed={notesFailed} skippedByChannel={notesSkippedChannel}(channels={skippedChannelsText}) "
                     + $"elapsed={(System.Diagnostics.Stopwatch.GetTimestamp() - injectStartTimestamp) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:0.#}ms");

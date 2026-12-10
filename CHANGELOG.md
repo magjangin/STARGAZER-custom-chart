@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.40] - 2026-12-10
+
+### 성능 및 할당 최적화 (9차 감사 2회차 — Health·BMS 주입 LINQ 정렬 제거)
+- **`HookHealth.LogReport` LINQ 제거**: `Entries.OrderBy(...)` 대신 `List<KeyValuePair<string, Entry>>` + `Sort`로 요약 보고 생성 시 할당을 줄였습니다.
+- **`HookNoteProbes.BmsInject` LINQ 제거**: `skippedChannels.OrderBy(...)` 대신 `List<int>.Sort()`를 사용해 곡 시작 BMS 주입 완료 로그의 불필요한 할당을 제거했습니다.
+- 검증: Release 빌드·단위 테스트 268건 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.39] - 2026-12-10
 
 ### 성능 및 할당 최적화 (9차 감사 1회차 — 자켓 FullRect·폴더 제자리 정렬)
