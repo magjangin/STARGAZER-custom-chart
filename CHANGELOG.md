@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.62] - 2026-12-10
+
+### IL2CPP 트랙 복제·캐스팅 안전 가드 강화 (12차 감사 3회차 — `TrackSelectorCollectionSupport`·`TrackSelectorCloningSupport`)
+- **`TryGetInjectedClone` 생존 검증 보강**: 캐시된 커스텀 트랙 클론 반환 전 `UnwrapAliveIl2Cpp` 및 네이티브 포인터 일치 여부를 확인하고, 무효화된 엔트리는 즉시 정리해 새 클론을 생성하도록 개선했습니다.
+- **`CastToType`·`CloneTrackData` 포인터 가드 추가**: `TryCast`/메타데이터 복제 진입 전 `UnwrapAliveIl2Cpp`로 해제된 IL2CPP 래퍼 접근을 차단했습니다.
+
 ## [1.2.61] - 2026-12-10
 
 ### 중복 제거 및 IL2CPP 포인터 가드 보강 (12차 감사 2회차 — `JudgeAllPerfectPatch`·`LevelSelectorDisplaySupport`)
