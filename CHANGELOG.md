@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.66] - 2026-12-10
+
+### 콜백·제네릭 메서드 패치 방어 보강 (12차 감사 7회차 — `ReflectionSupport.Instantiation`·`PatchTargetSupport`)
+- **`TryInvokeSingleArgCallback` IL2CPP 생존 가드**: 콜백 호출 전 `UnwrapAliveIl2Cpp`로 해제된 IL2CPP 델리게이트 접근을 차단했습니다.
+- **`PatchTargetSupport.GetAllMethods` 미완성 제네릭 필터 추가**: `!m.ContainsGenericParameters` 조건을 추가해 열린 제네릭 메서드가 Harmony 패치 후보로 올라오지 않도록 방어했습니다.
+
 ## [1.2.65] - 2026-12-10
 
 ### 노트 연출 IL2CPP 포인터 가드 및 정리 정확도 강화 (12차 감사 6회차 — `NoteMotionSupport`)
