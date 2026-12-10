@@ -2,6 +2,14 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.54] - 2026-12-10
+
+### 리팩터링 및 업데이트 내성 (11차 감사 10회차 — `TrackUnlockAllPatch` 중복 제거·제네릭 가드)
+- **`TrackUnlockAllPatch` 중복 패치 적용 로직 통합**: `PatchGetter`와 `PatchMethod`에 중복돼 있던 프리픽스 조회·패치·등록 코드를 `ApplyPrefixPatch` 헬퍼로 통합했습니다.
+- **할당 제거 및 제네릭 정의 가드**: `PatchGetter`의 enum getter 폴백 탐색에서 `List<MethodInfo>` 할당을 제거하고, `FindGetterByName`·enum 폴백 탐색에 `!candidate.IsGenericMethodDefinition` 가드를 추가했습니다.
+- 감사 결과(`JudgeAllPerfectPatch`): 핫패스 핸들러 4개 모두 `ShouldApplyAllPerfect()`, `Pointer != IntPtr.Zero` 및 `WarnOnce` 예외 격리가 적용되어 있음을 확인했습니다.
+- 검증: Release 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.53] - 2026-12-10
 
 ### 안정성 및 리소스 관리 (11차 감사 9회차 — BGM·자켓 Unity/IL2CPP 생존 가드)
