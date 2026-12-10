@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.61] - 2026-12-10
+
+### 중복 제거 및 IL2CPP 포인터 가드 보강 (12차 감사 2회차 — `JudgeAllPerfectPatch`·`LevelSelectorDisplaySupport`)
+- **`JudgeAllPerfectPatch` 핸들러 중복 제거**: `BufferProcess_Prefix`와 `JudgementWidget_Watch_Prefix`의 공통 `TickEventData` BLUE 강제 로직을 `ForceBlueJudgement` 헬퍼로 통합했습니다.
+- **`LevelSelectorDisplaySupport` IL2CPP 생존 가드·결과 폴백 보강**: `ApplyCustomLevelDisplay`, `ApplyCustomLevelDisplayToFocusedViewer`, `ApplyCustomLevelDisplayToPlayScene`, `HandleResultPlayInfoLevelDisplay` 진입 시 `UnwrapAliveIl2Cpp` 검사를 추가해 파괴된 오브젝트 접근을 차단하고, 결과 화면 `PlayData`/`PlayTrack` 대체 필드 후보(`Args`/`TrackData`)를 보강했습니다.
+
 ## [1.2.60] - 2026-12-10
 
 ### 파일 I/O 공유 잠금 일관성 강화 (12차 감사 1회차 — `SafeTextReader`·`CustomJacketSupport` `FileShare.Delete` 통일)

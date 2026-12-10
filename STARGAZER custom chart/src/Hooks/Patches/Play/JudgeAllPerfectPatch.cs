@@ -353,34 +353,25 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        private static void BufferProcess_Prefix(TickEventData __0)
+        private static void ForceBlueJudgement(TickEventData? data, string warnKey)
         {
             try
             {
-                if (ShouldApplyAllPerfect() && __0 != null && __0.Pointer != IntPtr.Zero)
+                if (ShouldApplyAllPerfect() && data != null && data.Pointer != IntPtr.Zero)
                 {
-                    __0.judge = EJudgements.BLUE;
+                    data.judge = EJudgements.BLUE;
                 }
             }
             catch (Exception ex)
             {
-                WarnOnce("handler.BufferProcess", $"[JudgePatch] BufferProcess 핸들러 예외: {ex.GetType().Name}: {ex.Message}");
+                WarnOnce(warnKey, $"[JudgePatch] {warnKey} 핸들러 예외: {ex.GetType().Name}: {ex.Message}");
             }
         }
 
-        private static void JudgementWidget_Watch_Prefix(TickEventData __0)
-        {
-            try
-            {
-                if (ShouldApplyAllPerfect() && __0 != null && __0.Pointer != IntPtr.Zero)
-                {
-                    __0.judge = EJudgements.BLUE;
-                }
-            }
-            catch (Exception ex)
-            {
-                WarnOnce("handler.Watch", $"[JudgePatch] JudgementWidget.Watch 핸들러 예외: {ex.GetType().Name}: {ex.Message}");
-            }
-        }
+        private static void BufferProcess_Prefix(TickEventData __0) =>
+            ForceBlueJudgement(__0, "handler.BufferProcess");
+
+        private static void JudgementWidget_Watch_Prefix(TickEventData __0) =>
+            ForceBlueJudgement(__0, "handler.Watch");
     }
 }
