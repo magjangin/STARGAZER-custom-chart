@@ -405,6 +405,11 @@ namespace STARGAZER_custom_chart
                     continue;
                 }
 
+                if (length <= 0)
+                {
+                    continue;
+                }
+
                 // 크기가 같으면 이름순으로 앞선 파일(sortedFiles 순서)을 유지한다.
                 if (length > bestLength)
                 {
