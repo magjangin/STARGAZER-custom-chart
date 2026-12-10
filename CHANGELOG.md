@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.59] - 2026-12-10
+
+### 최종 정리 및 문서화 (11차 감사 15회차 — `System.Linq` 완전 제거·`AGENTS.md` 최신화)
+- **`PatchTargetSupport` 미사용 `System.Linq` 제거**: 모드 본체 소스(`STARGAZER custom chart/src/`) 전체에서 `using System.Linq;` 의존성을 완전히 제거했습니다(식 트리 컴파일용 `System.Linq.Expressions`만 유지).
+- **`AGENTS.md` 최신화**: 런타임 `System.Linq` 미사용 원칙 및 외부 파일 읽기 `FileShare.ReadWrite | FileShare.Delete` 규칙을 문서에 반영했습니다.
+- 검증: Release 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.58] - 2026-12-10
 
 ### 파일 I/O 안정성 강화 (11차 감사 14회차 — `SafeTextReader`·`CustomConfig` 공유 잠금 방어)
