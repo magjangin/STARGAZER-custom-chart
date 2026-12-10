@@ -158,10 +158,12 @@ namespace STARGAZER_custom_chart
 
         private static bool TryInvokeSingleArgCallback(object? callback, object? arg, string logTag)
         {
-            if (callback is null)
+            object? aliveCallback = UnwrapAliveIl2Cpp(callback);
+            if (aliveCallback is null)
             {
                 return false;
             }
+            callback = aliveCallback;
 
             try
             {
