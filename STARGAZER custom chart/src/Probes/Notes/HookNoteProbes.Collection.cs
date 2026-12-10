@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 
 namespace STARGAZER_custom_chart
@@ -61,9 +60,17 @@ namespace STARGAZER_custom_chart
             }
             catch
             {
-                countProp = PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags)
-                    .FirstOrDefault(p => p.CanRead && PatchResolutionLogic.SafeGetIndexParameters(p) is { Length: 0 }
-                        && (string.Equals(p.Name, "Count", StringComparison.Ordinal) || string.Equals(p.Name, "Length", StringComparison.Ordinal)));
+                PropertyInfo[] props = PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags);
+                for (int i = 0; i < props.Length; i++)
+                {
+                    PropertyInfo p = props[i];
+                    if (p.CanRead && PatchResolutionLogic.SafeGetIndexParameters(p) is { Length: 0 }
+                        && (string.Equals(p.Name, "Count", StringComparison.Ordinal) || string.Equals(p.Name, "Length", StringComparison.Ordinal)))
+                    {
+                        countProp = p;
+                        break;
+                    }
+                }
             }
 
             MethodInfo[] methods = PatchResolutionLogic.SafeGetMethods(type, InstanceMemberFlags);
@@ -75,15 +82,30 @@ namespace STARGAZER_custom_chart
             }
             catch
             {
-                getItemMethod = methods.FirstOrDefault(m =>
-                    string.Equals(m.Name, "get_Item", StringComparison.Ordinal)
-                    && PatchResolutionLogic.SafeGetParameters(m) is { Length: 1 } p
-                    && p[0].ParameterType == typeof(int));
+                for (int i = 0; i < methods.Length; i++)
+                {
+                    MethodInfo m = methods[i];
+                    if (string.Equals(m.Name, "get_Item", StringComparison.Ordinal)
+                        && PatchResolutionLogic.SafeGetParameters(m) is { Length: 1 } p
+                        && p[0].ParameterType == typeof(int))
+                    {
+                        getItemMethod = m;
+                        break;
+                    }
+                }
             }
 
-            MethodInfo? addMethod = methods
-                .FirstOrDefault(m => string.Equals(m.Name, "Add", StringComparison.Ordinal)
-                    && PatchResolutionLogic.SafeGetParameterCount(m) == 1);
+            MethodInfo? addMethod = null;
+            for (int i = 0; i < methods.Length; i++)
+            {
+                MethodInfo m = methods[i];
+                if (string.Equals(m.Name, "Add", StringComparison.Ordinal)
+                    && PatchResolutionLogic.SafeGetParameterCount(m) == 1)
+                {
+                    addMethod = m;
+                    break;
+                }
+            }
             Type? addItemType = addMethod is not null && PatchResolutionLogic.SafeGetParameters(addMethod) is { Length: 1 } addParams
                 ? addParams[0].ParameterType
                 : null;
@@ -95,8 +117,16 @@ namespace STARGAZER_custom_chart
             }
             catch
             {
-                clearMethod = methods.FirstOrDefault(m => string.Equals(m.Name, "Clear", StringComparison.Ordinal)
-                    && PatchResolutionLogic.SafeGetParameterCount(m) == 0);
+                for (int i = 0; i < methods.Length; i++)
+                {
+                    MethodInfo m = methods[i];
+                    if (string.Equals(m.Name, "Clear", StringComparison.Ordinal)
+                        && PatchResolutionLogic.SafeGetParameterCount(m) == 0)
+                    {
+                        clearMethod = m;
+                        break;
+                    }
+                }
             }
 
             var resolved = new CollectionAccessor(
