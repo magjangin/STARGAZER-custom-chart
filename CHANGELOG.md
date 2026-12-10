@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.58] - 2026-12-10
+
+### 파일 I/O 안정성 강화 (11차 감사 14회차 — `SafeTextReader`·`CustomConfig` 공유 잠금 방어)
+- **`SafeTextReader`·`CustomConfig` `FileShare.Delete` 허용**: `ReadAllLines`, `DetectFileEncoding`, `DetectWritableEncoding`에서 파일을 열 때 `FileShare.ReadWrite | FileShare.Delete`를 사용해 외부 편집기나 동기화 도구의 원자적 저장·치환 중 공유 위반이 발생하지 않도록 보강했습니다.
+- 감사 결과(`FileStampSupport`): 스탬프 캐시 상한(`MaxStampCacheEntries`) 및 예외 폴백이 정상 동작함을 확인했습니다.
+- 검증: Release 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.57] - 2026-12-10
 
 ### 안정성 및 파일 I/O 가드 (11차 감사 13회차 — `HookHealth` 정리·ACF 공유 잠금 방어)
