@@ -2,8 +2,8 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Reflection;
+using System.Text;
 using MelonLoader;
 
 namespace STARGAZER_custom_chart
@@ -119,10 +119,7 @@ namespace STARGAZER_custom_chart
 
                 if (EnableRuntimeProbeLogging)
                 {
-                    string soundKinds = chart.SoundKinds.Count == 0
-                        ? "<none>"
-                        : string.Join(", ", chart.SoundKinds.Select(kvp => $"{kvp.Key}={kvp.Value}"));
-                    MelonLogger.Msg($"[BmsInject] 사운드 ID 분류: {soundKinds}");
+                    MelonLogger.Msg($"[BmsInject] 사운드 ID 분류: {FormatSoundKinds(chart.SoundKinds)}");
                 }
                 else
                 {
@@ -277,7 +274,15 @@ namespace STARGAZER_custom_chart
                     builtAreas.Add(newArea);
                 }
 
-                bool chartHasNotes = chart.Measures.Any(m => m.Notes.Count > 0);
+                bool chartHasNotes = false;
+                for (int i = 0; i < chart.Measures.Count; i++)
+                {
+                    if (chart.Measures[i].Notes.Count > 0)
+                    {
+                        chartHasNotes = true;
+                        break;
+                    }
+                }
                 if (builtAreas.Count == 0 || (chartHasNotes && notesCreated == 0))
                 {
                     MelonLogger.Warning($"[BmsInject] 생성된 Area({builtAreas.Count}) 또는 노트({notesCreated})가 비어 있어 원본 차트를 보존합니다: {Path.GetFileName(bmsPath)}");
@@ -541,13 +546,30 @@ namespace STARGAZER_custom_chart
             resolvedProp = null;
             resolvedField = null;
 
-            PropertyInfo[] typedProps = PatchResolutionLogic.SafeGetProperties(ownerType, InstanceMemberFlags)
-                .Where(p => p.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(p) is { Length: 0 } && !IsCompilerBackingMember(p.Name)
-                    && memberTypePredicate(p.PropertyType))
-                .ToArray();
-            if (typedProps.Length == 1)
+            PropertyInfo[] props = PatchResolutionLogic.SafeGetProperties(ownerType, InstanceMemberFlags);
+            PropertyInfo? singleProp = null;
+            bool multipleProps = false;
+            for (int i = 0; i < props.Length; i++)
             {
-                resolvedProp = typedProps[0];
+                PropertyInfo p = props[i];
+                if (!p.CanWrite || PatchResolutionLogic.SafeGetIndexParameters(p) is not { Length: 0 }
+                    || IsCompilerBackingMember(p.Name) || !memberTypePredicate(p.PropertyType))
+                {
+                    continue;
+                }
+
+                if (singleProp is not null)
+                {
+                    multipleProps = true;
+                    break;
+                }
+
+                singleProp = p;
+            }
+
+            if (!multipleProps && singleProp is not null)
+            {
+                resolvedProp = singleProp;
                 if (LogOnce($"BmsInject.resolve.{logKeySuffix}.{ownerType.FullName}"))
                 {
                     MelonLogger.Warning($"[HookPatch][resolve] {ownerType.FullName}.{expectedMemberName} 대신 타입 일치 프로퍼티 '{resolvedProp.Name}' 로 연결합니다.");
@@ -555,18 +577,59 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
-            FieldInfo[] typedFields = PatchResolutionLogic.SafeGetFields(ownerType, InstanceMemberFlags)
-                .Where(f => !f.IsInitOnly && !IsCompilerBackingMember(f.Name)
-                    && memberTypePredicate(f.FieldType))
-                .ToArray();
-            if (typedFields.Length == 1)
+            FieldInfo[] fields = PatchResolutionLogic.SafeGetFields(ownerType, InstanceMemberFlags);
+            FieldInfo? singleField = null;
+            bool multipleFields = false;
+            for (int i = 0; i < fields.Length; i++)
             {
-                resolvedField = typedFields[0];
+                FieldInfo f = fields[i];
+                if (f.IsInitOnly || IsCompilerBackingMember(f.Name) || !memberTypePredicate(f.FieldType))
+                {
+                    continue;
+                }
+
+                if (singleField is not null)
+                {
+                    multipleFields = true;
+                    break;
+                }
+
+                singleField = f;
+            }
+
+            if (!multipleFields && singleField is not null)
+            {
+                resolvedField = singleField;
                 if (LogOnce($"BmsInject.resolve.{logKeySuffix}.{ownerType.FullName}"))
                 {
                     MelonLogger.Warning($"[HookPatch][resolve] {ownerType.FullName}.{expectedMemberName} 대신 타입 일치 필드 '{resolvedField.Name}' 로 연결합니다.");
                 }
             }
+        }
+
+        private static string FormatSoundKinds(IReadOnlyDictionary<string, BmsNoteKind> soundKinds)
+        {
+            if (soundKinds.Count == 0)
+            {
+                return "<none>";
+            }
+
+            var sb = new StringBuilder();
+            bool first = true;
+            foreach (KeyValuePair<string, BmsNoteKind> kvp in soundKinds)
+            {
+                if (!first)
+                {
+                    sb.Append(", ");
+                }
+
+                first = false;
+                sb.Append(kvp.Key);
+                sb.Append('=');
+                sb.Append(kvp.Value);
+            }
+
+            return sb.ToString();
         }
 
         private static NotePropertyInjectorMetadata GetOrBuildNotePropertyMeta(Type propType)

@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.49] - 2026-12-10
+
+### 성능 및 할당 최적화 (11차 감사 5회차 — `HookNoteProbes` LINQ 제거)
+- **`HookNoteProbes.Collection` LINQ 제거**: `GetCollectionAccessor`의 `Count`/`Length`/`get_Item`/`Add`/`Clear` 탐색에서 `.FirstOrDefault(...)` 호출을 직접 `for` 루프로 대체했습니다.
+- **`HookNoteProbes.BmsInject` LINQ 제거**: `chart.Measures.Any(...)`, `chart.SoundKinds.Select(...)`, `TryFindUniqueWritableMember`의 `.Where(...).ToArray()`를 직접 루프와 `StringBuilder`로 대체해 곡 시작 BMS 주입 경로의 불필요한 할당을 제거했습니다.
+- 검증: Release 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.48] - 2026-12-10
 
 ### 안정성 및 할당 최적화 (11차 감사 4회차 — `HookInvocationSupport` LINQ 제거·IL2CPP 포인터 가드)
