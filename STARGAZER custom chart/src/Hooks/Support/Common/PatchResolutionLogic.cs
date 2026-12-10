@@ -567,7 +567,14 @@ namespace STARGAZER_custom_chart
             List<MethodInfo> pool = matches;
             if (preferredParamCount.HasValue)
             {
-                var arityMatches = pool.Where(m => SafeGetParameterCount(m) == preferredParamCount.Value).ToList();
+                var arityMatches = new List<MethodInfo>(pool.Count);
+                for (int i = 0; i < pool.Count; i++)
+                {
+                    if (SafeGetParameterCount(pool[i]) == preferredParamCount.Value)
+                    {
+                        arityMatches.Add(pool[i]);
+                    }
+                }
                 if (arityMatches.Count == 1)
                 {
                     return (arityMatches[0], reason, false, 1);
@@ -579,7 +586,14 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            var declaredMatches = pool.Where(m => m.DeclaringType == targetType).ToList();
+            var declaredMatches = new List<MethodInfo>(pool.Count);
+            for (int i = 0; i < pool.Count; i++)
+            {
+                if (pool[i].DeclaringType == targetType)
+                {
+                    declaredMatches.Add(pool[i]);
+                }
+            }
             if (declaredMatches.Count == 1)
             {
                 return (declaredMatches[0], reason, false, 1);
@@ -592,12 +606,16 @@ namespace STARGAZER_custom_chart
 
             if (!string.IsNullOrEmpty(expectedFirstParamShortName))
             {
-                var typedMatches = pool.Where(m =>
+                var typedMatches = new List<MethodInfo>(pool.Count);
+                for (int i = 0; i < pool.Count; i++)
                 {
-                    ParameterInfo[]? parameters = SafeGetParameters(m);
-                    return parameters is { Length: > 0 }
-                        && MatchesTypeShortName(parameters[0].ParameterType, expectedFirstParamShortName, expectByRef: false);
-                }).ToList();
+                    ParameterInfo[]? parameters = SafeGetParameters(pool[i]);
+                    if (parameters is { Length: > 0 }
+                        && MatchesTypeShortName(parameters[0].ParameterType, expectedFirstParamShortName, expectByRef: false))
+                    {
+                        typedMatches.Add(pool[i]);
+                    }
+                }
 
                 if (typedMatches.Count == 1)
                 {
