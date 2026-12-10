@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.43] - 2026-12-10
+
+### 성능 및 할당 최적화 (10차 감사 2회차 — 패치 후보 필터링 LINQ 제거)
+- **`PatchResolutionLogic` LINQ·클로저 제거**: `arityMatches`, `declaredMatches`, `typedMatches` 필터링의 `.Where(...).ToList()`를 직접 `for` 루프와 사전 크기 예약 `List`로 대체해 부팅 시 패치 타깃 해석 할당을 줄였습니다.
+- 검증: Release 빌드·단위 테스트 268건 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.42] - 2026-12-10
 
 ### 성능 및 할당 최적화 (10차 감사 1회차 — 자켓 후보 탐색 0-allocation)
