@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.52] - 2026-12-10
+
+### 성능 및 할당 최적화 (11차 감사 8회차 — `BmsChart` 파서 LINQ 제거·사전 용량 예약)
+- **`BmsChart.Parse` LINQ 제거**: `#WAV` 3자리 확장 판별과 `#BPM` 자릿수 판별의 `.Any(...)` 호출 3건을 단일 패스 `for` 루프로 대체하고, `lnObjNormalizedIds`·`bpmDefinitions`·`kindBySoundId` 컬렉션에 초기 용량을 예약해 파싱 시 재할당을 줄였습니다.
+- 검증: Release 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.51] - 2026-12-10
 
 ### 성능 및 할당 최적화 (11차 감사 7회차 — `LevelSelector`·`CustomAlbum` LINQ 제거)

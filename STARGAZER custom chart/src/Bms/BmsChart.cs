@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 
 namespace STARGAZER_custom_chart
 {
@@ -520,34 +519,61 @@ namespace STARGAZER_custom_chart
             }
 
             // 사용자 규칙: #WAV 헤더의 ID 부분이 3글자면 확장(3자리) 사운드ID 포맷으로 판단한다.
-            bool extended = wavDefinitions.Any(def => def.RawId.Length == 3);
+            bool extended = false;
+            for (int i = 0; i < wavDefinitions.Count; i++)
+            {
+                if (wavDefinitions[i].RawId.Length == 3)
+                {
+                    extended = true;
+                    break;
+                }
+            }
             int chunkWidth = extended ? 3 : 2;
             HashSet<string>? lnObjNormalizedIds = null;
             if (lnObjRawIds.Count > 0)
             {
-                lnObjNormalizedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                lnObjNormalizedIds = new HashSet<string>(lnObjRawIds.Count, StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < lnObjRawIds.Count; i++)
                 {
                     lnObjNormalizedIds.Add(NormalizeSoundId(lnObjRawIds[i].AsSpan(), extended));
                 }
             }
 
-            bool has3CharBpmDef = rawBpmDefinitions.Any(def => def.RawId.Length == 3);
-            bool has2CharBpmDef = rawBpmDefinitions.Any(def => def.RawId.Length == 2);
+            bool has3CharBpmDef = false;
+            bool has2CharBpmDef = false;
+            for (int i = 0; i < rawBpmDefinitions.Count; i++)
+            {
+                int rawLen = rawBpmDefinitions[i].RawId.Length;
+                if (rawLen == 3)
+                {
+                    has3CharBpmDef = true;
+                }
+                else if (rawLen == 2)
+                {
+                    has2CharBpmDef = true;
+                }
+
+                if (has3CharBpmDef && has2CharBpmDef)
+                {
+                    break;
+                }
+            }
             bool prefer2DigitCh08 = extended && !has3CharBpmDef && has2CharBpmDef;
 
-            var bpmDefinitions = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-            foreach ((string rawBpmId, double indexedBpm) in rawBpmDefinitions)
+            var bpmDefinitions = new Dictionary<string, double>(rawBpmDefinitions.Count, StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < rawBpmDefinitions.Count; i++)
             {
+                (string rawBpmId, double indexedBpm) = rawBpmDefinitions[i];
                 bpmDefinitions[NormalizeSoundId(rawBpmId.AsSpan(), extended)] = indexedBpm;
             }
 
             // 사운드 ID -> 노트 종류. 롱노트 여부는 ID 번호가 아니라 #WAV 파일명으로 판단한다
             // (예: "hold 시작.wav" / "hold 끝.wav"). 번호를 바꿔도 의미가 유지되도록.
             var soundIdPool = new Dictionary<long, string>();
-            var kindBySoundId = new Dictionary<string, BmsNoteKind>(StringComparer.OrdinalIgnoreCase);
-            foreach ((string rawId, string fileName) in wavDefinitions)
+            var kindBySoundId = new Dictionary<string, BmsNoteKind>(wavDefinitions.Count, StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < wavDefinitions.Count; i++)
             {
+                (string rawId, string fileName) = wavDefinitions[i];
                 string norm = GetOrInternSoundId(rawId.AsSpan(), extended, soundIdPool);
                 kindBySoundId[norm] = ClassifyNoteKind(fileName);
             }
@@ -829,7 +855,14 @@ namespace STARGAZER_custom_chart
             // 노트가 곡보다 일찍 끝나고 박자가 어긋나게 된다. 0부터 maxIndex까지 모든 마디를 순서대로 채운다.
             // 노트 뒤의 고아 ch 02/03/08 줄 때문에 불필요한 빈 마디가 꼬리에 붙지 않도록 마지막 노트 마디까지만 생성한다.
             // 채널 03/08에서 추출한 마디별 BPM 변경은 박자 슬롯 순으로 정렬한 뒤 순차 누적 적용한다.
-            int maxMeasureIndex = measuresByIndex.Keys.Max();
+            int maxMeasureIndex = 0;
+            foreach (int key in measuresByIndex.Keys)
+            {
+                if (key > maxMeasureIndex)
+                {
+                    maxMeasureIndex = key;
+                }
+            }
 
             double currentBpm = bpm;
             bool warnedMultiBpmInMeasure = false;
