@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text;
 using MelonLoader;
 
@@ -243,7 +242,14 @@ namespace STARGAZER_custom_chart
                 dir = Environment.CurrentDirectory;
             }
 
-            return Path.GetFullPath(dir);
+            try
+            {
+                return Path.GetFullPath(dir);
+            }
+            catch
+            {
+                return Environment.CurrentDirectory;
+            }
         }
 
         private static void CheckBinaryFingerprint(string gameDir)
@@ -347,7 +353,7 @@ namespace STARGAZER_custom_chart
                 }
 
                 string acf;
-                using (var acfStream = new FileStream(acfPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var acfStream = new FileStream(acfPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 using (var acfReader = new StreamReader(acfStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
                 {
                     acf = acfReader.ReadToEnd();

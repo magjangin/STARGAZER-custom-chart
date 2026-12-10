@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.57] - 2026-12-10
+
+### 안정성 및 파일 I/O 가드 (11차 감사 13회차 — `HookHealth` 정리·ACF 공유 잠금 방어)
+- **`HookHealth` 미사용 `System.Linq` 제거 및 경로 예외 방어**: 불필요한 `using System.Linq;`를 제거하고, `ResolveGameDirectory`의 `Path.GetFullPath` 호출을 `try/catch`로 감싸 예외 시 현재 디렉터리로 폴백하도록 보강했습니다.
+- **Steam ACF 읽기 공유 잠금 완화**: `CheckSteamBuild`에서 `appmanifest_*.acf`를 열 때 `FileShare.ReadWrite | FileShare.Delete`를 허용해 Steam 클라이언트의 동시 갱신 중 공유 위반을 방지했습니다.
+- 검증: Release 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.56] - 2026-12-10
 
 ### 업데이트 내성 강화 (11차 감사 12회차 — `TrackRecordSaveGuardPatch` 트랙 추출 폴백 보강)
