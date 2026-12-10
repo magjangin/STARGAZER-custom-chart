@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.68] - 2026-12-10
+
+### 경계값 방어 및 테스트 보강 (12차 감사 9회차 — `CustomAlbum`·`BmsChart`)
+- **`CustomAlbum.FindLargestAudio` 0바이트 파일 제외**: 빈(0바이트) `.ogg` 파일이 있을 때 비어 있지 않은 `.mp3` 등 유효한 음원 폴백을 가리지 않도록 건너뛰게 했습니다.
+- **`BmsChart` 채널 08 `double.IsFinite` 가드 추가**: 확장 BPM 참조(`refBpm`) 적용 시 비유한수(`NaN`/`Infinity`)를 방어했습니다.
+- **테스트 보강**: `CustomAlbumTests.TryLoad_SkipsZeroByteOggInFindLargestAudio_AndFallsBackToMp3` 추가.
+
 ## [1.2.67] - 2026-12-10
 
 ### 트랙 선택·메타데이터 IL2CPP 포인터 가드 보강 (12차 감사 8회차 — `TrackSelectorHookSupport`·`TrackSelectorReflectionSupport`)

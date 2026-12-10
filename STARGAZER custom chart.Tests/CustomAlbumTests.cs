@@ -193,5 +193,18 @@ namespace STARGAZER_custom_chart.Tests
             Assert.False(album!.DirectoryPath.EndsWith(Path.DirectorySeparatorChar));
             Assert.Contains(album.Warnings, w => w.Contains("cosmic 난이도 .bms 파일이 2개"));
         }
+
+        [Fact]
+        public void TryLoad_SkipsZeroByteOggInFindLargestAudio_AndFallsBackToMp3()
+        {
+            File.WriteAllBytes(Path.Combine(_tempDir, "empty.ogg"), Array.Empty<byte>());
+            File.WriteAllText(Path.Combine(_tempDir, "track.mp3"), "valid-mp3");
+            File.WriteAllText(Path.Combine(_tempDir, "chart.bms"), "#BPM 120");
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.EndsWith("track.mp3", album!.MusicPath);
+        }
     }
 }

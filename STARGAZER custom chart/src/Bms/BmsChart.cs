@@ -676,7 +676,7 @@ namespace STARGAZER_custom_chart
                                 continue;
                             }
                             string refKey = GetOrInternSoundId(refSpan, extended, soundIdPool);
-                            if (bpmDefinitions.TryGetValue(refKey, out double refBpm) && refBpm > 0)
+                            if (bpmDefinitions.TryGetValue(refKey, out double refBpm) && double.IsFinite(refBpm) && refBpm > 0)
                             {
                                 if (!measureBpmChanges.TryGetValue(measureIndex, out var bpmList))
                                 {
