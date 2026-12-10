@@ -1,6 +1,6 @@
 using System;
-using System.Linq;
 using System.Reflection;
+using System.Text;
 using MelonLoader;
 using UnityEngine;
 
@@ -124,9 +124,27 @@ namespace STARGAZER_custom_chart
                 foreach (ConstructorInfo ctor in ctors)
                 {
                     ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(ctor);
-                    string paramsText = parameters is null
-                        ? "?"
-                        : string.Join(", ", parameters.Select(p => $"{p.ParameterType.FullName} {p.Name}"));
+                    string paramsText;
+                    if (parameters is null)
+                    {
+                        paramsText = "?";
+                    }
+                    else
+                    {
+                        var sb = new StringBuilder();
+                        for (int i = 0; i < parameters.Length; i++)
+                        {
+                            if (i > 0)
+                            {
+                                sb.Append(", ");
+                            }
+
+                            sb.Append(parameters[i].ParameterType.FullName);
+                            sb.Append(' ');
+                            sb.Append(parameters[i].Name);
+                        }
+                        paramsText = sb.ToString();
+                    }
                     MelonLogger.Msg($"  Ctor: {type.Name}({paramsText})");
                 }
             }
