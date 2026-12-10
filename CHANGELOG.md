@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.63] - 2026-12-10
+
+### BGM 캐시·IL2CPP 포인터 가드 및 I/O 격리 (12차 감사 4회차 — `CustomBgmSupport`)
+- **`TryGetCachedCustomBgm` 네이티브 포인터 검증 보강**: 캐시 적중 시 `cached.Clip.Pointer != IntPtr.Zero`를 함께 확인해 파괴된 `AudioClip` 반환을 방지했습니다.
+- **`LogBgmDebugFileInfo` 앨범별 예외 격리**: 개별 앨범 음원 파일 조회(`FileInfo`) 중 I/O 예외가 발생해도 나머지 앨범 확인이 중단되지 않도록 격리했습니다.
+- **`DescribeAudioClip` 파괴된 클립 가드**: `clip.Pointer == IntPtr.Zero`일 때 즉시 `<AudioClip destroyed>`를 반환하도록 보강했습니다.
+
 ## [1.2.62] - 2026-12-10
 
 ### IL2CPP 트랙 복제·캐스팅 안전 가드 강화 (12차 감사 3회차 — `TrackSelectorCollectionSupport`·`TrackSelectorCloningSupport`)
