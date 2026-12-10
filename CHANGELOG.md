@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.47] - 2026-12-10
+
+### 안정성 및 할당 최적화 (11차 감사 3회차 — `TrackSelector` 훅/컬렉션 지원 LINQ 제거)
+- **`TrackSelectorHookSupport` LINQ 제거·null 가드**: `EnumerateCollectionItems(tracks, 1).Any()`와 `missingAlbums.Any(...)`를 직접 루프 헬퍼(`HasAnyCollectionItem`, `HasAnyNullClonePtr`)로 대체해 클로저·열거자 할당을 줄이고, `HandleTrackSelectorSetTracks`에 `tracks` null 가드를 추가했습니다.
+- **`TrackSelectorCollectionSupport.CastToType` LINQ 제거**: `TryCast` 메서드 탐색의 `.FirstOrDefault(...)`를 직접 `for` 루프로 대체했습니다.
+- 검증: Release 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.46] - 2026-12-10
 
 ### 안정성 및 할당 최적화 (11차 감사 2회차 — `FocusedTrackViewerProbe` LINQ 제거·Unity 생존 검사)

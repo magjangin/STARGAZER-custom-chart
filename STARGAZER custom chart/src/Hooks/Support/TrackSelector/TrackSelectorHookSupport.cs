@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using MelonLoader;
 
 namespace STARGAZER_custom_chart
@@ -19,8 +18,36 @@ namespace STARGAZER_custom_chart
         // Insert가 깨지면 곡 선택 화면에 커스텀 곡이 안 보이는데, 예전에는 흩어진 경고만 있어 Health 블록만 보고는 몰랐다.
         private const string InjectionHealthFeature = "커스텀 곡 주입";
 
-        private static void HandleTrackSelectorSetTracks(object tracks)
+        private static bool HasAnyCollectionItem(object tracks)
         {
+            foreach (object? _ in EnumerateCollectionItems(tracks, 1))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool HasAnyNullClonePtr(List<int> missingAlbums, IntPtr?[] clonePtrs)
+        {
+            for (int i = 0; i < missingAlbums.Count; i++)
+            {
+                if (clonePtrs[missingAlbums[i]] is null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void HandleTrackSelectorSetTracks(object? tracks)
+        {
+            if (tracks is null)
+            {
+                return;
+            }
+
             try
             {
                 ResetPlaySessionState();
@@ -37,7 +64,7 @@ namespace STARGAZER_custom_chart
                 }
 
                 int? rawTrackCount = TryGetCollectionCount(tracks);
-                if (rawTrackCount == 0 || (rawTrackCount is null && !EnumerateCollectionItems(tracks, 1).Any()))
+                if (rawTrackCount == 0 || (rawTrackCount is null && !HasAnyCollectionItem(tracks)))
                 {
                     MelonLogger.Msg("[TrackSelector.Set] 트랙 리스트가 비어 있습니다.");
                     return;
@@ -112,7 +139,7 @@ namespace STARGAZER_custom_chart
                 object? source = null;
                 Type? concreteTrackType = null;
                 Type? concreteMetaType = null;
-                if (missingAlbums.Any(i => clonePtrs[i] is null))
+                if (HasAnyNullClonePtr(missingAlbums, clonePtrs))
                 {
                     // ID가 정확히 "startingpoint"인 트랙을 우선한다(Jazz Arrange 등 접두 일치 변형이 먼저 나와도 원곡을 복제).
                     source = CloneSourceSelection.Pick(
