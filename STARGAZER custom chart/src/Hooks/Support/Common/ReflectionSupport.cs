@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
+using System.Text;
 using MelonLoader;
 using UnityEngine;
 
@@ -437,8 +437,17 @@ namespace STARGAZER_custom_chart
             {
                 if (LogOnce($"member.ambiguous.{type.FullName}.{expectedTypeShortName}"))
                 {
-                    string joined = string.Join(", ", candidates.Select(c => c.Name));
-                    MelonLogger.Warning($"[HookPatch][resolve] {type.FullName} 에서 타입 '{expectedTypeShortName}' 후보가 {candidates.Count}개라 모호하여 쓰지 않습니다: {joined}");
+                    var sb = new StringBuilder();
+                    for (int i = 0; i < candidates.Count; i++)
+                    {
+                        if (i > 0)
+                        {
+                            sb.Append(", ");
+                        }
+
+                        sb.Append(candidates[i].Name);
+                    }
+                    MelonLogger.Warning($"[HookPatch][resolve] {type.FullName} 에서 타입 '{expectedTypeShortName}' 후보가 {candidates.Count}개라 모호하여 쓰지 않습니다: {sb}");
                 }
             }
 
