@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.55] - 2026-12-10
+
+### 안정성 강화 (11차 감사 11회차 — `NoteMotionSupport` 핫패스 IL2CPP 포인터 가드)
+- **`NoteMotionSupport` 네이티브 포인터 생존 검사 보강**: 매 프레임 호출되는 `RestoreNoteBasePosition`과 `ApplyNoteMotion` 진입 시 `note.Pointer != IntPtr.Zero` 및 `RectTransform.Pointer != IntPtr.Zero` 검사를 추가해 파괴/해제 직후의 노트·트랜스폼 포인터 접근을 차단했습니다.
+- 검증: Release 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.54] - 2026-12-10
 
 ### 리팩터링 및 업데이트 내성 (11차 감사 10회차 — `TrackUnlockAllPatch` 중복 제거·제네릭 가드)
