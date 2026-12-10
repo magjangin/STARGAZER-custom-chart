@@ -73,9 +73,17 @@ namespace STARGAZER_custom_chart
         {
             if (InjectedCloneByAlbum.TryGetValue(album, out var entry))
             {
-                ptr = entry.Ptr;
-                track = entry.TrackRef;
-                return true;
+                object? aliveTrack = UnwrapAliveIl2Cpp(entry.TrackRef);
+                IntPtr livePtr = aliveTrack is null ? IntPtr.Zero : TryGetIl2CppPointer(aliveTrack);
+                if (aliveTrack is not null && livePtr != IntPtr.Zero && livePtr == entry.Ptr)
+                {
+                    ptr = entry.Ptr;
+                    track = aliveTrack;
+                    return true;
+                }
+
+                InjectedCloneByAlbum.Remove(album);
+                InjectedCustomTrackAlbums.Remove(entry.Ptr);
             }
 
             ptr = IntPtr.Zero;
@@ -158,7 +166,9 @@ namespace STARGAZER_custom_chart
 
         private static object? CastToType(object obj, Type targetType)
         {
-            if (obj is null) return null;
+            object? alive = UnwrapAliveIl2Cpp(obj);
+            if (alive is null) return null;
+            obj = alive;
 
             Type sourceType = obj.GetType();
             var strategy = CastStrategyCache.GetOrAdd((sourceType, targetType), key =>

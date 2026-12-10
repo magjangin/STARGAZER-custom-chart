@@ -12,6 +12,12 @@ namespace STARGAZER_custom_chart
         {
             try
             {
+                object? aliveSource = UnwrapAliveIl2Cpp(sourceTrack);
+                if (aliveSource is null)
+                {
+                    return null;
+                }
+                sourceTrack = aliveSource;
                 object? concreteSourceTrack = CastToConcreteTrackData(sourceTrack, trackType);
                 if (concreteSourceTrack is not null)
                 {
