@@ -405,7 +405,7 @@ namespace STARGAZER_custom_chart
 
             try
             {
-                using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 long length = stream.Length;
                 if (length == 0 || length > MaxTextFileBytes)
                 {
@@ -465,7 +465,7 @@ namespace STARGAZER_custom_chart
 
             try
             {
-                using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 long length = stream.Length;
                 if (length == 0 || length > MaxTextFileBytes)
                 {

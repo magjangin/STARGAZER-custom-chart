@@ -563,7 +563,7 @@ namespace STARGAZER_custom_chart
 
         private static bool EndsWithNewLine(string path, Encoding encoding)
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             long length = stream.Length;
             if (length == 0)
             {
