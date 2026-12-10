@@ -60,7 +60,8 @@ namespace STARGAZER_custom_chart
             }
 
             // 예외는 폴더마다 따로 잡는다. 한 폴더의 info.txt를 못 읽었다고 그 뒤 앨범까지 전부 빠지면 안 된다.
-            foreach (string dir in directories.OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+            Array.Sort(directories, StringComparer.OrdinalIgnoreCase);
+            foreach (string dir in directories)
             {
                 CustomAlbum? album = TryLoadAlbum(dir);
                 if (album is null)

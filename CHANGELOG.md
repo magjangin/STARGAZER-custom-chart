@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.39] - 2026-12-10
+
+### 성능 및 할당 최적화 (9차 감사 1회차 — 자켓 FullRect·폴더 제자리 정렬)
+- **자켓 스프라이트 `FullRect` 전환 (`CustomJacketSupport`)**: `Sprite.Create`에 `SpriteMeshType.FullRect`를 지정해 큰 자켓 이미지마다 `Tight` 알파 윤곽 메시를 생성하던 메인 스레드 부하를 제거했습니다.
+- **앨범 폴더 정렬 LINQ 제거 (`CustomAlbumRegistry.Scan`)**: `directories.OrderBy(...)` 대신 `Array.Sort(directories, StringComparer.OrdinalIgnoreCase)` 제자리 정렬을 사용해 스캔 시 불필요한 할당을 줄였습니다.
+- 검증: Release 빌드·단위 테스트 268건 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.38] - 2026-12-09
 
 ### 수정 및 개선 (8차 감사 10회차 — 재생 불가 음원 시작 시 경고·문서 정리)
