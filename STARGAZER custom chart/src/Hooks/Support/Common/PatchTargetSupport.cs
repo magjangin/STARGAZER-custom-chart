@@ -71,9 +71,18 @@ namespace STARGAZER_custom_chart
                 .InPhase(HookPhase.Postfix),
         };
 
-        private static IEnumerable<PatchSpec> GetInvocationPatchSpecs(HookPhase phase)
+        private static List<PatchSpec> GetInvocationPatchSpecs(HookPhase phase)
         {
-            return InvocationPatchSpecs.Where(spec => spec.Phase == phase);
+            var result = new List<PatchSpec>(InvocationPatchSpecs.Length);
+            for (int i = 0; i < InvocationPatchSpecs.Length; i++)
+            {
+                if (InvocationPatchSpecs[i].Phase == phase)
+                {
+                    result.Add(InvocationPatchSpecs[i]);
+                }
+            }
+
+            return result;
         }
 
         // ─────────────────────────────────────────────────────────────────────────────
@@ -175,7 +184,7 @@ namespace STARGAZER_custom_chart
 
                 if (LogOnce($"type.ambiguous.{fullName}"))
                 {
-                    MelonLogger.Warning($"[HookPatch][resolve] {fullName} 정확한 이름이 없고, 짧은 이름 '{shortKey}' 후보가 {matches.Count}개라 모호해서 쓰지 않습니다: {string.Join(", ", matches.Select(t => t.FullName))}");
+                    MelonLogger.Warning($"[HookPatch][resolve] {fullName} 정확한 이름이 없고, 짧은 이름 '{shortKey}' 후보가 {matches.Count}개라 모호해서 쓰지 않습니다: {JoinTypeFullNames(matches)}");
                 }
 
                 return null;
@@ -315,7 +324,7 @@ namespace STARGAZER_custom_chart
             }
             else if (candidates.Count > 1)
             {
-                MelonLogger.Warning($"[HookPatch][resolve] {spec.LogicalName} 시그니처 탐색 후보가 {candidates.Count}개라 모호해서 걸지 않습니다: {string.Join(" | ", candidates.Select(DescribeMethod))}");
+                MelonLogger.Warning($"[HookPatch][resolve] {spec.LogicalName} 시그니처 탐색 후보가 {candidates.Count}개라 모호해서 걸지 않습니다: {JoinMethodDescriptions(candidates)}");
             }
 
             return chosen;
@@ -364,12 +373,7 @@ namespace STARGAZER_custom_chart
 
             MethodInfo[] allMethods = GetAllMethods(type);
 
-            MethodInfo? exact = PatchResolutionLogic.PickBestBySignature(
-                allMethods.Where(m => string.Equals(m.Name, spec.MethodName, StringComparison.Ordinal)),
-                spec.ParameterCount,
-                spec.ParameterTypeNameContains,
-                exactTypeNames: false,
-                declaringType: type);
+            MethodInfo? exact = PickBestByNameAndSignature(allMethods, spec.MethodName, spec, type);
             if (exact is not null)
             {
                 return exact;
@@ -377,12 +381,7 @@ namespace STARGAZER_custom_chart
 
             foreach (string alternateName in spec.AlternateMethodNames)
             {
-                MethodInfo? alternate = PatchResolutionLogic.PickBestBySignature(
-                    allMethods.Where(m => string.Equals(m.Name, alternateName, StringComparison.Ordinal)),
-                    spec.ParameterCount,
-                    spec.ParameterTypeNameContains,
-                    exactTypeNames: false,
-                    declaringType: type);
+                MethodInfo? alternate = PickBestByNameAndSignature(allMethods, alternateName, spec, type);
                 if (alternate is not null)
                 {
                     MelonLogger.Warning($"[HookPatch][resolve] {spec.TypeName}.{spec.MethodName} 대신 대체 이름 {DescribeMethod(alternate)} 로 연결합니다.");
@@ -395,39 +394,90 @@ namespace STARGAZER_custom_chart
                 return ResolveLambdaMethod(type, spec, lambdaOwner);
             }
 
-            MethodInfo[] sameNameSameArity = allMethods
-                .Where(m => string.Equals(m.Name, spec.MethodName, StringComparison.Ordinal) && SafeGetParameterCount(m) == spec.ParameterCount)
-                .ToArray();
-            if (sameNameSameArity.Length == 1)
+            MethodInfo? sameNameSameArity = FindSingleMethodByNameAndArity(allMethods, spec.MethodName, spec.ParameterCount);
+            if (sameNameSameArity is not null)
             {
-                MelonLogger.Warning($"[HookPatch][resolve] {spec.TypeName}.{spec.MethodName} 파라미터 타입이 기대와 달라 개수만 맞는 유일 후보로 대체합니다: {DescribeMethod(sameNameSameArity[0])}");
-                return sameNameSameArity[0];
+                MelonLogger.Warning($"[HookPatch][resolve] {spec.TypeName}.{spec.MethodName} 파라미터 타입이 기대와 달라 개수만 맞는 유일 후보로 대체합니다: {DescribeMethod(sameNameSameArity)}");
+                return sameNameSameArity;
             }
 
             foreach (string alternateName in spec.AlternateMethodNames)
             {
-                MethodInfo[] altSameArity = allMethods
-                    .Where(m => string.Equals(m.Name, alternateName, StringComparison.Ordinal) && SafeGetParameterCount(m) == spec.ParameterCount)
-                    .ToArray();
-                if (altSameArity.Length == 1)
+                MethodInfo? altSameArity = FindSingleMethodByNameAndArity(allMethods, alternateName, spec.ParameterCount);
+                if (altSameArity is not null)
                 {
-                    MelonLogger.Warning($"[HookPatch][resolve] {spec.TypeName}.{spec.MethodName} 대체 이름({alternateName}) 개수 일치 유일 후보로 연결합니다: {DescribeMethod(altSameArity[0])}");
-                    return altSameArity[0];
+                    MelonLogger.Warning($"[HookPatch][resolve] {spec.TypeName}.{spec.MethodName} 대체 이름({alternateName}) 개수 일치 유일 후보로 연결합니다: {DescribeMethod(altSameArity)}");
+                    return altSameArity;
                 }
             }
 
             return null;
         }
 
+        private static MethodInfo? PickBestByNameAndSignature(MethodInfo[] methods, string methodName, PatchSpec spec, Type declaringType)
+        {
+            var matched = new List<MethodInfo>();
+            for (int i = 0; i < methods.Length; i++)
+            {
+                if (string.Equals(methods[i].Name, methodName, StringComparison.Ordinal))
+                {
+                    matched.Add(methods[i]);
+                }
+            }
+
+            if (matched.Count == 0)
+            {
+                return null;
+            }
+
+            return PatchResolutionLogic.PickBestBySignature(
+                matched,
+                spec.ParameterCount,
+                spec.ParameterTypeNameContains,
+                exactTypeNames: false,
+                declaringType: declaringType);
+        }
+
+        private static MethodInfo? FindSingleMethodByNameAndArity(MethodInfo[] methods, string methodName, int parameterCount)
+        {
+            MethodInfo? single = null;
+            for (int i = 0; i < methods.Length; i++)
+            {
+                MethodInfo m = methods[i];
+                if (!string.Equals(m.Name, methodName, StringComparison.Ordinal) || SafeGetParameterCount(m) != parameterCount)
+                {
+                    continue;
+                }
+
+                if (single is not null)
+                {
+                    return null;
+                }
+
+                single = m;
+            }
+
+            return single;
+        }
+
         private static int SafeGetParameterCount(MethodInfo method) => PatchResolutionLogic.SafeGetParameterCount(method);
 
         private static MethodInfo[] GetAllMethods(Type type)
         {
-            return PatchResolutionLogic.SafeGetMethods(
-                    type,
-                    BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
-                .Where(m => !m.IsAbstract && !m.IsGenericMethod && !m.IsGenericMethodDefinition)
-                .ToArray();
+            MethodInfo[] raw = PatchResolutionLogic.SafeGetMethods(
+                type,
+                BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            var filtered = new List<MethodInfo>(raw.Length);
+            for (int i = 0; i < raw.Length; i++)
+            {
+                MethodInfo m = raw[i];
+                if (!m.IsAbstract && !m.IsGenericMethod && !m.IsGenericMethodDefinition)
+                {
+                    filtered.Add(m);
+                }
+            }
+
+            return filtered.ToArray();
         }
 
         private static MethodInfo? ResolveLambdaMethod(Type ownerType, PatchSpec spec, string lambdaOwner)
@@ -446,10 +496,52 @@ namespace STARGAZER_custom_chart
 
             if (ambiguous.Count > 1)
             {
-                MelonLogger.Warning($"[HookPatch][resolve] 람다 {spec.TypeName}.{spec.MethodName} 후보가 {ambiguous.Count}개라 모호해서 걸지 않습니다(2차 Dual-Wrapper 경로가 대신 받습니다): {string.Join(" | ", ambiguous.Select(DescribeMethod))}");
+                MelonLogger.Warning($"[HookPatch][resolve] 람다 {spec.TypeName}.{spec.MethodName} 후보가 {ambiguous.Count}개라 모호해서 걸지 않습니다(2차 Dual-Wrapper 경로가 대신 받습니다): {JoinMethodDescriptions(ambiguous)}");
             }
 
             return null;
+        }
+
+        private static string JoinTypeFullNames(IReadOnlyList<Type> types)
+        {
+            if (types.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < types.Count; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(", ");
+                }
+
+                sb.Append(types[i].FullName);
+            }
+
+            return sb.ToString();
+        }
+
+        private static string JoinMethodDescriptions(IReadOnlyList<MethodInfo> methods)
+        {
+            if (methods.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < methods.Count; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(" | ");
+                }
+
+                sb.Append(DescribeMethod(methods[i]));
+            }
+
+            return sb.ToString();
         }
 
         private static string DescribeMethod(MethodInfo method) => PatchResolutionLogic.DescribeMethod(method);
@@ -518,7 +610,7 @@ namespace STARGAZER_custom_chart
         // Prepare()는 클래스 단위로 한 번, 대상마다 한 번씩 더 불리므로 결과를 resolved에 담아 재사용한다.
         private static bool PrepareTargets(
             List<MethodBase> resolved,
-            IEnumerable<PatchSpec> specs,
+            IReadOnlyList<PatchSpec> specs,
             string feature,
             Func<MethodInfo, bool>? targetFilter = null)
         {
@@ -527,10 +619,10 @@ namespace STARGAZER_custom_chart
                 return true;
             }
 
-            PatchSpec[] specList = specs as PatchSpec[] ?? specs.ToArray();
             var resolvedTokenKeys = new HashSet<(Module Module, int Token)>();
-            foreach (PatchSpec spec in specList)
+            for (int i = 0; i < specs.Count; i++)
             {
+                PatchSpec spec = specs[i];
                 MethodInfo? target = ResolveTargetMethod(spec);
                 if (target is null)
                 {
@@ -564,7 +656,7 @@ namespace STARGAZER_custom_chart
             }
 
             // 기능별 적용 수를 [Health] 요약에 남긴다(중복으로 건너뛴 항목은 적용으로 세지 않는다).
-            HookHealth.Report(feature, resolved.Count, specList.Length);
+            HookHealth.Report(feature, resolved.Count, specs.Count);
             return resolved.Count > 0;
         }
 
