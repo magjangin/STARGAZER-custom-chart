@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using MelonLoader;
 
@@ -172,10 +171,19 @@ namespace STARGAZER_custom_chart
                 MethodInfo? closedTryCast = null;
                 try
                 {
-                    MethodInfo? openTryCast = PatchResolutionLogic.SafeGetMethods(key.Source, BindingFlags.Public | BindingFlags.Instance)
-                        .FirstOrDefault(m => string.Equals(m.Name, "TryCast", StringComparison.Ordinal)
+                    MethodInfo[] methods = PatchResolutionLogic.SafeGetMethods(key.Source, BindingFlags.Public | BindingFlags.Instance);
+                    MethodInfo? openTryCast = null;
+                    for (int i = 0; i < methods.Length; i++)
+                    {
+                        MethodInfo m = methods[i];
+                        if (string.Equals(m.Name, "TryCast", StringComparison.Ordinal)
                             && m.IsGenericMethodDefinition
-                            && PatchResolutionLogic.SafeGetParameterCount(m) == 0);
+                            && PatchResolutionLogic.SafeGetParameterCount(m) == 0)
+                        {
+                            openTryCast = m;
+                            break;
+                        }
+                    }
                     if (openTryCast is not null)
                     {
                         closedTryCast = openTryCast.MakeGenericMethod(key.Target);
