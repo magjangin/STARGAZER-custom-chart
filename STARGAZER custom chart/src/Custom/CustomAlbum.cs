@@ -422,23 +422,33 @@ namespace STARGAZER_custom_chart
                 return candidateHit;
             }
 
-            var imageFiles = sortedFiles
-                .Where(f => ImageExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
-                .ToList();
+            string? firstImage = null;
+            string? firstPreferred = null;
+            int imageCount = 0;
+            for (int i = 0; i < sortedFiles.Length; i++)
+            {
+                string f = sortedFiles[i];
+                if (!ImageExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                firstImage ??= f;
+                if (firstPreferred is null && !NonJacketImageStems.Contains(Path.GetFileNameWithoutExtension(f)))
+                {
+                    firstPreferred = f;
+                }
+                imageCount++;
+            }
 
-            if (imageFiles.Count == 0)
+            if (firstImage is null)
             {
                 return null;
             }
 
-            var preferred = imageFiles
-                .Where(f => !NonJacketImageStems.Contains(Path.GetFileNameWithoutExtension(f)))
-                .ToList();
-
-            string selected = preferred.Count > 0 ? preferred[0] : imageFiles[0];
-            if (imageFiles.Count > 1)
+            string selected = firstPreferred ?? firstImage;
+            if (imageCount > 1)
             {
-                _warnings.Add($"자켓 후보 이미지가 {imageFiles.Count}개 있어 '{Path.GetFileName(selected)}' 를 자켓으로 사용합니다.");
+                _warnings.Add($"자켓 후보 이미지가 {imageCount}개 있어 '{Path.GetFileName(selected)}' 를 자켓으로 사용합니다.");
             }
 
             return selected;
