@@ -480,7 +480,7 @@ namespace STARGAZER_custom_chart
             for (int i = 0; i < raw.Length; i++)
             {
                 MethodInfo m = raw[i];
-                if (!m.IsAbstract && !m.IsGenericMethod && !m.IsGenericMethodDefinition)
+                if (!m.IsAbstract && !m.IsGenericMethod && !m.IsGenericMethodDefinition && !m.ContainsGenericParameters)
                 {
                     filtered.Add(m);
                 }
