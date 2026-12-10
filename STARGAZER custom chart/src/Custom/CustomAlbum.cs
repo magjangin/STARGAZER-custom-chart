@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 
 namespace STARGAZER_custom_chart
 {
@@ -229,7 +228,15 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
-            string? bms = BmsPath ?? _levelBmsPaths.Values.FirstOrDefault();
+            string? bms = BmsPath;
+            if (bms is null)
+            {
+                foreach (string value in _levelBmsPaths.Values)
+                {
+                    bms = value;
+                    break;
+                }
+            }
             if (bms is null)
             {
                 return;
@@ -428,7 +435,7 @@ namespace STARGAZER_custom_chart
             for (int i = 0; i < sortedFiles.Length; i++)
             {
                 string f = sortedFiles[i];
-                if (!ImageExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+                if (!IsImageExtension(Path.GetExtension(f)))
                 {
                     continue;
                 }
@@ -452,6 +459,19 @@ namespace STARGAZER_custom_chart
             }
 
             return selected;
+        }
+
+        private static bool IsImageExtension(string ext)
+        {
+            for (int i = 0; i < ImageExtensions.Length; i++)
+            {
+                if (string.Equals(ImageExtensions[i], ext, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }
