@@ -213,7 +213,7 @@ namespace STARGAZER_custom_chart
                 }
                 texture.hideFlags |= HideFlags.DontUnloadUnusedAsset;
 
-                sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+                sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
                 sprite.name = "CustomJacket_" + Path.GetFileNameWithoutExtension(fullPath);
                 sprite.hideFlags |= HideFlags.DontUnloadUnusedAsset;
                 EvictJacketCacheEntry(fullPath);
