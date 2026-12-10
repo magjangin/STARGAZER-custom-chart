@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.69] - 2026-12-10
+
+### Unity 생존 가드 강화 및 리플렉션 헬퍼 중복 제거 (12차 감사 10회차 — `ReflectionSupport`)
+- **`UnwrapAliveIl2Cpp` 파괴된 Unity 객체 감지 추가**: `Il2CppObjectBase.Pointer == IntPtr.Zero`뿐 아니라 `UnityEngine.Object == null`까지 함께 확인해 `Destroy`된 Unity 컴포넌트/에셋을 안전하게 걸러내도록 보강했습니다.
+- **`ResolveReadableProperty`·`ResolveWritableProperty` 통합**: 중복된 계층 프로퍼티 탐색 로직을 `ResolveIndexlessProperty` 단일 헬퍼로 통합했습니다.
+
 ## [1.2.68] - 2026-12-10
 
 ### 경계값 방어 및 테스트 보강 (12차 감사 9회차 — `CustomAlbum`·`BmsChart`)
