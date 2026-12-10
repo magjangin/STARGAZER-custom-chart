@@ -101,7 +101,7 @@ namespace STARGAZER_custom_chart
                 sourceDict as Il2CppSystem.Collections.Generic.Dictionary<string, string>
                 ?? (sourceDict as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<Il2CppSystem.Collections.Generic.Dictionary<string, string>>();
 
-            if (src is not null)
+            if (src is not null && src.Pointer != IntPtr.Zero)
             {
                 var enumerator = src.GetEnumerator();
                 try
@@ -222,6 +222,13 @@ namespace STARGAZER_custom_chart
 
         private static object? GetTrackMetaDataObject(object concreteTrack)
         {
+            object? aliveTrack = UnwrapAliveIl2Cpp(concreteTrack);
+            if (aliveTrack is null)
+            {
+                return null;
+            }
+            concreteTrack = aliveTrack;
+
             object? metaObj = TryGetMemberByType(
                 concreteTrack,
                 "INNER_TrackMetaData",
