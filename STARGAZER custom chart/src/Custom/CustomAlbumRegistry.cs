@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
+using System.Text;
 using MelonLoader;
 
 namespace STARGAZER_custom_chart
@@ -98,15 +98,55 @@ namespace STARGAZER_custom_chart
 
                 string levelBms = album.LevelBmsPaths.Count == 0
                     ? string.Empty
-                    : $" levelBms={string.Join("/", album.LevelBmsPaths.Select(kvp => $"{kvp.Key}:{Describe(kvp.Value)}"))}";
+                    : FormatLevelBmsSummary(album.LevelBmsPaths);
 
                 MelonLogger.Msg($"[Album] {album.Name}: title={album.DisplayName} artist={album.Artist} "
                     + $"bms={Describe(album.BmsPath)}{levelBms} music={Describe(album.MusicPath)} jacket={Describe(album.JacketPath)} "
-                    + $"levels={(album.Info is null || album.Info.Levels.Count == 0 ? "<none>" : string.Join("/", album.Info.Levels.Select(kvp => $"{kvp.Key}={kvp.Value}")))}");
+                    + $"levels={(album.Info is null || album.Info.Levels.Count == 0 ? "<none>" : FormatLevelsSummary(album.Info.Levels))}");
             }
 
             MelonLogger.Msg($"[Album] 총 {result.Count}개 앨범을 찾았습니다.");
             return result;
+        }
+
+        private static string FormatLevelBmsSummary(IReadOnlyDictionary<string, string> levelBmsPaths)
+        {
+            var sb = new StringBuilder(" levelBms=");
+            bool first = true;
+            foreach (KeyValuePair<string, string> kvp in levelBmsPaths)
+            {
+                if (!first)
+                {
+                    sb.Append('/');
+                }
+
+                first = false;
+                sb.Append(kvp.Key);
+                sb.Append(':');
+                sb.Append(Describe(kvp.Value));
+            }
+
+            return sb.ToString();
+        }
+
+        private static string FormatLevelsSummary(IReadOnlyDictionary<string, string> levels)
+        {
+            var sb = new StringBuilder();
+            bool first = true;
+            foreach (KeyValuePair<string, string> kvp in levels)
+            {
+                if (!first)
+                {
+                    sb.Append('/');
+                }
+
+                first = false;
+                sb.Append(kvp.Key);
+                sb.Append('=');
+                sb.Append(kvp.Value);
+            }
+
+            return sb.ToString();
         }
 
         private static CustomAlbum? TryLoadAlbum(string directoryPath)

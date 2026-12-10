@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
+using System.Text;
 using MelonLoader;
 using UnityEngine;
 
@@ -144,8 +144,7 @@ namespace STARGAZER_custom_chart
                 // 리프레시마다 불리는 경로라 문자열 키를 만들지 않고 (적용, 본 수) 조합별로 1회만 남긴다.
                 if (LoggedLevelDisplayCounts.Add((applied << 8) | (seen & 0xFF)))
                 {
-                    string summary = string.Join(", ", info.Levels.Select(kvp => $"{kvp.Key}={kvp.Value}"));
-                    MelonLogger.Msg($"[CustomLevel][LevelSelector] 난이도 표시 덮어쓰기: 적용={applied}/{seen} ({summary})");
+                    MelonLogger.Msg($"[CustomLevel][LevelSelector] 난이도 표시 덮어쓰기: 적용={applied}/{seen} ({FormatLevelSummary(info.Levels)})");
                 }
             }
             catch (Exception ex)
@@ -241,14 +240,38 @@ namespace STARGAZER_custom_chart
                 // 곡 선택 커서 이동마다 불리는 경로라 문자열 키를 만들지 않는다.
                 if (applied > 0 && LoggedFocusedLevelDisplayCounts.Add(applied))
                 {
-                    string summary = string.Join(", ", info.Levels.Select(kvp => $"{kvp.Key}={kvp.Value}"));
-                    MelonLogger.Msg($"[CustomLevel] 곡 선택 화면 난이도 표시를 덮어썼습니다(표시 전용): {summary}");
+                    MelonLogger.Msg($"[CustomLevel] 곡 선택 화면 난이도 표시를 덮어썼습니다(표시 전용): {FormatLevelSummary(info.Levels)}");
                 }
             }
             catch (Exception ex)
             {
                 MelonLogger.Warning($"[CustomLevel] 곡 선택 화면 난이도 덮어쓰기 실패: {ex.GetType().Name}: {ex.Message}");
             }
+        }
+
+        private static string FormatLevelSummary(IReadOnlyDictionary<string, string> levels)
+        {
+            if (levels.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            var sb = new StringBuilder();
+            bool first = true;
+            foreach (KeyValuePair<string, string> kvp in levels)
+            {
+                if (!first)
+                {
+                    sb.Append(", ");
+                }
+
+                first = false;
+                sb.Append(kvp.Key);
+                sb.Append('=');
+                sb.Append(kvp.Value);
+            }
+
+            return sb.ToString();
         }
 
         private static readonly string[] LevelUnitSetterCandidates = { "Set", "SetLevel", "FetchLevelText", "SetText" };
