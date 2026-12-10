@@ -119,6 +119,20 @@ namespace STARGAZER_custom_chart.Tests
         }
 
         [Fact]
+        public void EnumerateLines_AllowsConcurrentWriteAndDeleteShare()
+        {
+            string path = Path.Combine(_tempDir, "shared_delete.txt");
+            File.WriteAllText(path, "alpha\nbeta");
+
+            using var holder = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+            var lines = new System.Collections.Generic.List<string>(SafeTextReader.EnumerateLines(path));
+
+            Assert.Equal(2, lines.Count);
+            Assert.Equal("alpha", lines[0]);
+            Assert.Equal("beta", lines[1]);
+        }
+
+        [Fact]
         public void EnumerateLines_Gb18030Fallback_StreamsDecodedLines()
         {
             string path = Path.Combine(_tempDir, "lazy_gb18030.txt");

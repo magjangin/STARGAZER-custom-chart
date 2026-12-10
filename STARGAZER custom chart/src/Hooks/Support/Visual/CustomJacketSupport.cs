@@ -205,7 +205,34 @@ namespace STARGAZER_custom_chart
                     return null;
                 }
 
-                byte[] bytes = File.ReadAllBytes(fullPath);
+                byte[] bytes;
+                using (var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    if (stream.Length > MaxJacketFileBytes)
+                    {
+                        CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                        MelonLogger.Warning($"[CustomJacket] 자켓 이미지가 너무 큽니다({stream.Length} bytes > {MaxJacketFileBytes}): {fullPath}");
+                        return null;
+                    }
+
+                    int length = (int)stream.Length;
+                    bytes = new byte[length];
+                    int offset = 0;
+                    while (offset < length)
+                    {
+                        int read = stream.Read(bytes, offset, length - offset);
+                        if (read <= 0)
+                        {
+                            break;
+                        }
+                        offset += read;
+                    }
+
+                    if (offset != length)
+                    {
+                        Array.Resize(ref bytes, offset);
+                    }
+                }
                 texture = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false);
                 if (!ImageConversion.LoadImage(texture, bytes, markNonReadable: true))
                 {
