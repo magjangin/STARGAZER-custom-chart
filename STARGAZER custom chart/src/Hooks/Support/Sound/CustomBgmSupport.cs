@@ -17,14 +17,21 @@ namespace STARGAZER_custom_chart
         {
             foreach (CustomAlbum album in CustomAlbumRegistry.GetAlbums())
             {
-                if (album.MusicPath is null || !File.Exists(album.MusicPath))
+                try
                 {
-                    MelonLogger.Warning($"[BgmDebug] 음원 없음: {album.Name}");
-                    continue;
-                }
+                    if (album.MusicPath is null || !File.Exists(album.MusicPath))
+                    {
+                        MelonLogger.Warning($"[BgmDebug] 음원 없음: {album.Name}");
+                        continue;
+                    }
 
-                var file = new FileInfo(album.MusicPath);
-                MelonLogger.Msg($"[BgmDebug] 음원 확인({album.Name}): {file.Name} bytes={file.Length} modified={file.LastWriteTime:O}");
+                    var file = new FileInfo(album.MusicPath);
+                    MelonLogger.Msg($"[BgmDebug] 음원 확인({album.Name}): {file.Name} bytes={file.Length} modified={file.LastWriteTime:O}");
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[BgmDebug] 음원 확인 실패({album.Name}): {ex.GetType().Name}: {ex.Message}");
+                }
             }
         }
 
@@ -259,6 +266,11 @@ namespace STARGAZER_custom_chart
             if (value is not AudioClip clip)
             {
                 return value is null ? "<null>" : $"<{value.GetType().FullName ?? value.GetType().Name}>";
+            }
+
+            if (clip == null || clip.Pointer == IntPtr.Zero)
+            {
+                return "<AudioClip destroyed>";
             }
 
             try
@@ -583,7 +595,7 @@ namespace STARGAZER_custom_chart
         {
             if (CustomBgmClipCache.TryGetValue(fullPath, out BgmCacheEntry? cached))
             {
-                if (cached.Clip != null && GetLastWriteTimeUtcThrottled(fullPath) == cached.LastWriteUtc)
+                if (cached.Clip != null && cached.Clip.Pointer != IntPtr.Zero && GetLastWriteTimeUtcThrottled(fullPath) == cached.LastWriteUtc)
                 {
                     cached.LastAccessSeq = ++_bgmAccessSeq;
                     clip = cached.Clip;
