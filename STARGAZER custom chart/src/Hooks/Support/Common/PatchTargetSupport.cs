@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using MelonLoader;
 
@@ -310,9 +309,8 @@ namespace STARGAZER_custom_chart
             var names = new HashSet<string>(StringComparer.Ordinal) { spec.MethodName };
             names.UnionWith(spec.AlternateMethodNames);
 
-            IEnumerable<Type> allGameTypes = GetGameTypeIndex().Values.SelectMany(list => list);
             var (chosen, candidates) = PatchResolutionLogic.FindUniqueMethodAcrossTypes(
-                allGameTypes,
+                EnumerateAllGameTypes(),
                 names,
                 spec.ParameterCount,
                 spec.ParameterTypeNameContains,
@@ -328,6 +326,17 @@ namespace STARGAZER_custom_chart
             }
 
             return chosen;
+        }
+
+        private static IEnumerable<Type> EnumerateAllGameTypes()
+        {
+            foreach (List<Type> list in GetGameTypeIndex().Values)
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    yield return list[i];
+                }
+            }
         }
 
         // Il2CppInterop은 IL2CPP 인터페이스를 일반 클래스로 생성하므로(Type.IsInterface=false) 네이티브 클래스 플래그로 거른다.
