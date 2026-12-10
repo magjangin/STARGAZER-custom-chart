@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.60] - 2026-12-10
+
+### 파일 I/O 공유 잠금 일관성 강화 (12차 감사 1회차 — `SafeTextReader`·`CustomJacketSupport` `FileShare.Delete` 통일)
+- **`SafeTextReader.EnumerateLines` `FileShare.Delete` 허용**: 스트리밍 헤더 스캔 경로에서도 `FileShare.ReadWrite | FileShare.Delete`를 사용하도록 보강해 외부 편집기·동기화 도구의 원자적 파일 교체 중 공유 위반을 방지했습니다.
+- **`CustomJacketSupport.LoadCustomJacketSprite` `FileShare.ReadWrite | FileShare.Delete` 적용**: `File.ReadAllBytes` 대신 `FileStream`으로 읽어 외부 도구 점유 중에도 자켓 로딩이 실패하지 않도록 개선했습니다.
+- **테스트 보강**: `SafeTextReaderTests.EnumerateLines_AllowsConcurrentWriteAndDeleteShare` 추가.
+
 ## [1.2.59] - 2026-12-10
 
 ### 최종 정리 및 문서화 (11차 감사 15회차 — `System.Linq` 완전 제거·`AGENTS.md` 최신화)

@@ -641,7 +641,7 @@ namespace STARGAZER_custom_chart
             StreamReader? reader = null;
             try
             {
-                stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 long length = stream.Length;
                 if (length == 0 || length > MaxTextFileBytes)
                 {
