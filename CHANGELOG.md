@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.56] - 2026-12-10
+
+### 업데이트 내성 강화 (11차 감사 12회차 — `TrackRecordSaveGuardPatch` 트랙 추출 폴백 보강)
+- **`TrackRecordSaveGuardPatch.Prefix` 멤버 추출 폴백 보강**: `ITravelResultData`에서 `PlayData`/`TravelArgs`가 평탄화되거나 필드명이 바뀌더라도 트랙을 판별할 수 있도록 `Args`/`args`, `TrackData`/`trackData` 후보 및 `result` 직속 `ITrackData` 조회 폴백을 추가했습니다.
+- 감사 결과(`SaveGuardLogic`): `ShouldPreservePlaySession`·`ShouldClearLevelSelectorAlbum`·`Evaluate`의 방어적 차단 분기가 정상 동작함을 확인했습니다.
+- 검증: Release 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.55] - 2026-12-10
 
 ### 안정성 강화 (11차 감사 11회차 — `NoteMotionSupport` 핫패스 IL2CPP 포인터 가드)

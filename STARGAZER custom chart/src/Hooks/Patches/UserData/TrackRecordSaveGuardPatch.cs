@@ -39,8 +39,14 @@ namespace STARGAZER_custom_chart
                 try
                 {
                     object? result = UnwrapAliveIl2Cpp(__args is { Length: > 0 } ? __args[0] : null);
-                    object? playData = UnwrapAliveIl2Cpp(result is null ? null : TryGetMemberByType(result, "TravelArgs", "PlayData", "playData"));
-                    object? playTrack = UnwrapAliveIl2Cpp(playData is null ? null : TryGetMemberByType(playData, "ITrackData", "PlayTrack", "playTrack"));
+                    object? playData = UnwrapAliveIl2Cpp(result is null
+                        ? null
+                        : TryGetMemberByType(result, "TravelArgs", "PlayData", "playData", "Args", "args"));
+                    object? playTrack = UnwrapAliveIl2Cpp(playData is not null
+                        ? TryGetMemberByType(playData, "ITrackData", "PlayTrack", "playTrack", "TrackData", "trackData")
+                        : (result is not null
+                            ? TryGetMemberByType(result, "ITrackData", "PlayTrack", "playTrack", "TrackData", "trackData")
+                            : null));
                     CustomAlbum? album = playTrack is null ? null : TryGetAlbumForTrack(playTrack);
 
                     SaveGuardDecision decision = SaveGuardLogic.Evaluate(
