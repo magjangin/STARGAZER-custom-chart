@@ -73,6 +73,7 @@
 
 - **출력 경로:** `H:\steam\steamapps\common\Sixtar Gate STARGAZER\Mods\STARGAZER custom chart.dll`
 - **빠른 빌드:** `dotnet build -c Release` 또는 `.\build.bat Release`
+- **런타임 할당·I/O 규칙:** `STARGAZER custom chart/src/` 런타임 경로에는 `System.Linq`를 두지 않으며(식 트리 컴파일용 `System.Linq.Expressions`만 예외), 외부 파일 읽기는 `FileShare.ReadWrite | FileShare.Delete`를 허용한다.
 - 전체 빌드/테스트/배포 스크립트 및 릴리즈 절차는 [docs/handover/build-and-deploy.md](docs/handover/build-and-deploy.md) 참고.
 
 ---
