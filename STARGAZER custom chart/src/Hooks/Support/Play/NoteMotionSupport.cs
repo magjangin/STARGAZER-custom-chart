@@ -64,7 +64,7 @@ namespace STARGAZER_custom_chart
 
             try
             {
-                if (instance is not Il2CppObjectBase note)
+                if (instance is not Il2CppObjectBase note || note.Pointer == IntPtr.Zero)
                 {
                     return;
                 }
@@ -77,9 +77,9 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                // 파괴된 RectTransform에 접근하지 않도록 Unity null(== / !=)로 확인한다.
+                // 파괴된 RectTransform에 접근하지 않도록 Unity null(== / !=)과 Pointer를 함께 확인한다.
                 RectTransform? transform = state.RectTransform;
-                if (transform == null)
+                if (transform == null || transform.Pointer == IntPtr.Zero)
                 {
                     return;
                 }
@@ -89,7 +89,7 @@ namespace STARGAZER_custom_chart
                 if (frame - state.LastFrame > 5)
                 {
                     RectTransform? liveTransform = TryGetNoteRectTransform(note);
-                    if (liveTransform == null || liveTransform.Pointer != state.TransformPtr)
+                    if (liveTransform == null || liveTransform.Pointer == IntPtr.Zero || liveTransform.Pointer != state.TransformPtr)
                     {
                         return;
                     }
@@ -112,7 +112,7 @@ namespace STARGAZER_custom_chart
 
             try
             {
-                if (instance is not Il2CppObjectBase note)
+                if (instance is not Il2CppObjectBase note || note.Pointer == IntPtr.Zero)
                 {
                     return;
                 }
@@ -133,14 +133,16 @@ namespace STARGAZER_custom_chart
                 }
 
                 bool hasFrameGap = hasKnown && (frame - known!.LastFrame > 5);
-                RectTransform? transform = hasKnown && known!.RectTransform != null ? known.RectTransform : null;
+                RectTransform? transform = hasKnown && known!.RectTransform != null && known.RectTransform.Pointer != IntPtr.Zero
+                    ? known.RectTransform
+                    : null;
                 if (hasFrameGap && transform != null)
                 {
                     RectTransform? liveTransform = TryGetNoteRectTransform(note);
-                    if (liveTransform == null || liveTransform.Pointer != known!.TransformPtr)
+                    if (liveTransform == null || liveTransform.Pointer == IntPtr.Zero || liveTransform.Pointer != known!.TransformPtr)
                     {
                         // 포인터가 새 노트로 재사용됨
-                        transform = liveTransform;
+                        transform = liveTransform != null && liveTransform.Pointer != IntPtr.Zero ? liveTransform : null;
                         hasKnown = false;
                     }
                 }
@@ -149,7 +151,7 @@ namespace STARGAZER_custom_chart
                 if (transform == null)
                 {
                     transform = TryGetNoteRectTransform(note);
-                    if (transform == null)
+                    if (transform == null || transform.Pointer == IntPtr.Zero)
                     {
                         return;
                     }
