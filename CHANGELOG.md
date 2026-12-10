@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.48] - 2026-12-10
+
+### 안정성 및 할당 최적화 (11차 감사 4회차 — `HookInvocationSupport` LINQ 제거·IL2CPP 포인터 가드)
+- **`HookInvocationSupport` LINQ 제거**: `ValidateInvocationHookTable`, `TryEnablePlayerBaseAutoPlay`, `BuildInvocationSignature`, `ResolvePatternLoaderOnCompletedMembers`의 `.Select()`, `.ToDictionary()`, `.FirstOrDefault()`, `.Where().ToArray()`를 직접 루프 및 `StringBuilder` 직접 추가 방식으로 대체해 초기화·로깅 할당을 줄였습니다.
+- **파괴된 IL2CPP 인스턴스 가드**: `TryEnablePlayerBaseAutoPlay` 진입 시 `Il2CppObjectBase.Pointer == IntPtr.Zero` 검사를 추가했습니다.
+- 검증: Release 빌드·단위 테스트·bodycheck·텍스트 위생 검사 통과. *(인게임 실기 플레이 검증은 미확인.)*
+
 ## [1.2.47] - 2026-12-10
 
 ### 안정성 및 할당 최적화 (11차 감사 3회차 — `TrackSelector` 훅/컬렉션 지원 LINQ 제거)
