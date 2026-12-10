@@ -43,10 +43,12 @@ namespace STARGAZER_custom_chart
 
         private static void HandleTrackSelectorSetTracks(object? tracks)
         {
-            if (tracks is null)
+            object? aliveTracks = UnwrapAliveIl2Cpp(tracks);
+            if (aliveTracks is null)
             {
                 return;
             }
+            tracks = aliveTracks;
 
             try
             {
@@ -99,8 +101,9 @@ namespace STARGAZER_custom_chart
                 // 1회 순회로 목록에 이미 든 커스텀 트랙 포인터와 복제 원본 후보(비커스텀)를 함께 수집한다.
                 var presentClonePtrs = new HashSet<IntPtr>();
                 var nonCustomTracks = new List<object>(Math.Min(Math.Max(trackCount, 16), 256));
-                foreach (object? item in EnumerateCollectionItems(tracks, enumerateLimit))
+                foreach (object? rawItem in EnumerateCollectionItems(tracks, enumerateLimit))
                 {
+                    object? item = UnwrapAliveIl2Cpp(rawItem);
                     if (item is null)
                     {
                         continue;
