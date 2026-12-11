@@ -271,7 +271,13 @@ namespace STARGAZER_custom_chart
                     metadata?.LastWriteTimeUtc.Ticks);
                 string stampPath = Path.Combine(CustomConfig.FolderPath, ".game-fingerprint");
 
-                string? previous = File.Exists(stampPath) ? File.ReadAllText(stampPath).Trim() : null;
+                string? previous = null;
+                if (File.Exists(stampPath))
+                {
+                    using var stampStream = new FileStream(stampPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using var stampReader = new StreamReader(stampStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                    previous = stampReader.ReadToEnd().Trim();
+                }
                 switch (GameVersionLogic.Compare(previous, current))
                 {
                     case FingerprintComparison.FirstRun:
