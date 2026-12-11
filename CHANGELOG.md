@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.70] - 2026-12-10
+
+### Dual-Wrapper 및 레인 UID 탐색 IL2CPP 포인터 가드 (12차 감사 11회차 — `HookInvocationSupport`·`HookNoteProbes.BmsInject`)
+- **`TryWrapPatternLoaderOnCompleted` 생존 가드**: `PatternLoader` 인스턴스(`UnwrapAliveIl2Cpp`)와 `origAction.Pointer != IntPtr.Zero`를 확인해 해제된 로더·델리게이트를 감싸지 않도록 보강했습니다.
+- **`ResolveLaneUidsInOrder` 생존 가드**: `Layer.Lanes` 및 각 `Lane` 항목에 `UnwrapAliveIl2Cpp`를 적용해 파괴된 레인 객체 접근을 방지했습니다.
+
 ## [1.2.69] - 2026-12-10
 
 ### Unity 생존 가드 강화 및 리플렉션 헬퍼 중복 제거 (12차 감사 10회차 — `ReflectionSupport`)
