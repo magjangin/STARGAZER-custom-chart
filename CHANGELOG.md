@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.74] - 2026-12-10
+
+### 최종 정리·버전 일관성 테스트 및 문서화 최신화 (12차 감사 15회차)
+- **`RepositoryConsistencyTests` `MelonInfo` 버전 일관성 검증 추가**: `Properties/AssemblyInfo.cs`의 `MelonInfo` 버전이 `.csproj` `<Version>` 및 `CHANGELOG.md` 최상단 버전과 일치하는지 단위 테스트에서 자동 검증하도록 보강했습니다.
+- **`AGENTS.md` 최신화**: `System.Linq` 금지 테스트 가드 및 `UnwrapAliveIl2Cpp` 생존 검증 규칙을 문서에 반영했습니다.
+
 ## [1.2.73] - 2026-12-10
 
 ### `FocusedTrackViewerProbe` 정리 및 `System.Linq` 금지 단위 테스트 고정 (12차 감사 14회차)
