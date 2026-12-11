@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.71] - 2026-12-10
+
+### 지문 파일 공유 잠금·ACF 정규식 타임아웃 격리 (12차 감사 12회차 — `HookHealth`·`GameVersionLogic`)
+- **`HookHealth.CheckBinaryFingerprint` `FileShare.Delete` 적용**: `.game-fingerprint` 읽기에도 `FileShare.ReadWrite | FileShare.Delete`를 적용해 외부 동기화/백업 중 공유 위반을 방지했습니다.
+- **`GameVersionLogic.TryReadAcfValue` 타임아웃 예외 격리**: `RegexMatchTimeoutException` 발생 시 예외를 전파하지 않고 `null`을 반환하도록 보강했습니다.
+
 ## [1.2.70] - 2026-12-10
 
 ### Dual-Wrapper 및 레인 UID 탐색 IL2CPP 포인터 가드 (12차 감사 11회차 — `HookInvocationSupport`·`HookNoteProbes.BmsInject`)
