@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.73] - 2026-12-10
+
+### `FocusedTrackViewerProbe` 정리 및 `System.Linq` 금지 단위 테스트 고정 (12차 감사 14회차)
+- **`FocusedTrackViewerProbe` 정리**: `FocusedTrackViewerPostfix`의 중복 IL2CPP/Unity 생존 검사를 `UnwrapAliveIl2Cpp`로 통합하고, `FilterMethodsByName`/`FindAlternateMatchesInPriorityOrder`의 미매칭 빈 리스트 할당을 `EmptyMethods` 정적 재사용으로 제거했습니다.
+- **`RepositoryConsistencyTests.RuntimeSrc_DoesNotUseSystemLinq` 추가**: `STARGAZER custom chart/src/` 런타임 경로에 `using System.Linq;`가 재유입되지 않도록 테스트로 고정했습니다.
+
 ## [1.2.72] - 2026-12-10
 
 ### 자켓 캐시 해제 가드 및 0바이트 파일 조기 차단 (12차 감사 13회차 — `CustomJacketSupport`)
