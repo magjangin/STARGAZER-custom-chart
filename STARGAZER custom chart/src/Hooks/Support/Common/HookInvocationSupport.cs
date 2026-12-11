@@ -582,10 +582,12 @@ namespace STARGAZER_custom_chart
 
         private static void TryWrapPatternLoaderOnCompleted(object? instance)
         {
-            if (!IsCustomChartPlayActive || instance is null)
+            object? aliveInstance = UnwrapAliveIl2Cpp(instance);
+            if (!IsCustomChartPlayActive || aliveInstance is null)
             {
                 return;
             }
+            instance = aliveInstance;
 
             try
             {
@@ -607,7 +609,7 @@ namespace STARGAZER_custom_chart
 
                 Il2CppSystem.Action<Il2CppMikazuki.Pattern>? origAction = rawAction as Il2CppSystem.Action<Il2CppMikazuki.Pattern>
                     ?? (rawAction as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<Il2CppSystem.Action<Il2CppMikazuki.Pattern>>();
-                if (origAction is null)
+                if (origAction is null || origAction.Pointer == IntPtr.Zero)
                 {
                     if (rawAction is not null && LogOnce($"dualwrapper.badtype.{rawAction.GetType().FullName}"))
                     {
