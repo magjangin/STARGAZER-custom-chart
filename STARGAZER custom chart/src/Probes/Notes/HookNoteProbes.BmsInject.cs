@@ -747,15 +747,16 @@ namespace STARGAZER_custom_chart
         // "L0/L1..." 같은 이름을 하드코딩하지 않고 항상 런타임에 조회한다.
         private static string[] ResolveLaneUidsInOrder(object layer, int maxCount)
         {
-            object? lanesValue = TryGetMemberByType(layer, "List<Lane>", LayerLanesCandidateNames);
+            object? lanesValue = UnwrapAliveIl2Cpp(TryGetMemberByType(layer, "List<Lane>", LayerLanesCandidateNames));
             if (lanesValue is null)
             {
                 return Array.Empty<string>();
             }
 
             var result = new List<string>(maxCount);
-            foreach (object? lane in EnumerateCollectionItems(lanesValue, maxCount))
+            foreach (object? rawLane in EnumerateCollectionItems(lanesValue, maxCount))
             {
+                object? lane = UnwrapAliveIl2Cpp(rawLane);
                 if (lane is null)
                 {
                     continue;
