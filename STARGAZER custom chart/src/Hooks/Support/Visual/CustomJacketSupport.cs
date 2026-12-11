@@ -79,7 +79,7 @@ namespace STARGAZER_custom_chart
             }
 
             Texture2D? texFromSprite = null;
-            if (cached.Sprite != null)
+            if (cached.Sprite != null && cached.Sprite.Pointer != IntPtr.Zero)
             {
                 try
                 {
@@ -91,8 +91,8 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            Texture2D? tex = cached.Texture != null ? cached.Texture : texFromSprite;
-            if (tex != null)
+            Texture2D? tex = (cached.Texture != null && cached.Texture.Pointer != IntPtr.Zero) ? cached.Texture : texFromSprite;
+            if (tex != null && tex.Pointer != IntPtr.Zero)
             {
                 try
                 {
@@ -198,6 +198,12 @@ namespace STARGAZER_custom_chart
                     return null;
                 }
 
+                if (fileLength <= 0)
+                {
+                    CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                    return null;
+                }
+
                 if (fileLength > MaxJacketFileBytes)
                 {
                     CustomJacketFailedCache[fullPath] = lastWriteUtc;
@@ -208,6 +214,12 @@ namespace STARGAZER_custom_chart
                 byte[] bytes;
                 using (var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 {
+                    if (stream.Length <= 0)
+                    {
+                        CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                        return null;
+                    }
+
                     if (stream.Length > MaxJacketFileBytes)
                     {
                         CustomJacketFailedCache[fullPath] = lastWriteUtc;
@@ -233,6 +245,12 @@ namespace STARGAZER_custom_chart
                         Array.Resize(ref bytes, offset);
                     }
                 }
+                if (bytes.Length == 0)
+                {
+                    CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                    return null;
+                }
+
                 texture = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false);
                 if (!ImageConversion.LoadImage(texture, bytes, markNonReadable: true))
                 {
