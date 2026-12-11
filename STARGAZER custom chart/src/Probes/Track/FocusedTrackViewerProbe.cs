@@ -184,18 +184,20 @@ namespace STARGAZER_custom_chart
             return result;
         }
 
+        private static readonly List<MethodInfo> EmptyMethods = new List<MethodInfo>(0);
+
         private static List<MethodInfo> FilterMethodsByName(List<MethodInfo> methods, string methodName)
         {
-            var result = new List<MethodInfo>();
+            List<MethodInfo>? result = null;
             for (int i = 0; i < methods.Count; i++)
             {
                 if (string.Equals(methods[i].Name, methodName, StringComparison.Ordinal))
                 {
-                    result.Add(methods[i]);
+                    (result ??= new List<MethodInfo>(1)).Add(methods[i]);
                 }
             }
 
-            return result;
+            return result ?? EmptyMethods;
         }
 
         private static List<MethodInfo> FindAlternateMatchesInPriorityOrder(List<MethodInfo> declaredMethods, string expected)
@@ -212,25 +214,16 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            return new List<MethodInfo>(0);
+            return EmptyMethods;
         }
 
         private static void FocusedTrackViewerPostfix(MethodBase? __originalMethod, object? __instance)
         {
-            if (_isProbingFocusedTrackViewer || __instance is null)
+            if (_isProbingFocusedTrackViewer || UnwrapAliveIl2Cpp(__instance) is not { } aliveInstance)
             {
                 return;
             }
-
-            if (__instance is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase il2cpp && il2cpp.Pointer == IntPtr.Zero)
-            {
-                return;
-            }
-
-            if (__instance is UnityEngine.Object unityObj && unityObj == null)
-            {
-                return;
-            }
+            __instance = aliveInstance;
 
             _isProbingFocusedTrackViewer = true;
             try

@@ -76,5 +76,16 @@ namespace STARGAZER_custom_chart.Tests
             Assert.NotNull(csprojVersion);
             Assert.Equal(Version.Parse(csprojVersion!), versions[0]);
         }
+
+        [Fact]
+        public void RuntimeSrc_DoesNotUseSystemLinq()
+        {
+            string srcDir = Path.Combine(RepoRoot(), "STARGAZER custom chart", "src");
+            foreach (string file in Directory.EnumerateFiles(srcDir, "*.cs", SearchOption.AllDirectories))
+            {
+                string content = File.ReadAllText(file);
+                Assert.DoesNotMatch(@"(?m)^\s*using\s+System\.Linq\s*;", content);
+            }
+        }
     }
 }
