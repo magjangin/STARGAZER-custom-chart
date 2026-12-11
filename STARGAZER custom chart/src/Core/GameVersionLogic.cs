@@ -168,12 +168,19 @@ namespace STARGAZER_custom_chart
                 return null;
             }
 
-            Match match = Regex.Match(
-                acfText,
-                "(?:^|\\r?\\n)[ \\t]*\"" + Regex.Escape(key) + "\"[ \\t]+\"([^\"\\r\\n]*)\"",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
-                AcfRegexTimeout);
-            return match.Success ? match.Groups[1].Value : null;
+            try
+            {
+                Match match = Regex.Match(
+                    acfText,
+                    "(?:^|\\r?\\n)[ \\t]*\"" + Regex.Escape(key) + "\"[ \\t]+\"([^\"\\r\\n]*)\"",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+                    AcfRegexTimeout);
+                return match.Success ? match.Groups[1].Value : null;
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                return null;
+            }
         }
 
         internal static SteamBuildState ClassifyBuild(string? buildId)
