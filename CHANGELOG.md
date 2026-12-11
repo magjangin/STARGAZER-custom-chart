@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.2.72] - 2026-12-10
+
+### 자켓 캐시 해제 가드 및 0바이트 파일 조기 차단 (12차 감사 13회차 — `CustomJacketSupport`)
+- **`EvictJacketCacheEntry` 네이티브 포인터 가드**: `Sprite`·`Texture2D` 파괴 전 `Pointer != IntPtr.Zero`를 확인해 이미 해제된 네이티브 객체 접근을 방지했습니다.
+- **0바이트 자켓 조기 차단**: 빈 이미지 파일(`fileLength <= 0`)일 때 불필요한 `Texture2D` 생성·파괴를 건너뛰고 실패 캐시에 기록하도록 개선했습니다.
+
 ## [1.2.71] - 2026-12-10
 
 ### 지문 파일 공유 잠금·ACF 정규식 타임아웃 격리 (12차 감사 12회차 — `HookHealth`·`GameVersionLogic`)
