@@ -75,6 +75,11 @@ namespace STARGAZER_custom_chart.Tests
 
             Assert.NotNull(csprojVersion);
             Assert.Equal(Version.Parse(csprojVersion!), versions[0]);
+
+            string asmInfo = ReadRepoFile("STARGAZER custom chart", "Properties", "AssemblyInfo.cs");
+            Match melonInfo = Regex.Match(asmInfo, @"MelonInfo\(\s*typeof\([^)]*\)\s*,\s*""[^""]*""\s*,\s*""(\d+\.\d+\.\d+)""");
+            Assert.True(melonInfo.Success, "Properties/AssemblyInfo.cs에서 MelonInfo 버전을 찾지 못했습니다.");
+            Assert.Equal(csprojVersion, melonInfo.Groups[1].Value);
         }
 
         [Fact]
