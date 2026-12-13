@@ -17,15 +17,21 @@
 
   <ItemGroup>
     <Compile Include="..\STARGAZER custom chart\src\Bms\BmsChart.cs" Link="Source\BmsChart.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Bms\BmsChart.Parsing.cs" Link="Source\BmsChart.Parsing.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Bms\BmsChart.PostProcess.cs" Link="Source\BmsChart.PostProcess.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Core\GameVersionLogic.cs" Link="Source\GameVersionLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Custom\CustomAlbum.cs" Link="Source\CustomAlbum.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Custom\CustomConfig.cs" Link="Source\CustomConfig.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Custom\CustomConfig.Serialization.cs" Link="Source\CustomConfig.Serialization.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Custom\CustomTrackInfo.cs" Link="Source\CustomTrackInfo.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Patches\UserData\SaveGuardLogic.cs" Link="Source\SaveGuardLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\PatchResolutionLogic.cs" Link="Source\PatchResolutionLogic.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\PatchResolutionLogic.MethodMatching.cs" Link="Source\PatchResolutionLogic.MethodMatching.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\PatchResolutionLogic.LambdaAndDispatch.cs" Link="Source\PatchResolutionLogic.LambdaAndDispatch.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\AssetCacheEvictionLogic.cs" Link="Source\AssetCacheEvictionLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\FileStampPathLogic.cs" Link="Source\FileStampPathLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.cs" Link="Source\SafeTextReader.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.EncodingDetection.cs" Link="Source\SafeTextReader.EncodingDetection.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\LevelSelector\LevelKeyResolutionLogic.cs" Link="Source\LevelKeyResolutionLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Play\NoteMotionLogic.cs" Link="Source\NoteMotionLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Sound\AudioFormatLogic.cs" Link="Source\AudioFormatLogic.cs" />
