@@ -27,9 +27,13 @@ namespace STARGAZER_custom_chart.Tests
             BmsChart? chart = BmsChart.TryParse(path);
 
             Assert.NotNull(chart);
-            Assert.Equal(2, chart!.Measures.Count);
+            // 마디 1은 슬롯 0.0(200 BPM)과 슬롯 0.5(150 BPM) 두 구간으로 유연하게 분할된다.
+            Assert.Equal(3, chart!.Measures.Count);
             Assert.Equal(120.0, chart.Measures[0].Bpm);
-            Assert.Equal(150.0, chart.Measures[1].Bpm);
+            Assert.Equal(200.0, chart.Measures[1].Bpm);
+            Assert.Equal(0.5, chart.Measures[1].LengthRatio, 6);
+            Assert.Equal(150.0, chart.Measures[2].Bpm);
+            Assert.Equal(0.5, chart.Measures[2].LengthRatio, 6);
         }
 
         [Fact]
@@ -105,8 +109,12 @@ namespace STARGAZER_custom_chart.Tests
             BmsChart? chart = BmsChart.TryParse(path);
 
             Assert.NotNull(chart);
-            Assert.Single(chart!.Measures);
-            Assert.Equal(210.0, chart.Measures[0].Bpm);
+            // #00008:010002 -> 0/3 구간 180 BPM(길이 2/3), 2/3 구간 210 BPM(길이 1/3)으로 분할
+            Assert.Equal(2, chart!.Measures.Count);
+            Assert.Equal(180.0, chart.Measures[0].Bpm);
+            Assert.Equal(2.0 / 3.0, chart.Measures[0].LengthRatio, 6);
+            Assert.Equal(210.0, chart.Measures[1].Bpm);
+            Assert.Equal(1.0 / 3.0, chart.Measures[1].LengthRatio, 6);
         }
 
         [Fact]
@@ -241,8 +249,9 @@ namespace STARGAZER_custom_chart.Tests
             BmsChart? chart = BmsChart.TryParse(path);
 
             Assert.NotNull(chart);
-            Assert.Single(chart!.Measures);
-            Assert.Equal(210.0, chart.Measures[0].Bpm);
+            Assert.Equal(2, chart!.Measures.Count);
+            Assert.Equal(180.0, chart.Measures[0].Bpm);
+            Assert.Equal(210.0, chart.Measures[1].Bpm);
         }
 
         [Fact]
@@ -285,19 +294,46 @@ namespace STARGAZER_custom_chart.Tests
         }
 
         [Fact]
-        public void TryParse_SingleMidMeasureBpmChange_IsWarned()
+        public void TryParse_SingleMidMeasureBpmChange_SplitsMeasureAndShiftsNotes()
         {
             string path = WriteBms("mid_bpm.bms", string.Join("\n",
                 "#BPM 120",
                 "#WAV01 a.wav",
                 "#00003:0096",
-                "#00016:01"));
+                "#00016:01000100")); // beat 0 (앞 구간) + beat 2 (뒤 구간 시작)
 
             BmsChart? chart = BmsChart.TryParse(path);
 
             Assert.NotNull(chart);
-            Assert.Equal(150d, chart!.Measures[0].Bpm);
-            Assert.Contains(chart.Warnings, w => w.Contains("마디 중간"));
+            Assert.Empty(chart!.Warnings);
+            Assert.Equal(2, chart.Measures.Count);
+            Assert.Equal(120d, chart.Measures[0].Bpm);
+            Assert.Equal(0.5d, chart.Measures[0].LengthRatio, 6);
+            Assert.Single(chart.Measures[0].Notes);
+            Assert.Equal(0, chart.Measures[0].Notes[0].BeatNumerator);
+
+            Assert.Equal(150d, chart.Measures[1].Bpm);
+            Assert.Equal(0.5d, chart.Measures[1].LengthRatio, 6);
+            Assert.Single(chart.Measures[1].Notes);
+            Assert.Equal(0, chart.Measures[1].Notes[0].BeatNumerator);
+        }
+
+        [Fact]
+        public void TryParse_RedundantSameBpmChange_KeepsSingleMeasure()
+        {
+            string path = WriteBms("same_bpm.bms", string.Join("\n",
+                "#BPM 120",
+                "#WAV01 a.wav",
+                "#00003:0078", // 0x78 = 120 (변속 없음)
+                "#00016:01000100"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Single(chart!.Measures);
+            Assert.Equal(120d, chart.Measures[0].Bpm);
+            Assert.Equal(1.0d, chart.Measures[0].LengthRatio, 6);
+            Assert.Equal(2, chart.Measures[0].Notes.Count);
         }
 
         [Theory]
