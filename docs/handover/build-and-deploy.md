@@ -49,4 +49,10 @@
   - **공식 기록 오염/저장 차단 이상** → `[SaveGuard]`, `[Health][CRITICAL]`, `[HookPatch][resolve] … 시그니처 탐색` → `src/Hooks/Patches/UserData/TrackRecordSaveGuardPatch.cs`, `SaveGuardLogic.cs`, `PatchTargetSupport.ResolveTargetMethodByTypeScan` (`트랙 불일치` 경고가 반복되면 결과 데이터의 `PlayTrack`이 주입 객체와 다른 포인터인지부터 확인)
   - **올 퍼펙트 / 전곡 해금 / 오토플레이 미동작** → `[JudgePatch]`, `[UnlockAllPatch]`, `[PlayerBaseAutoPlay]`, `[Health]` → `JudgeAllPerfectPatch.cs`, `TrackUnlockAllPatch.cs`, `HookInvocationSupport.cs`, `HookHealth.cs` (올 퍼펙트 2/4면 Dead End 13 — static/instance 플래그부터)
   - **업데이트 경고가 거짓으로 뜸 / 안 뜸** → `[Health]` → `src/Core/GameVersionLogic.cs`(비교 규칙), `HookHealth.CheckBinaryFingerprint`/`CheckSteamBuild`, `savecustomkey/.game-fingerprint`
+- **GitHub 릴리스 배포 규칙**:
+  - **GitHub 릴리스에 배포할 때는 빌드된 `.dll` 파일 자체를 릴리스 에셋으로 올린다.** zip으로 묶어 올리지 않는다.
+  - 여러 DLL이 필요하면 각 `.dll`을 개별 에셋으로 첨부한다. (2026-12-01 사용자 지시)
+- **런타임 할당·I/O·생존 가드 규칙**:
+  - `STARGAZER custom chart/src/` 런타임 경로에는 `System.Linq`를 두지 않으며(식 트리 컴파일용 `System.Linq.Expressions`만 예외, `RuntimeSrc_DoesNotUseSystemLinq` 테스트로 고정), 외부 파일 읽기는 `FileShare.ReadWrite | FileShare.Delete`를 허용한다.
+  - IL2CPP·Unity 객체 경계에서는 `UnwrapAliveIl2Cpp`로 `Pointer != IntPtr.Zero` 및 `UnityEngine.Object` 파괴 여부를 함께 검증한다.
 - **변경 이력**: [CHANGELOG.md](../../CHANGELOG.md) 참고 (과거 작업 일지는 `docs/archive/` 보관).
