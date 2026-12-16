@@ -8,6 +8,9 @@ namespace STARGAZER_custom_chart
 {
     public sealed partial class StargazerCustomChartMod
     {
+        private static readonly string[] TrackIdCandidateNames = { "TrackID", "TrackId", "trackId", "trackid" };
+        private static readonly string[] MetaTrackIdCandidateNames = { "trackid", "trackId", "TrackID", "TrackId" };
+
         // 복제 원본 선택(CloneSourceSelection.Pick)에만 쓴다. 트랙 본체에 ID 프로퍼티가 없으면 메타데이터의 trackid로 폴백한다.
         // 주의: 커스텀 트랙도 공식 Starting Point의 복제본이라 TrackID가 똑같다 — 커스텀 식별에는 TryGetAlbumForTrack(포인터)만 쓴다.
         private static string? GetTrackIdText(object? track)
@@ -17,13 +20,13 @@ namespace STARGAZER_custom_chart
                 return null;
             }
 
-            string? trackId = TryGetMemberValue(track, "TrackID", "TrackId", "trackId", "trackid")?.ToString();
+            string? trackId = TryGetMemberValue(track, TrackIdCandidateNames)?.ToString();
             if (trackId is null)
             {
                 object? meta = GetTrackMetaDataObject(track);
                 if (meta is not null)
                 {
-                    trackId = TryGetMemberValue(meta, "trackid", "trackId", "TrackID", "TrackId")?.ToString();
+                    trackId = TryGetMemberValue(meta, MetaTrackIdCandidateNames)?.ToString();
                 }
             }
 

@@ -22,6 +22,8 @@ namespace STARGAZER_custom_chart
         private static readonly string[] DisplayNameEnCandidates = { "displaynameen" };
         private static readonly string[] ComposerCandidates = { "composer" };
         private static readonly string[] ArtistInfosCandidates = { "artistinfos" };
+        private static readonly string[] ArtistInfosReadCandidateNames = { "artistInfos", "ArtistInfos" };
+        private static readonly string[] TrackMetaDataCandidateNames = { "_metaData", "metaData", "MetaData", "m_metaData" };
 
         private static readonly ConcurrentDictionary<Type, MemberSetter> ArtistInfosSetterCache =
             new ConcurrentDictionary<Type, MemberSetter>();
@@ -196,7 +198,7 @@ namespace STARGAZER_custom_chart
         {
             try
             {
-                object? sourceDict = TryGetMemberByType(sourceMeta, "Dictionary<String,String>", "artistInfos", "ArtistInfos");
+                object? sourceDict = TryGetMemberByType(sourceMeta, "Dictionary<String,String>", ArtistInfosReadCandidateNames);
                 string? overrideValue = string.IsNullOrEmpty(artistOverride) ? null : artistOverride;
                 var fresh = CreateClonedArtistInfosDictionary(sourceDict, overrideValue);
                 if (overrideValue is not null)
@@ -232,10 +234,7 @@ namespace STARGAZER_custom_chart
             object? metaObj = TryGetMemberByType(
                 concreteTrack,
                 "INNER_TrackMetaData",
-                "_metaData",
-                "metaData",
-                "MetaData",
-                "m_metaData");
+                TrackMetaDataCandidateNames);
             if (metaObj is not null)
             {
                 return metaObj;
