@@ -58,6 +58,11 @@ namespace STARGAZER_custom_chart
         // 같은 기능이 지연 재시도로 여러 번 불려도 마지막 값이 이긴다(적용 수는 늘어나기만 한다).
         public static void Report(string feature, int applied, int expected, string? note = null)
         {
+            if (string.IsNullOrWhiteSpace(feature))
+            {
+                return;
+            }
+
             lock (Gate)
             {
                 if (!Entries.TryGetValue(feature, out Entry? entry))
@@ -82,6 +87,11 @@ namespace STARGAZER_custom_chart
         // (Report를 쓰면 한 번 정상이었다가 나중에 줄어도 정상으로 남는다 — Dead End 21과 같은 함정).
         public static void ReportCurrent(string feature, int applied, int expected, string? note = null)
         {
+            if (string.IsNullOrWhiteSpace(feature))
+            {
+                return;
+            }
+
             lock (Gate)
             {
                 if (!Entries.TryGetValue(feature, out Entry? entry))
