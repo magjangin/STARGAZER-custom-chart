@@ -68,5 +68,14 @@ namespace STARGAZER_custom_chart.Tests
             Assert.True(exact);
             Assert.Equal(2, enumerated);
         }
+
+        [Fact]
+        public void Pick_HandlesNullInputsSafely()
+        {
+            Assert.Null(CloneSourceSelection.Pick<string>(null!, id => id, out bool exact1));
+            Assert.False(exact1);
+            Assert.Null(CloneSourceSelection.Pick(new[] { "startingpoint" }, null!, out bool exact2));
+            Assert.False(exact2);
+        }
     }
 }

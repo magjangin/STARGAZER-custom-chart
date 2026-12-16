@@ -47,7 +47,7 @@ namespace STARGAZER_custom_chart
 
                 CopyFieldsAndProperties(sourceTrack, newTrack, skipMetaDataMembers: true, metaType: metaType);
 
-                object? assignedMeta = GetTrackMetaDataObject(newTrack);
+                object? assignedMeta = UnwrapAliveIl2Cpp(GetTrackMetaDataObject(newTrack));
                 if (assignedMeta is null
                     || HaveSameIl2CppIdentity(assignedMeta, sourceMeta)
                     || !HaveSameIl2CppIdentity(assignedMeta, newMeta))
@@ -251,7 +251,11 @@ namespace STARGAZER_custom_chart
 
         private static void CopyFieldsAndProperties(object source, object target, bool skipMetaDataMembers = false, Type? metaType = null)
         {
-            if (source is null || target is null) return;
+            object? aliveSource = UnwrapAliveIl2Cpp(source);
+            object? aliveTarget = UnwrapAliveIl2Cpp(target);
+            if (aliveSource is null || aliveTarget is null) return;
+            source = aliveSource;
+            target = aliveTarget;
             Type sourceType = source.GetType();
             Type targetType = target.GetType();
             if (sourceType != targetType && !sourceType.IsAssignableFrom(targetType))
