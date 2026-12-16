@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.15] - 2026-12-16
+
+### 커스텀 BGM 로더 무할당 스니핑·포인터 가드 및 후보 배열 정적화 (13차 감사 16회차)
+- **`CustomBgmSupport.Loader.ResolveAudioTypeForFile` `stackalloc` 전환**: 음원 형식 판별 버퍼를 힙 배열 대신 `stackalloc byte[AudioFormatLogic.SniffLength]`로 전환했습니다.
+- **`LoadCustomAudioClipCoroutine` `AudioClip` 포인터 가드 보강**: 캐시 등록 및 `finally` 정리 경로에서 `Pointer != IntPtr.Zero`를 확인해 해제된 네이티브 클립 접근을 차단했습니다.
+- **`CustomBgmSupport.UpdateCustomChartPlayState` 정적 후보 배열 재사용**: 플레이 진입마다 생성되던 멤버 후보 배열 3종을 `static readonly` 필드로 끌어올렸습니다.
+
 ## [1.3.14] - 2026-12-16
 
 ### 노트 연출 비유한수(NaN/Infinity) 방어 강화 (13차 감사 15회차)

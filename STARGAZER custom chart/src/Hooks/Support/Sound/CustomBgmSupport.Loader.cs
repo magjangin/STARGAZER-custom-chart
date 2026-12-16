@@ -109,14 +109,14 @@ namespace STARGAZER_custom_chart
             SniffedAudioFormat sniffed;
             try
             {
-                byte[] head = new byte[AudioFormatLogic.SniffLength];
+                Span<byte> head = stackalloc byte[AudioFormatLogic.SniffLength];
                 int read;
                 using (var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 {
-                    read = stream.Read(head, 0, head.Length);
+                    read = stream.Read(head);
                 }
 
-                sniffed = AudioFormatLogic.Sniff(new ReadOnlySpan<byte>(head, 0, read));
+                sniffed = AudioFormatLogic.Sniff(head.Slice(0, read));
             }
             catch (Exception ex)
             {
@@ -195,7 +195,7 @@ namespace STARGAZER_custom_chart
                     else
                     {
                         AudioClip? clip = DownloadHandlerAudioClip.GetContent(www);
-                        if (clip != null)
+                        if (clip != null && clip.Pointer != IntPtr.Zero)
                         {
                             completedClip = clip;
                             clip.name = "CustomBGM_" + Path.GetFileNameWithoutExtension(filePath);
@@ -231,7 +231,7 @@ namespace STARGAZER_custom_chart
             finally
             {
                 CustomBgmLoadsInProgress.Remove(filePath);
-                if (!cachedClip && completedClip != null)
+                if (!cachedClip && completedClip != null && completedClip.Pointer != IntPtr.Zero)
                 {
                     try
                     {

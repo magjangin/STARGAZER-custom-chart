@@ -230,6 +230,10 @@ namespace STARGAZER_custom_chart
             ResetNoteMotionState();
         }
 
+        private static readonly string[] PlayStateLevelNames = { "PlayLevel", "playLevel", "Level", "level" };
+        private static readonly string[] PlayStateTrackNames = { "PlayTrack", "playTrack", "Track", "track" };
+        private static readonly string[] TrackDisplayTitleNames = { "TrackDisplayName", "TrackDisplayNameEN", "DisplayName", "displayName" };
+
         private static void UpdateCustomChartPlayState(object? travelArgs)
         {
             ResetPlaySessionState();
@@ -241,16 +245,16 @@ namespace STARGAZER_custom_chart
 
             // 플레이 화면 난이도 표시에 쓰려고 이 시점에 재생 난이도를 기억해 둔다.
             // 업데이트로 TravelArgs 프로퍼티 이름이 바뀌어도 ELevels/ITrackData 유일 멤버 폴백으로 살아남도록 한다.
-            CustomChartPlayLevelKey = TryGetMemberByType(travelArgs, "ELevels", "PlayLevel", "playLevel", "Level", "level")?.ToString();
+            CustomChartPlayLevelKey = TryGetMemberByType(travelArgs, "ELevels", PlayStateLevelNames)?.ToString();
 
-            object? track = TryGetMemberByType(travelArgs, "ITrackData", "PlayTrack", "playTrack", "Track", "track");
+            object? track = TryGetMemberByType(travelArgs, "ITrackData", PlayStateTrackNames);
             if (track is null)
             {
                 MelonLogger.Msg("[BgmDebug] play state track=<null>");
                 return;
             }
 
-            string title = TryGetMemberValue(track, "TrackDisplayName", "TrackDisplayNameEN", "DisplayName", "displayName")?.ToString()
+            string title = TryGetMemberValue(track, TrackDisplayTitleNames)?.ToString()
                 ?? string.Empty;
             // 표시명은 사용자가 바꿀 수 있고, TrackID는 복제 원본인 공식 트랙과 동일하다.
             // 우리가 주입한 객체인지(객체 동일성)로만 확실하게 판별할 수 있다.
