@@ -2,6 +2,14 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.8] - 2026-12-16
+
+### 공용 훅·이중래퍼 포인터 가드 및 LRU 방출 빠른 경로 보강 (13차 감사 9회차)
+- **`HookInvocationSupport.TryEnablePlayerBaseAutoPlay` 정리**: 수동 `Pointer == IntPtr.Zero` 검사를 `UnwrapAliveIl2Cpp`로 통합해 파괴된 Unity 객체까지 차단하고, 세터 호출용 인자 배열을 `SingleTrueArg` 정적 재사용으로 전환했습니다.
+- **`HookInvocationSupport.DualWrapper` 콜백 포인터 가드**: 비동기 `onCompleted` 래퍼 실행 시 `pattern.Pointer != IntPtr.Zero` 및 `origAction.Pointer != IntPtr.Zero`를 확인해 씬 언로드 후 해제된 네이티브 델리게이트 호출을 방지했습니다.
+- **`AssetCacheEvictionLogic.SelectOldestEvictableKey` 빠른 경로**: 빈 캐시 조기 반환 및 `pinnedKeys.Count == 0`일 때 핀 검사 생략을 추가했습니다.
+- **테스트 보강**: `AssetCacheEvictionLogicTests.SelectOldestEvictableKey_HandlesEmptyCacheAndEmptyPinnedKeys`를 추가했습니다.
+
 ## [1.3.7] - 2026-12-16
 
 ### 텍스트 리더·URI 변환 버퍼 및 배열 할당 최적화 (13차 감사 8회차)
