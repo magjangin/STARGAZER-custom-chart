@@ -134,6 +134,8 @@ namespace STARGAZER_custom_chart.Tests
         [InlineData("21205351", "21205351", "1048580", true)] // Downloading(1048576) | Installed(4)
         [InlineData("21205351", "21205351", "2147483654", true)]  // 최상위 비트(2^31) | UpdateRequired(2) | Installed(4) — int 범위 밖
         [InlineData("21205351", "21205351", "2147483652", false)] // 최상위 비트(2^31) | Installed(4) — 대기 비트 없음
+        [InlineData("21205351", "21205351", "-1", false)]         // 손상된 음수 StateFlags — 부호 없는 정수만 허용
+        [InlineData("21205351", "21205351", "-2", false)]
         public void IsUpdatePending_RecognizesDownloadAndRunningFlags(string? buildId, string? target, string? flags, bool expected)
         {
             Assert.Equal(expected, GameVersionLogic.IsUpdatePending(buildId, target, flags));
