@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.17] - 2026-12-16
+
+### 트랙 선택·자켓·포커스 뷰어 할당 최적화 및 제네릭/포인터 가드 보강 (13차 감사 18회차)
+- **`TrackSelectorCollectionSupport`·`TrackSelectorReflectionSupport` 정적 후보 배열 재사용**: 트랙 목록 스캔(`GetTrackIdText`)과 메타데이터/아티스트 조회에서 호출마다 생성되던 `params string[]` 후보 배열을 `static readonly` 필드로 끌어올렸습니다.
+- **`FocusedTrackViewerProbe.FilterFocusedTrackViewerMethods` 제네릭 필터 일관화**: `IsGenericMethodDefinition`·`ContainsGenericParameters`까지 차단하도록 보강했습니다.
+- **`CustomJacketSupport.LoadCustomJacketSprite` `Sprite.Create` 포인터 가드**: 생성된 `Sprite`가 널/해제 포인터일 때 텍스처를 안전하게 파괴하고 실패 캐시에 기록하도록 보강했습니다.
+
 ## [1.3.16] - 2026-12-16
 
 ### 트랙 복제 IL2CPP 생존 가드 및 순수 선택 로직 널 입력 방어 (13차 감사 17회차)
