@@ -218,7 +218,7 @@ namespace STARGAZER_custom_chart
                     }
                 }
 
-                if (offsetX != 0f || offsetY != 0f)
+                if ((offsetX != 0f || offsetY != 0f) && float.IsFinite(offsetX) && float.IsFinite(offsetY))
                 {
                     Vector2 result = basePosition;
                     result.x += offsetX;

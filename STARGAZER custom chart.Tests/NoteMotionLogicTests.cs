@@ -68,5 +68,14 @@ namespace STARGAZER_custom_chart.Tests
             // RectTransform이 파괴된 노트는 활성 틱 차이와 무관하게 즉시 제거 대상이다.
             Assert.True(NoteMotionLogic.ShouldPruneState(currentActiveTick: 51, stateLastActiveTick: 50, isTransformAlive: false));
         }
+
+        [Fact]
+        public void ComputeOffsets_ReturnZeroOnNonFiniteInputs()
+        {
+            Assert.Equal((0f, 0f), NoteMotionLogic.ComputeChaosOffset(float.NaN, 100f, 0.5f, 1.5f));
+            Assert.Equal((0f, 0f), NoteMotionLogic.ComputeChaosOffset(0f, float.PositiveInfinity, 0.5f, 1.5f));
+            Assert.Equal(0f, NoteMotionLogic.ComputeSwayOffset(0.25f, float.NaN, 0f, 20f, true, 0.4f, 0.5f));
+            Assert.Equal(0f, NoteMotionLogic.ComputeSwayOffset(0.25f, 1f, float.PositiveInfinity, 20f, true, 0.4f, 0.5f));
+        }
     }
 }

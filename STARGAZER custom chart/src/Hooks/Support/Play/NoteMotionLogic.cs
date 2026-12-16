@@ -68,7 +68,11 @@ namespace STARGAZER_custom_chart
             float deltatime,
             float chaosFactor)
         {
-            if (chaosFactor == 1f || !float.IsFinite(deltatime) || !float.IsFinite(chaosFactor))
+            if (chaosFactor == 1f
+                || !float.IsFinite(velocityX)
+                || !float.IsFinite(velocityY)
+                || !float.IsFinite(deltatime)
+                || !float.IsFinite(chaosFactor))
             {
                 return (0f, 0f);
             }
@@ -86,13 +90,23 @@ namespace STARGAZER_custom_chart
             float dampingTime,
             float deltatime)
         {
-            if (amplitude <= 0f || !float.IsFinite(amplitude) || !float.IsFinite(timeSeconds) || !float.IsFinite(deltatime))
+            if (amplitude <= 0f
+                || !float.IsFinite(amplitude)
+                || !float.IsFinite(timeSeconds)
+                || !float.IsFinite(speedHz)
+                || !float.IsFinite(phase)
+                || !float.IsFinite(deltatime))
             {
                 return 0f;
             }
 
             float wave = MathF.Sin((timeSeconds * speedHz * 2f * MathF.PI) + phase);
-            if (!enableDamping || dampingTime <= 0f)
+            if (!float.IsFinite(wave))
+            {
+                return 0f;
+            }
+
+            if (!enableDamping || dampingTime <= 0f || !float.IsFinite(dampingTime))
             {
                 return amplitude * wave;
             }
