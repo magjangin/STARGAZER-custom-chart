@@ -2,6 +2,14 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.1] - 2026-12-16
+
+### Core 업데이트 판정·지문 파싱 및 HookHealth 입력 가드 보강 (13차 감사 2회차)
+- **`GameVersionLogic.IsUpdatePending` 음수 `StateFlags` 거짓 경고 차단**: `long.TryParse(..., NumberStyles.Integer)` 대신 `ulong.TryParse(..., NumberStyles.None)`을 사용해 손상된 음수 ACF 값(`-1`, `-2`)이 비트 마스크에 걸려 업데이트 대기로 오판되는 문제를 방지했습니다.
+- **`GameVersionLogic.TryGetPart` 무할당 스캔 전환**: `Substring`+`Split('|')` 배열 할당을 `IndexOf` 기반 스캔으로 교체했습니다.
+- **`HookHealth.Report`·`ReportCurrent` 빈 키 방어**: `string.IsNullOrWhiteSpace(feature)` 가드를 추가해 잘못된 호출자의 `ArgumentNullException` 전파를 차단했습니다.
+- **테스트 보강**: `GameVersionLogicTests`에 음수 `StateFlags` 거부 케이스를 추가했습니다.
+
 ## [1.3.0] - 2026-12-16
 
 ### 마이너 버전 승격 및 릴리즈 파이프라인·문서 동기화 (13차 감사 1회차)

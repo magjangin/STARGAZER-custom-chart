@@ -140,18 +140,32 @@ namespace STARGAZER_custom_chart
 
         internal static string? TryGetPart(string fingerprint, string part)
         {
-            if (string.IsNullOrEmpty(fingerprint) || !fingerprint.StartsWith(V2Prefix, StringComparison.Ordinal))
+            if (string.IsNullOrEmpty(fingerprint)
+                || string.IsNullOrEmpty(part)
+                || !fingerprint.StartsWith(V2Prefix, StringComparison.Ordinal))
             {
                 return null;
             }
 
-            string key = part + "=";
-            foreach (string segment in fingerprint.Substring(V2Prefix.Length).Split('|'))
+            int pos = V2Prefix.Length;
+            while (pos < fingerprint.Length)
             {
-                if (segment.StartsWith(key, StringComparison.Ordinal))
+                int sep = fingerprint.IndexOf('|', pos);
+                int segEnd = sep >= 0 ? sep : fingerprint.Length;
+                int segLen = segEnd - pos;
+                if (segLen > part.Length
+                    && fingerprint[pos + part.Length] == '='
+                    && string.Compare(fingerprint, pos, part, 0, part.Length, StringComparison.Ordinal) == 0)
                 {
-                    return segment.Substring(key.Length);
+                    return fingerprint.Substring(pos + part.Length + 1, segLen - part.Length - 1);
                 }
+
+                if (sep < 0)
+                {
+                    break;
+                }
+
+                pos = sep + 1;
             }
 
             return null;
@@ -197,14 +211,14 @@ namespace STARGAZER_custom_chart
 
         // Steam StateFlags 비트: UpdateRequired(2) | UpdateRunning(256) | UpdatePaused(512) | UpdateStarted(1024) |
         // Downloading(1048576) | Staging(2097152) | Committing(4194304).
-        private const int SteamStateFlagUpdatePendingMask = 2 | 256 | 512 | 1024 | 1048576 | 2097152 | 4194304;
+        private const ulong SteamStateFlagUpdatePendingMask = 2UL | 256UL | 512UL | 1024UL | 1048576UL | 2097152UL | 4194304UL;
 
         // Steam이 업데이트를 대기 중인지(다음 실행 전에 고정 빌드가 깨질 수 있는지) 판정한다.
         //  - TargetBuildID가 비었거나 "0"이면 "대기 없음"이다. Steam은 대기 중인 업데이트가 없을 때 0을 쓰기도 해서,
         //    예전처럼 buildid와 다르기만 하면 경고하면 "BuildID 0 으로 업데이트 대기 중"이라는 거짓 경고가 뜰 수 있었다.
         //  - StateFlags에 위 마스크(UpdateRequired/Running/Paused/Started/Downloading/Staging/Committing) 비트가 있으면
-        //    TargetBuildID와 무관하게 대기 중이다. StateFlags는 Steam 쪽에서 uint32라 int로 읽으면 최상위 비트가 선 값
-        //    (> 2147483647)을 파싱하지 못해 경고가 조용히 빠졌다 — long으로 읽는다.
+        //    TargetBuildID와 무관하게 대기 중이다. StateFlags는 Steam 쪽에서 uint32라 ulong(NumberStyles.None)으로 읽어
+        //    최상위 비트가 선 값(> 2147483647)은 정상 판정하고 음수/손상 값은 거짓 경고 없이 거부한다.
         internal static bool IsUpdatePending(string? buildId, string? targetBuildId, string? stateFlags)
         {
             string? current = buildId?.Trim();
@@ -214,8 +228,8 @@ namespace STARGAZER_custom_chart
                 && !string.Equals(target, "0", StringComparison.Ordinal)
                 && !string.Equals(target, current, StringComparison.Ordinal);
 
-            bool flagPending = long.TryParse(stateFlags?.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long flags)
-                && (flags & SteamStateFlagUpdatePendingMask) != 0;
+            bool flagPending = ulong.TryParse(stateFlags?.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out ulong flags)
+                && (flags & SteamStateFlagUpdatePendingMask) != 0UL;
 
             return targetPending || flagPending;
         }
