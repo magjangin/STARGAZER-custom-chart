@@ -290,6 +290,7 @@ namespace STARGAZER_custom_chart
 
         private static int? TryGetCollectionCount(object? value)
         {
+            value = UnwrapAliveIl2Cpp(value);
             if (value is null)
             {
                 return null;

@@ -34,7 +34,7 @@ namespace STARGAZER_custom_chart
                     }
                 }
 
-                object? layersValue = TryGetMemberByType(instance, "List<Layer>", "Layers", "layers");
+                object? layersValue = UnwrapAliveIl2Cpp(TryGetMemberByType(instance, "List<Layer>", "Layers", "layers"));
                 if (layersValue is null)
                 {
                     MelonLogger.Warning($"[NoteProbe] {source} Pattern.Layers를 찾지 못했습니다.");
@@ -107,13 +107,22 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
+                IntPtr firstAreasPtr = TryGetIl2CppPointer(firstAreasValue);
                 var extraLayerAreas = new List<object>(Math.Max(0, allLayerAreas.Count - 1));
                 for (int i = 0; i < allLayerAreas.Count; i++)
                 {
-                    if (!ReferenceEquals(allLayerAreas[i], firstAreasValue))
+                    object candidateAreas = allLayerAreas[i];
+                    if (ReferenceEquals(candidateAreas, firstAreasValue))
                     {
-                        extraLayerAreas.Add(allLayerAreas[i]);
+                        continue;
                     }
+
+                    if (firstAreasPtr != IntPtr.Zero && TryGetIl2CppPointer(candidateAreas) == firstAreasPtr)
+                    {
+                        continue;
+                    }
+
+                    extraLayerAreas.Add(candidateAreas);
                 }
 
                 if (TryInjectBmsChart(firstLayer, firstAreasValue, templateArea, templateNote, extraLayerAreas)
