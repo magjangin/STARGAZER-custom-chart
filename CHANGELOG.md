@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.6] - 2026-12-16
+
+### 설정 파일 전각 불리언 파싱 지원 및 오타 제안 정규화 캐싱 (13차 감사 7회차)
+- **`CustomConfig.ParseBool` 전각 IME 입력 지원**: `NormalizeNumberText(text).ToLowerInvariant()`를 적용해 한글/CJK IME 전각 입력(`１`, `０`, `ｔｒｕｅ`, `ｆａｌｓｅ`)도 정상적으로 불리언 값으로 해석되도록 개선했습니다.
+- **`ConfigEntry.NormalizedKey` 사전 계산**: `FindUnknownKeys`가 알 수 없는 키를 검사할 때마다 알려진 설정 키를 반복 정규화하던 할당을 제거했습니다.
+- **테스트 보강**: `CustomConfigTests.LoadFromFolder_ReadsFullWidthBooleanValues`를 추가했습니다.
+
 ## [1.3.5] - 2026-12-16
 
 ### 커스텀 앨범 0바이트 후보 우회 및 오디오 스니핑 무할당 전환 (13차 감사 6회차)
