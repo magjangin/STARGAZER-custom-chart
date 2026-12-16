@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.12] - 2026-12-16
+
+### SaveGuard 정적 후보 배열 재사용 및 비활성 세션 커스텀 트랙 차단 회귀 테스트 (13차 감사 13회차)
+- **`TrackRecordSaveGuardPatch.Prefix` 후보 배열 재사용**: `SaveTrackRecord` 호출마다 생성되던 `params string[]` 후보 배열을 공용 정적 배열(`ResultPlayDataNames`, `ResultPlayTrackNames`)로 통합해 중복 정의와 할당을 제거했습니다.
+- **테스트 보강**: `SaveGuardLogicTests.Evaluate_CustomTrack_AlwaysBlocked`에 `isCustomPlayActive=false` 상태에서도 주입 커스텀 트랙이 무조건 차단되는 회귀 케이스를 추가했습니다.
+
 ## [1.3.11] - 2026-12-16
 
 ### 전곡 해금 제네릭 게터 필터·진단 보강 및 올 퍼펙트 시그니처 테이블 정적화 (13차 감사 12회차)
