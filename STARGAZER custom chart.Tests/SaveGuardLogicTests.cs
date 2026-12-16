@@ -27,6 +27,9 @@ namespace STARGAZER_custom_chart.Tests
         {
             Assert.Equal(SaveGuardDecision.BlockCustomTrack,
                 SaveGuardLogic.Evaluate(true, true, true, true, false, true, false));
+            // 씬 전환 등으로 isCustomPlayActive가 먼저 내려갔더라도 주입 트랙 포인터가 일치하면 무조건 차단한다.
+            Assert.Equal(SaveGuardDecision.BlockCustomTrack,
+                SaveGuardLogic.Evaluate(true, true, true, false, false, true, false));
         }
 
         // 플레이 시작 시엔 커스텀으로 판정됐는데 결과의 트랙이 우리 주입 객체로 식별되지 않는 경우

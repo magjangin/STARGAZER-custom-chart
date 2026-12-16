@@ -41,11 +41,11 @@ namespace STARGAZER_custom_chart
                     object? result = UnwrapAliveIl2Cpp(__args is { Length: > 0 } ? __args[0] : null);
                     object? playData = UnwrapAliveIl2Cpp(result is null
                         ? null
-                        : TryGetMemberByType(result, "TravelArgs", "PlayData", "playData", "Args", "args"));
+                        : TryGetMemberByType(result, "TravelArgs", ResultPlayDataNames));
                     object? playTrack = UnwrapAliveIl2Cpp(playData is not null
-                        ? TryGetMemberByType(playData, "ITrackData", "PlayTrack", "playTrack", "TrackData", "trackData")
+                        ? TryGetMemberByType(playData, "ITrackData", ResultPlayTrackNames)
                         : (result is not null
-                            ? TryGetMemberByType(result, "ITrackData", "PlayTrack", "playTrack", "TrackData", "trackData")
+                            ? TryGetMemberByType(result, "ITrackData", ResultPlayTrackNames)
                             : null));
                     CustomAlbum? album = playTrack is null ? null : TryGetAlbumForTrack(playTrack);
 
