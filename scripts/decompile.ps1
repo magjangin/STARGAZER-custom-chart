@@ -29,8 +29,9 @@ if (-not (Test-Path $asmDir)) {
 if (-not (Get-Command ilspycmd -ErrorAction SilentlyContinue)) {
     throw "ilspycmd가 없음. 'dotnet tool install -g ilspycmd'로 설치할 것."
 }
-if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-    throw "python이 없음. 시그니처 추출에 필요함."
+$pythonExe = @('python', 'python3', 'py') | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue } | Select-Object -First 1
+if (-not $pythonExe) {
+    throw "python(또는 python3/py)이 없음. 시그니처 추출에 필요함."
 }
 
 New-Item -ItemType Directory -Force -Path $outRoot | Out-Null
@@ -76,7 +77,7 @@ foreach ($name in $targets) {
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        python $stripper $rawDir $outDir
+        & $pythonExe $stripper $rawDir $outDir
         if ($LASTEXITCODE -ne 0) {
             throw "strip_bodies.py 실패($LASTEXITCODE): $name"
         }

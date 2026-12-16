@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.18] - 2026-12-16
+
+### 텍스트 위생 검사 범위 확대 및 분석 스크립트 Python 탐색 통일 (13차 감사 19회차)
+- **`scripts/check_text_hygiene.py` 확장자 확대**: `.slnx`·`.xml` 파일을 검사 대상에 포함해 솔루션 파일(`STARGAZER custom chart.slnx`)까지 UTF-8·제어 문자 위생을 검증하도록 보강했습니다.
+- **`scripts/decompile.ps1`·`disasm.ps1`·`slice.ps1` Python 실행기 폴백 통일**: `tools/release.ps1`과 동일하게 `python` → `python3` → `py` 순으로 탐색하도록 개선했습니다.
+
 ## [1.3.17] - 2026-12-16
 
 ### 트랙 선택·자켓·포커스 뷰어 할당 최적화 및 제네릭/포인터 가드 보강 (13차 감사 18회차)
