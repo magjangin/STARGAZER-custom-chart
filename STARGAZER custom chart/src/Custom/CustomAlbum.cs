@@ -201,14 +201,14 @@ namespace STARGAZER_custom_chart
 
             try
             {
-                byte[] head = new byte[AudioFormatLogic.SniffLength];
+                Span<byte> head = stackalloc byte[AudioFormatLogic.SniffLength];
                 int read;
                 using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 {
-                    read = stream.Read(head, 0, head.Length);
+                    read = stream.Read(head);
                 }
 
-                string? reason = AudioFormatLogic.DescribeUnsupported(AudioFormatLogic.Sniff(new ReadOnlySpan<byte>(head, 0, read)));
+                string? reason = AudioFormatLogic.DescribeUnsupported(AudioFormatLogic.Sniff(head.Slice(0, read)));
                 if (reason is not null)
                 {
                     _warnings.Add($"{label} 파일 '{Path.GetFileName(path)}': {reason}");
@@ -368,12 +368,24 @@ namespace STARGAZER_custom_chart
         {
             foreach (string candidate in candidates)
             {
-                if (byName.TryGetValue(candidate, out string? hit))
+                if (byName.TryGetValue(candidate, out string? hit) && IsNonEmptyFile(hit))
                 {
                     return hit;
                 }
             }
             return null;
+        }
+
+        private static bool IsNonEmptyFile(string path)
+        {
+            try
+            {
+                return new FileInfo(path).Length > 0;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private static string? FirstNamed(Dictionary<string, string> byName, string fileName)

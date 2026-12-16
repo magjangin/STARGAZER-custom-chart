@@ -206,5 +206,21 @@ namespace STARGAZER_custom_chart.Tests
             Assert.NotNull(album);
             Assert.EndsWith("track.mp3", album!.MusicPath);
         }
+
+        [Fact]
+        public void TryLoad_SkipsZeroByteNamedMusicAndJacketCandidates()
+        {
+            File.WriteAllBytes(Path.Combine(_tempDir, "music.ogg"), Array.Empty<byte>());
+            File.WriteAllText(Path.Combine(_tempDir, "music.mp3"), "valid-mp3");
+            File.WriteAllBytes(Path.Combine(_tempDir, "jacket.png"), Array.Empty<byte>());
+            File.WriteAllText(Path.Combine(_tempDir, "cover.jpg"), "valid-jpg");
+            File.WriteAllText(Path.Combine(_tempDir, "chart.bms"), "#BPM 120");
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.EndsWith("music.mp3", album!.MusicPath);
+            Assert.EndsWith("cover.jpg", album.JacketPath);
+        }
     }
 }
