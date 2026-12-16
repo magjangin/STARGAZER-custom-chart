@@ -16,6 +16,11 @@ namespace STARGAZER_custom_chart
         public static T? Pick<T>(IEnumerable<T> items, Func<T, string?> idOf, out bool exactMatch)
         {
             exactMatch = false;
+            if (items is null || idOf is null)
+            {
+                return default;
+            }
+
             T? prefixMatch = default;
             bool hasPrefixMatch = false;
 

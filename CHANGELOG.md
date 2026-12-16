@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.16] - 2026-12-16
+
+### 트랙 복제 IL2CPP 생존 가드 및 순수 선택 로직 널 입력 방어 (13차 감사 17회차)
+- **`TrackSelectorCloningSupport` 포인터 가드 보강**: `CopyFieldsAndProperties`의 `source`/`target`과 `CloneTrackData`의 `assignedMeta`에 `UnwrapAliveIl2Cpp`를 적용해 해제된 네이티브 래퍼 복사를 차단했습니다.
+- **`CloneSourceSelection.Pick`·`CustomTrackInjectionLogic.FindAlbumsMissingFromList` 널 입력 가드**: 널 컬렉션/셀렉터 입력 시 예외 대신 안전한 기본값을 반환하도록 보강했습니다.
+- **테스트 보강**: `CloneSourceSelectionTests.Pick_HandlesNullInputsSafely`를 추가했습니다.
+
 ## [1.3.15] - 2026-12-16
 
 ### 커스텀 BGM 로더 무할당 스니핑·포인터 가드 및 후보 배열 정적화 (13차 감사 16회차)

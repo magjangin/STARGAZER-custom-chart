@@ -20,10 +20,15 @@ namespace STARGAZER_custom_chart
             where T : struct
         {
             var missing = new List<int>();
+            if (clonePerAlbum is null || clonePerAlbum.Count == 0)
+            {
+                return missing;
+            }
+
             for (int i = 0; i < clonePerAlbum.Count; i++)
             {
                 T? clone = clonePerAlbum[i];
-                if (clone is null || !itemsInList.Contains(clone.Value))
+                if (clone is null || itemsInList is null || !itemsInList.Contains(clone.Value))
                 {
                     missing.Add(i);
                 }
