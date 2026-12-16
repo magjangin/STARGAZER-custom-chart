@@ -237,6 +237,18 @@ namespace STARGAZER_custom_chart.Tests
         }
 
         [Fact]
+        public void LoadFromFolder_ReadsFullWidthBooleanValues()
+        {
+            File.WriteAllText(Path.Combine(_tempDir, "config.txt"), "NoteSway=１\nUnlockAll=０\nAllPerfect=ｔｒｕｅ\n");
+
+            CustomConfig.Settings settings = CustomConfig.LoadFromFolder(_tempDir);
+
+            Assert.True(settings.NoteSway);
+            Assert.False(settings.UnlockAll);
+            Assert.True(settings.AllPerfect);
+        }
+
+        [Fact]
         public void AttachLogger_NullArguments_DoNotThrow()
         {
             CustomConfig.AttachLogger(null!, null!);
