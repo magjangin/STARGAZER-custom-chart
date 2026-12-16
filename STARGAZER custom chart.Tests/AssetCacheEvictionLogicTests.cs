@@ -47,5 +47,19 @@ namespace STARGAZER_custom_chart.Tests
                 static seq => seq,
                 new[] { @"H:\hwa\songA\jacket.png" }));
         }
+
+        [Fact]
+        public void SelectOldestEvictableKey_HandlesEmptyCacheAndEmptyPinnedKeys()
+        {
+            var empty = new Dictionary<string, long>();
+            Assert.Null(AssetCacheEvictionLogic.SelectOldestEvictableKey(empty, static seq => seq, System.Array.Empty<string>()));
+
+            var cache = new Dictionary<string, long>
+            {
+                [@"H:\hwa\b\jacket.png"] = 10,
+                [@"H:\hwa\a\jacket.png"] = 2,
+            };
+            Assert.Equal(@"H:\hwa\a\jacket.png", AssetCacheEvictionLogic.SelectOldestEvictableKey(cache, static seq => seq, System.Array.Empty<string>()));
+        }
     }
 }

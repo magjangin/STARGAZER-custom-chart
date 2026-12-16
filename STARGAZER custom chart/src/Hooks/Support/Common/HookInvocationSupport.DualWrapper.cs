@@ -271,7 +271,7 @@ namespace STARGAZER_custom_chart
                 {
                     try
                     {
-                        if (pattern != null && IsCustomChartPlayActive)
+                        if (pattern != null && pattern.Pointer != IntPtr.Zero && IsCustomChartPlayActive)
                         {
                             ProbeNoteArrayMembers(pattern, PatternLoaderDualWrapperProbeSource);
                         }
@@ -281,7 +281,10 @@ namespace STARGAZER_custom_chart
                         MelonLogger.Warning($"[DualWrapper] Exception in pattern probe: {FormatExceptionMessage(ex)}");
                     }
 
-                    origAction.Invoke(pattern!);
+                    if (origAction.Pointer != IntPtr.Zero)
+                    {
+                        origAction.Invoke(pattern!);
+                    }
                 };
 
                 Il2CppSystem.Action<Il2CppMikazuki.Pattern> wrapper = managedDelegate;
