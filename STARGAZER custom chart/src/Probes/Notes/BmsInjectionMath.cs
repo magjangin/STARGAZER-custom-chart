@@ -16,14 +16,19 @@ namespace STARGAZER_custom_chart
 
         internal static long Gcd(long a, long b)
         {
-            a = Math.Abs(a);
-            b = Math.Abs(b);
-            while (b != 0)
+            ulong ua = a < 0 ? unchecked((ulong)(-(a + 1)) + 1UL) : (ulong)a;
+            ulong ub = b < 0 ? unchecked((ulong)(-(b + 1)) + 1UL) : (ulong)b;
+            while (ub != 0UL)
             {
-                (a, b) = (b, a % b);
+                (ua, ub) = (ub, ua % ub);
             }
 
-            return Math.Max(a, 1);
+            if (ua == 0UL)
+            {
+                return 1;
+            }
+
+            return ua > (ulong)long.MaxValue ? long.MaxValue : (long)ua;
         }
 
         internal static (int Numerator, int Denominator) ComputeMeasureLengthFraction(
