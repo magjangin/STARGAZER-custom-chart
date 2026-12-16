@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.10] - 2026-12-16
+
+### 리플렉션 경계 전역 IL2CPP 생존 가드 및 팩토리 인자 재사용 (13차 감사 11회차)
+- **`ReflectionSupport` 핵심 진입점 IL2CPP 포인터 가드 통합**: `TryGetMemberValue`, `TryGetMemberByType`, `TrySetValueByNameCandidates` 진입 시 `UnwrapAliveIl2Cpp`를 적용해 모드 전체의 리플렉션 읽기/쓰기가 해제된 네이티브 래퍼·파괴된 Unity 객체를 안전하게 차단하도록 보강했습니다.
+- **`InstantiateIl2CppObject` `ScriptableObject` 인자 배열 재사용**: 캐시된 `ScriptableObject.CreateInstance` 팩토리 호출마다 `new object[]` 배열을 새로 할당하던 비용을 클로저당 1회 생성으로 줄였습니다.
+- **`PatchTargetSupport.ResolveGameType` 빈 이름 가드 추가**: `string.IsNullOrWhiteSpace(fullName)` 조기 반환을 추가했습니다.
+
 ## [1.3.9] - 2026-12-16
 
 ### 패치 해석 정규식 타임아웃·제네릭 필터 및 빈 입력 방어 (13차 감사 10회차)

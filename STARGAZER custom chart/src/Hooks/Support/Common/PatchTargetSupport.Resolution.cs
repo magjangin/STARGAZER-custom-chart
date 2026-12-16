@@ -30,6 +30,11 @@ namespace STARGAZER_custom_chart
         // 찾은 결과만 캐시한다 — 못 찾은 이름을 캐시하면 늦게 로드되는 어셈블리를 영영 못 본다.
         internal static Type? ResolveGameType(string fullName)
         {
+            if (string.IsNullOrWhiteSpace(fullName))
+            {
+                return null;
+            }
+
             lock (TypeLookupLock)
             {
                 if (TypeLookupCache.TryGetValue(fullName, out Type? cached))
