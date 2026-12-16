@@ -2,6 +2,14 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.7] - 2026-12-16
+
+### 텍스트 리더·URI 변환 버퍼 및 배열 할당 최적화 (13차 감사 8회차)
+- **`SafeTextReader.DecodeBytes` 길이 인자 직접 전달**: `ReadAllLines`의 부분 읽기 시 `Array.Resize` 전체 복사를 제거하고 읽은 길이(`totalRead`)를 직접 디코딩하도록 개선했습니다.
+- **`SafeTextReader.DetectStreamEncoding` 소형 파일 프로브 버퍼 축소**: `info.txt`/`config.txt` 등 소형 텍스트 파일 검사 시 무조건 8KB 버퍼를 할당하지 않고 파일 크기에 맞춰 할당하도록 최적화했습니다.
+- **`FileStampPathLogic.ToFileUri` 빈 입력 방어 및 무배열 분할**: 빈 경로 입력 시 `string.Empty`를 안전하게 반환하고 `Split('/')` 배열 할당을 `IndexOf('/')` 스캔으로 대체했습니다.
+- **테스트 보강**: `FileStampPathLogicTests.ToFileUri_EscapesEverySegmentButKeepsDriveAndHost`에 빈 문자열 케이스를 추가했습니다.
+
 ## [1.3.6] - 2026-12-16
 
 ### 설정 파일 전각 불리언 파싱 지원 및 오타 제안 정규화 캐싱 (13차 감사 7회차)
