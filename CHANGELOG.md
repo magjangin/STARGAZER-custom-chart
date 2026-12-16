@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.19] - 2026-12-16
+
+### 문서 인덱스·AGENTS 불변 규칙 동기화 및 핸드오버 일관성 테스트 추가 (13차 감사 20회차)
+- **`docs/README.md` 최신화**: 누락된 `game-environment.md`·`hooking-targets.md` 링크를 추가하고 Dead Ends 범위를 `1~24`로 동기화했습니다.
+- **`AGENTS.md` 최신화**: 불변 규칙 7번에 패치 버전 50 이상 시 마이너 승격 규칙을 명문화했습니다.
+- **`RepositoryConsistencyTests.AgentsMd_HandoverLinks_ExistAndGameEnvironmentMatchesConstants` 추가**: `AGENTS.md`의 모든 상대 `.md` 링크 실존 여부와 `docs/handover/game-environment.md`의 Steam App/Build ID 일치를 자동 검증하도록 고정했습니다.
+
 ## [1.3.18] - 2026-12-16
 
 ### 텍스트 위생 검사 범위 확대 및 분석 스크립트 Python 탐색 통일 (13차 감사 19회차)
