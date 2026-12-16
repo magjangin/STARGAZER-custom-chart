@@ -118,6 +118,28 @@ namespace STARGAZER_custom_chart.Tests
         }
 
         [Fact]
+        public void TryParse_MidMeasureMultiBpmSplit_AssignsEveryNoteToExactlyOneSubMeasure()
+        {
+            string path = WriteBms("mid_multi_bpm_notes.bms", string.Join("\n",
+                "#BPM 120",
+                "#WAV01 tap.wav",
+                "#00003:780096C8",
+                "#00016:01010101"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            // 0/4~2/4: 120 BPM (노트 2개: 0, 1박), 2/4~3/4: 150 BPM (노트 1개: 0박), 3/4~4/4: 200 BPM (노트 1개: 0박)
+            Assert.Equal(3, chart!.Measures.Count);
+            Assert.Equal(4, chart.Measures.Sum(m => m.Notes.Count));
+            Assert.Equal(2, chart.Measures[0].Notes.Count);
+            Assert.Single(chart.Measures[1].Notes);
+            Assert.Equal((0, 1), (chart.Measures[1].Notes[0].BeatNumerator, chart.Measures[1].Notes[0].BeatDenominator));
+            Assert.Single(chart.Measures[2].Notes);
+            Assert.Equal((0, 1), (chart.Measures[2].Notes[0].BeatNumerator, chart.Measures[2].Notes[0].BeatDenominator));
+        }
+
+        [Fact]
         public void TryGetOrParse_InvalidPath_ReturnsNullWithoutThrowing()
         {
             Assert.Null(BmsChart.TryGetOrParse(string.Empty));
