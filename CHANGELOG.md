@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.5] - 2026-12-16
+
+### 커스텀 앨범 0바이트 후보 우회 및 오디오 스니핑 무할당 전환 (13차 감사 6회차)
+- **`CustomAlbum.FindFirstCandidate` 0바이트 후보 제외**: `music.ogg`·`jacket.png` 같은 우선 이름 후보가 0바이트 빈 파일일 때 건너뛰고 비어 있지 않은 다음 후보(`music.mp3`·`cover.jpg` 등)로 폴백하도록 보강했습니다.
+- **`CustomAlbum.WarnIfUnplayableAudio` `stackalloc` 전환**: 앨범 스캔 시 음원 헤더 스니핑 버퍼를 힙 배열 대신 `stackalloc byte[AudioFormatLogic.SniffLength]`로 전환해 불필요한 할당을 제거했습니다.
+- **테스트 보강**: `CustomAlbumTests.TryLoad_SkipsZeroByteNamedMusicAndJacketCandidates`를 추가했습니다.
+
 ## [1.3.4] - 2026-12-16
 
 ### 노트 프로브·컬렉션 접근자 IL2CPP 포인터 가드 및 정적 멤버 필터 보강 (13차 감사 5회차)
