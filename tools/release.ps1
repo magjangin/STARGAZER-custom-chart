@@ -177,11 +177,13 @@ $dllHash = (Get-FileHash $distDll -Algorithm SHA256).Hash.ToLowerInvariant()
 Write-Host "생성: $distDll"
 Write-Host "SHA256 dll $dllHash"
 
-# 게임 기준 빌드는 AGENTS.md 1절에서 읽는다 (고정 빌드를 바꾸면 그 문서와 GameVersionLogic.PinnedSteamBuildId 를 먼저 갱신)
+# 게임 기준 빌드는 AGENTS.md 와 docs/handover/game-environment.md 에서 읽는다 (고정 빌드를 바꾸면 문서와 GameVersionLogic.PinnedSteamBuildId 를 먼저 갱신)
 $agents = Get-Content (Join-Path $root 'AGENTS.md') -Raw -Encoding UTF8
+$gameEnvPath = Join-Path $root 'docs\handover\game-environment.md'
+$gameEnv = if (Test-Path $gameEnvPath) { Get-Content $gameEnvPath -Raw -Encoding UTF8 } else { $agents }
 $gameBuild = if ($agents -match 'Steam Build ID\*\*:\s*`(?<b>\d+)`') { "Steam Build ID ``$($Matches['b'])``" } else { '(AGENTS.md 확인)' }
-$melonVer = if ($agents -match 'MelonLoader 버전[^:]*:\s*`(?<m>[^`]+)`') { $Matches['m'] } else { '0.7.3' }
-$unityVer = if ($agents -match 'Unity 엔진 버전\*\*:\s*`(?<u>[^`]+)`') { $Matches['u'] } else { '2022.3.50f1' }
+$melonVer = if ($gameEnv -match 'MelonLoader 버전[^:]*:\s*`(?<m>[^`]+)`') { $Matches['m'] } elseif ($agents -match 'MelonLoader\(`(?<m>[^`]+)`') { $Matches['m'] } else { '0.7.3' }
+$unityVer = if ($gameEnv -match 'Unity 엔진 버전\*\*:\s*`(?<u>[^`]+)`') { $Matches['u'] } elseif ($agents -match 'Unity\s+`(?<u>[^`]+)`') { $Matches['u'] } else { '2022.3.50f1' }
 
 $bt = [char]96
 $notes = @"
