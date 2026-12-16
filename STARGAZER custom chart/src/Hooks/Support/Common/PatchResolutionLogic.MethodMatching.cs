@@ -290,7 +290,7 @@ namespace STARGAZER_custom_chart
                 List<MethodInfo>? matches = null;
                 foreach (MethodInfo method in declared)
                 {
-                    if (method.IsAbstract || method.IsGenericMethodDefinition || !ContainsOrdinal(methodNames, method.Name))
+                    if (method.IsAbstract || method.IsGenericMethod || method.IsGenericMethodDefinition || method.ContainsGenericParameters || !ContainsOrdinal(methodNames, method.Name))
                     {
                         continue;
                     }

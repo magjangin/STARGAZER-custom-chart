@@ -410,6 +410,15 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Empty(candidates);
         }
 
+        [Fact]
+        public void TryParseLambdaName_AndPickByNamespaceAffinity_HandleEmptyInputsSafely()
+        {
+            Assert.False(PatchResolutionLogic.TryParseLambdaName(string.Empty, out string owner));
+            Assert.Equal(string.Empty, owner);
+            Assert.Equal(-1, PatchResolutionLogic.PickByNamespaceAffinity(string.Empty, new[] { "A.B.C" }));
+            Assert.Equal(-1, PatchResolutionLogic.PickByNamespaceAffinity("A.B.C", System.Array.Empty<string>()));
+        }
+
         private class FakeBaseTarget
         {
             public void Listen(OtherArg a) { }

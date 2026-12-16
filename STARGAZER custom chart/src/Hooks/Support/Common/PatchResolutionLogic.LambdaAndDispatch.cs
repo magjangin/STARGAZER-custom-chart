@@ -10,13 +10,32 @@ namespace STARGAZER_custom_chart
         // Il2CppInterop은 <Load>b__5_0 을 _Load_b__5_0 으로, <>c 를 __c 로 바꿔 노출한다. 람다(b__)와 로컬 함수(g__) 모두 받는다.
         private static readonly Regex LambdaNamePattern = new Regex(
             @"^(?:<|_)(?<owner>[A-Za-z0-9_]+?)(?:>|_)(?:b__(?<ordinal>\d+)(?:_(?<index>\d+))?|g__[A-Za-z0-9_]+(?:\||_)(?<ordinal>\d+)_(?<index>\d+))$",
-            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+            RegexOptions.Compiled | RegexOptions.CultureInvariant,
+            TimeSpan.FromSeconds(1));
 
         internal static bool TryParseLambdaName(string methodName, out string owner)
         {
-            Match match = LambdaNamePattern.Match(methodName);
-            owner = match.Success ? match.Groups["owner"].Value : string.Empty;
-            return match.Success;
+            owner = string.Empty;
+            if (string.IsNullOrEmpty(methodName))
+            {
+                return false;
+            }
+
+            try
+            {
+                Match match = LambdaNamePattern.Match(methodName);
+                if (!match.Success)
+                {
+                    return false;
+                }
+
+                owner = match.Groups["owner"].Value;
+                return true;
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                return false;
+            }
         }
 
         internal static bool IsCompilerGeneratedClosureType(Type type)
