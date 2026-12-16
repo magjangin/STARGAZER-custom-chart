@@ -271,10 +271,10 @@ namespace STARGAZER_custom_chart
                 return false;
             }
 
-            TrySetValueByNameCandidates(newNote, TargetLaneUidNames, laneUid);
+            bool laneSet = TrySetValueByNameCandidates(newNote, TargetLaneUidNames, laneUid);
             TrySetValueByNameCandidates(newNote, OwnerNames, area);
-            TrySetValueByNameCandidates(newNote, BeatInfoNames, beatInfo);
-            return true;
+            bool beatSet = TrySetValueByNameCandidates(newNote, BeatInfoNames, beatInfo);
+            return laneSet && beatSet;
         }
 
         private static void ApplyNotePropertyLinkedState(

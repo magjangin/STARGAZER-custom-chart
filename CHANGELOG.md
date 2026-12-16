@@ -2,6 +2,14 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.3] - 2026-12-16
+
+### BMS 주입 경로 IL2CPP 생존 가드·폴백 실패 감지 및 GCD 오버플로 방어 (13차 감사 4회차)
+- **`BmsInjectionMath.Gcd` `long.MinValue` 오버플로 방어**: `Math.Abs(long.MinValue)` 예외 가능성을 `ulong` 변환 연산으로 제거했습니다.
+- **`HookNoteProbes.BmsInject` IL2CPP 포인터 가드 보강**: `templateLength`, `templateBeatInfo`, `templateProp`, `templateExprHolder`, `notesValue` 획득 시 `UnwrapAliveIl2Cpp`를 적용해 해제된 네이티브 래퍼 접근을 차단했습니다.
+- **`TryCreateNoteAtPosition` 폴백 쓰기 결과 검증**: 게임 업데이트로 노트 멤버 이름이 바뀌어 `TargetLaneUid`·`BeatInfo` 폴백 쓰기가 실패했을 때 `true`를 반환해 깨진 노트가 조용히 삽입되지 않고 `notesFailed`로 집계되도록 수정했습니다.
+- **테스트 보강**: `BmsInjectionMathTests.Gcd_HandlesNegativeAndZeroInputsSafely`에 `long.MinValue` 케이스를 추가했습니다.
+
 ## [1.3.2] - 2026-12-16
 
 ### BMS 변속 마디 분할 경계 정확도·단일 패스 배정 및 빈 파일 조기 반환 (13차 감사 3회차)
