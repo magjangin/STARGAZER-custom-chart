@@ -34,6 +34,11 @@ namespace STARGAZER_custom_chart
         // 겹침이 0이면 근거가 없으므로 고르지 않는다.
         internal static int PickByNamespaceAffinity(string expectedFullName, IReadOnlyList<string> candidateFullNames)
         {
+            if (string.IsNullOrEmpty(expectedFullName) || candidateFullNames is null || candidateFullNames.Count == 0)
+            {
+                return -1;
+            }
+
             string[] expected = SplitNamespace(expectedFullName);
             int bestIndex = -1;
             int bestScore = 0;

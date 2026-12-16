@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.9] - 2026-12-16
+
+### 패치 해석 정규식 타임아웃·제네릭 필터 및 빈 입력 방어 (13차 감사 10회차)
+- **`PatchResolutionLogic.LambdaNamePattern` 타임아웃 격리**: 람다 이름 정규식에 1초 타임아웃을 부여하고 `TryParseLambdaName`에서 빈 문자열 및 `RegexMatchTimeoutException`을 안전하게 격리했습니다.
+- **`PatchResolutionLogic.FindUniqueMethodAcrossTypes` 제네릭 메서드 필터 보강**: `IsGenericMethodDefinition`뿐 아니라 `IsGenericMethod`·`ContainsGenericParameters`까지 제외해 게임 전체 시그니처 탐색 폴백이 제네릭 메서드를 Harmony 대상으로 넘기지 않도록 보강했습니다.
+- **`PickByNamespaceAffinity` 빈 입력 가드 및 테스트 추가**: 빈 기대명/후보 목록에 대한 방어와 단위 테스트를 추가했습니다.
+
 ## [1.3.8] - 2026-12-16
 
 ### 공용 훅·이중래퍼 포인터 가드 및 LRU 방출 빠른 경로 보강 (13차 감사 9회차)
