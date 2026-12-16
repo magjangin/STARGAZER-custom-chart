@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.0] - 2026-12-16
+
+### 마이너 버전 승격 및 릴리즈 파이프라인·문서 동기화 (13차 감사 1회차)
+- **마이너 버전 승격 정책 도입**: 패치 버전이 50 이상을 넘어가면 마이너 버전을 올리는 규칙(`1.2.74` → `1.3.0`)을 `docs/handover/build-and-deploy.md`에 명문화했습니다.
+- **`tools/release.ps1` 메타데이터 추출 복구**: `AGENTS.md` 경량화(`docs/handover/` 분리) 이후 `MelonLoader`/`Unity` 버전 정규식이 기본값으로만 폴백되던 문제를 수정해 `docs/handover/game-environment.md` 및 `AGENTS.md`에서 실제 버전을 추출하도록 보강했습니다.
+- **선행 누적 변경 포함**: 대용량 파일(600줄 초과) 분할 리팩토링, BMS 단일/변속 마디 분할 개선(`BmsChart.PostProcess`·`BmsInjectionMath`), `AGENTS.md` 경량화 및 `docs/handover/` 구조화 변경을 포함해 릴리즈합니다.
+
 ## [1.2.74] - 2026-12-10
 
 ### 최종 정리·버전 일관성 테스트 및 문서화 최신화 (12차 감사 15회차)
