@@ -131,7 +131,7 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (prop is not null && prop.CanWrite && prop.SetMethod is { } setter && prop.DeclaringType is not null)
+                    if (prop is not null && prop.CanWrite && prop.SetMethod is { IsStatic: false } setter && prop.DeclaringType is not null)
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(object), "val");
@@ -142,7 +142,7 @@ namespace STARGAZER_custom_chart
                         return Expression.Lambda<Action<object, object?>>(call, inst, val).Compile();
                     }
 
-                    if (field is not null && !field.IsInitOnly && field.DeclaringType is not null)
+                    if (field is not null && !field.IsInitOnly && !field.IsStatic && field.DeclaringType is not null)
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(object), "val");
@@ -162,7 +162,7 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (prop is not null && prop.CanWrite && prop.SetMethod is { } setter && prop.DeclaringType is not null)
+                    if (prop is not null && prop.CanWrite && prop.SetMethod is { IsStatic: false } setter && prop.DeclaringType is not null)
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(double), "val");
@@ -171,7 +171,7 @@ namespace STARGAZER_custom_chart
                         return Expression.Lambda<Action<object, double>>(call, inst, val).Compile();
                     }
 
-                    if (field is not null && !field.IsInitOnly && field.DeclaringType is not null)
+                    if (field is not null && !field.IsInitOnly && !field.IsStatic && field.DeclaringType is not null)
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(double), "val");
@@ -191,14 +191,14 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (prop is not null && prop.CanRead && prop.GetMethod is { } getter && prop.DeclaringType is not null)
+                    if (prop is not null && prop.CanRead && prop.GetMethod is { IsStatic: false } getter && prop.DeclaringType is not null)
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         MethodCallExpression call = Expression.Call(Expression.Convert(inst, prop.DeclaringType), getter);
                         return Expression.Lambda<Func<object, object?>>(Expression.Convert(call, typeof(object)), inst).Compile();
                     }
 
-                    if (field is not null && field.DeclaringType is not null)
+                    if (field is not null && !field.IsStatic && field.DeclaringType is not null)
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         MemberExpression member = Expression.Field(Expression.Convert(inst, field.DeclaringType), field);
@@ -216,7 +216,7 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (prop is not null && prop.CanRead && prop.PropertyType == typeof(int) && prop.GetMethod is { } getter && prop.DeclaringType is not null)
+                    if (prop is not null && prop.CanRead && prop.PropertyType == typeof(int) && prop.GetMethod is { IsStatic: false } getter && prop.DeclaringType is not null)
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         MethodCallExpression call = Expression.Call(Expression.Convert(inst, prop.DeclaringType), getter);
@@ -234,7 +234,7 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (getItemMethod is null || getItemMethod.DeclaringType is null)
+                    if (getItemMethod is null || getItemMethod.IsStatic || getItemMethod.DeclaringType is null)
                     {
                         return null;
                     }
@@ -260,7 +260,7 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (addMethod is null || addMethod.DeclaringType is null)
+                    if (addMethod is null || addMethod.IsStatic || addMethod.DeclaringType is null)
                     {
                         return null;
                     }
@@ -289,7 +289,7 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (clearMethod is null || clearMethod.DeclaringType is null)
+                    if (clearMethod is null || clearMethod.IsStatic || clearMethod.DeclaringType is null)
                     {
                         return null;
                     }

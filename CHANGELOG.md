@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.4] - 2026-12-16
+
+### 노트 프로브·컬렉션 접근자 IL2CPP 포인터 가드 및 정적 멤버 필터 보강 (13차 감사 5회차)
+- **`CompiledMemberHelper` 정적 멤버 사전 차단**: `BuildObjectSetter`, `BuildDoubleSetter`, `BuildObjectGetter`, `BuildIntGetter`, `BuildIntIndexerGetter`, `BuildCollectionAdd`, `BuildCollectionClear`에 `IsStatic` 가드를 추가해 정적 멤버 컴파일 시 불필요한 예외 발생을 방지했습니다.
+- **`TryGetCollectionCount` IL2CPP 생존 가드 추가**: 진입 시 `UnwrapAliveIl2Cpp`로 해제된 네이티브 컬렉션 래퍼 접근을 차단했습니다.
+- **`HookNoteProbes.ProbeNoteArrayMembers` `IntPtr` 중복 배제**: `layersValue`에 `UnwrapAliveIl2Cpp`를 적용하고, `extraLayerAreas` 구성 시 `ReferenceEquals`뿐 아니라 IL2CPP `IntPtr` 동일성까지 비교해 동일 네이티브 `List<Area>`가 보조 레이어로 오인 삭제되지 않도록 보강했습니다.
+
 ## [1.3.3] - 2026-12-16
 
 ### BMS 주입 경로 IL2CPP 생존 가드·폴백 실패 감지 및 GCD 오버플로 방어 (13차 감사 4회차)
