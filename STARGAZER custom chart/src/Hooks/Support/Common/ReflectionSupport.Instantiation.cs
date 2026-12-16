@@ -47,13 +47,13 @@ namespace STARGAZER_custom_chart
                         Il2CppSystem.Type? il2CppType = Il2CppInterop.Runtime.Il2CppType.From(type, throwOnFailure: false);
                         if (il2CppType is not null)
                         {
-                            object? obj = ScriptableObjectCreateInstanceIl2CppMethod.Invoke(null, new object[] { il2CppType });
+                            object[] il2CppArgs = { il2CppType };
+                            object? obj = ScriptableObjectCreateInstanceIl2CppMethod.Invoke(null, il2CppArgs);
                             if (obj is not null)
                             {
                                 LogInstantiateStrategyOnce(type, "ScriptableObject.CreateInstance(Il2CppSystem.Type)");
-                                Il2CppSystem.Type capturedIl2CppType = il2CppType;
                                 InstantiatorCache.TryAdd(type, () =>
-                                    ScriptableObjectCreateInstanceIl2CppMethod.Invoke(null, new object[] { capturedIl2CppType }));
+                                    ScriptableObjectCreateInstanceIl2CppMethod.Invoke(null, il2CppArgs));
                                 return obj;
                             }
                         }
@@ -68,11 +68,12 @@ namespace STARGAZER_custom_chart
                 {
                     try
                     {
-                        object? obj = ScriptableObjectCreateInstanceManagedMethod.Invoke(null, new object[] { type });
+                        object[] managedArgs = { type };
+                        object? obj = ScriptableObjectCreateInstanceManagedMethod.Invoke(null, managedArgs);
                         if (obj is not null)
                         {
                             LogInstantiateStrategyOnce(type, "ScriptableObject.CreateInstance(System.Type)");
-                            InstantiatorCache.TryAdd(type, () => ScriptableObjectCreateInstanceManagedMethod.Invoke(null, new object[] { type }));
+                            InstantiatorCache.TryAdd(type, () => ScriptableObjectCreateInstanceManagedMethod.Invoke(null, managedArgs));
                             return obj;
                         }
                     }
