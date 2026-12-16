@@ -99,7 +99,10 @@ namespace STARGAZER_custom_chart
             // 7. UserDataLoader.INNER_CurrencyModule.GetVolts
             PatchMethod(harmony, currencyModuleType, CurrencyModuleTypeName, "GetVolts", nameof(CurrencyModule_GetVolts_Prefix), typeof(long), preferredParamCount: 0, expectedFirstParamShortName: null, "GetVolt", "GetCurrency");
 
-            HookHealth.Report("전곡 해금", _patched.Count, TotalPatchCount, lockTypeValid ? null : "ELockType.NONE 값 변경됨");
+            string? healthNote = lockTypeEnum is null
+                ? "ELockType 미발견"
+                : (lockTypeValid ? null : "ELockType.NONE 값 변경됨");
+            HookHealth.Report("전곡 해금", _patched.Count, TotalPatchCount, healthNote);
             if (_patched.Count != patchedBefore)
             {
                 MelonLogger.Msg($"[UnlockAllPatch] 전곡 해금 패치 적용 ({_patched.Count}/{TotalPatchCount}개 훅 등록)");
@@ -216,7 +219,9 @@ namespace STARGAZER_custom_chart
                     {
                         if (candidate.DeclaringType == targetType
                             && !candidate.IsAbstract
+                            && !candidate.IsGenericMethod
                             && !candidate.IsGenericMethodDefinition
+                            && !candidate.ContainsGenericParameters
                             && candidate.Name.StartsWith("get_", StringComparison.Ordinal)
                             && PatchResolutionLogic.SafeGetParameterCount(candidate) == 0
                             && candidate.ReturnType == expectedReturnType)
@@ -273,7 +278,9 @@ namespace STARGAZER_custom_chart
             foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(targetType, flags))
             {
                 if (!candidate.IsAbstract
+                    && !candidate.IsGenericMethod
                     && !candidate.IsGenericMethodDefinition
+                    && !candidate.ContainsGenericParameters
                     && string.Equals(candidate.Name, getterName, StringComparison.Ordinal)
                     && PatchResolutionLogic.SafeGetParameterCount(candidate) == 0
                     && candidate.ReturnType == expectedReturnType)

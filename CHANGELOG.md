@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.11] - 2026-12-16
+
+### 전곡 해금 제네릭 게터 필터·진단 보강 및 올 퍼펙트 시그니처 테이블 정적화 (13차 감사 12회차)
+- **`TrackUnlockAllPatch` 제네릭 게터 필터 및 `ELockType` 진단 보강**: `PatchGetter`/`FindGetterByName`에서 `IsGenericMethod`·`ContainsGenericParameters`까지 차단하고, `ELockType` 미발견 시 `[Health]` 요약에 `"ELockType 미발견"` 사유를 명시하도록 개선했습니다.
+- **`JudgeAllPerfectPatch` 시그니처 후보 배열 정적화**: 지연 재시도 시 매번 생성되던 메서드 이름·파라미터 시그니처 배열을 `static readonly` 필드로 끌어올렸습니다.
+
 ## [1.3.10] - 2026-12-16
 
 ### 리플렉션 경계 전역 IL2CPP 생존 가드 및 팩토리 인자 재사용 (13차 감사 11회차)
