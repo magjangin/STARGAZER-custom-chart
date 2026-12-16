@@ -33,6 +33,8 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(4, BmsInjectionMath.Gcd(-12, 8));
             Assert.Equal(5, BmsInjectionMath.Gcd(0, -5));
             Assert.Equal(1, BmsInjectionMath.Gcd(0, 0));
+            Assert.Equal(8, BmsInjectionMath.Gcd(long.MinValue, 8));
+            Assert.Equal(long.MaxValue, BmsInjectionMath.Gcd(long.MinValue, 0));
         }
     }
 }
