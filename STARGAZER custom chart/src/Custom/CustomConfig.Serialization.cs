@@ -74,7 +74,7 @@ namespace STARGAZER_custom_chart
                 int bestDistance = int.MaxValue;
                 foreach (ConfigEntry entry in Entries)
                 {
-                    int distance = EditDistance(normalized, NormalizeKey(entry.Key), 2);
+                    int distance = EditDistance(normalized, entry.NormalizedKey, 2);
                     if (distance < bestDistance)
                     {
                         bestDistance = distance;
@@ -401,7 +401,7 @@ namespace STARGAZER_custom_chart
 
         private static bool ParseBool(string text, string key, bool fallback)
         {
-            switch (text.Trim().ToLowerInvariant())
+            switch (NormalizeNumberText(text).ToLowerInvariant())
             {
                 case "true":
                 case "on":

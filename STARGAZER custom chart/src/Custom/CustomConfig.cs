@@ -402,11 +402,13 @@ namespace STARGAZER_custom_chart
             public ConfigEntry(string key, string defaultValue, params string[] comments)
             {
                 Key = key;
+                NormalizedKey = NormalizeKey(key);
                 DefaultValue = defaultValue;
                 Comments = comments;
             }
 
             public string Key { get; }
+            public string NormalizedKey { get; }
             public string DefaultValue { get; }
             public string[] Comments { get; }
 
