@@ -92,5 +92,31 @@ namespace STARGAZER_custom_chart.Tests
                 Assert.DoesNotMatch(@"(?m)^\s*using\s+System\.Linq\s*;", content);
             }
         }
+
+        [Fact]
+        public void AgentsMd_HandoverLinks_ExistAndGameEnvironmentMatchesConstants()
+        {
+            string root = RepoRoot();
+            string agents = ReadRepoFile("AGENTS.md");
+            foreach (Match match in Regex.Matches(agents, @"\]\(([^)#]+\.md)\)"))
+            {
+                string relPath = match.Groups[1].Value;
+                if (relPath.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string fullPath = Path.Combine(root, relPath.Replace('/', Path.DirectorySeparatorChar));
+                Assert.True(File.Exists(fullPath), $"AGENTS.md 링크 대상 파일이 존재하지 않습니다: {relPath}");
+            }
+
+            string gameEnv = ReadRepoFile("docs", "handover", "game-environment.md");
+            Match build = Regex.Match(gameEnv, @"\*\*Steam Build ID\*\*:\s*`(\d+)`");
+            Match app = Regex.Match(gameEnv, @"\*\*Steam App ID\*\*:\s*`(\d+)`");
+            Assert.True(build.Success, "docs/handover/game-environment.md에서 Steam Build ID 줄을 찾지 못했습니다.");
+            Assert.True(app.Success, "docs/handover/game-environment.md에서 Steam App ID 줄을 찾지 못했습니다.");
+            Assert.Equal(GameVersionLogic.PinnedSteamBuildId, build.Groups[1].Value);
+            Assert.Equal(GameVersionLogic.SteamAppId, app.Groups[1].Value);
+        }
     }
 }

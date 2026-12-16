@@ -12,7 +12,7 @@
 4. **런타임 할당·I/O 제약**: `STARGAZER custom chart/src/` 런타임 경로에는 `System.Linq`를 사용하지 않으며(`System.Linq.Expressions`만 예외, 테스트로 고정), 외부 파일 읽기는 `FileShare.ReadWrite | FileShare.Delete`를 허용한다.
 5. **기록 보호 & 무(無)패치 원칙**: 커스텀 곡 플레이 결과 및 공식 곡 `AllPerfect`/`AutoPlay` 시 `SaveTrackRecord` 저장을 반드시 차단(fail-closed)하고, 비활성 기능(`AllPerfect`/`UnlockAll`/`NoteMotion`)은 패치하지 않는다.
 6. **후킹·폴백·초기화 안전**: 공유 제네릭(`Action<T>.Invoke`) 및 타입 전체 일괄 후킹을 금지하고(화이트리스트·단일 Phase만), 정적 설정·로거 연결은 `OnEarlyInitializeMelon`에서 수행한다.
-7. **릴리스 & 텍스트 위생**: GitHub 릴리스에는 zip 대신 빌드된 `.dll` 파일 자체를 개별 에셋으로 첨부하며(2026-12-01 사용자 지시), 커밋 전 `python scripts/check_text_hygiene.py`로 UTF-8·제어 문자를 검사한다.
+7. **릴리스·버전 관리 & 텍스트 위생**: GitHub 릴리스에는 zip 대신 빌드된 `.dll` 파일 자체를 개별 에셋으로 첨부하고(2026-12-01 사용자 지시), 패치 번호(`z`)가 50 이상을 넘어가면 마이너 번호(`y`)를 올리고 패치를 `0`으로 초기화한다(2026-12-16 사용자 지시). 커밋 전 `python scripts/check_text_hygiene.py`로 UTF-8·제어 문자를 검사한다.
 
 ## 빌드 · 테스트 · 실행
 
