@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.13] - 2026-12-16
+
+### 난이도 UI 표시 IL2CPP 생존 가드 및 세터 해석 예외 격리 (13차 감사 14회차)
+- **`LevelSelectorDisplaySupport` UI 항목 생존 가드 보강**: `selectionLevel`, `levelItem`, `levelUnit`, `levelText` 획득 시 `UnwrapAliveIl2Cpp`를 적용해 파괴된 Unity UI 오브젝트 접근을 차단했습니다.
+- **`ResolveSingleStringSetterMethod` 모호성 폴백 예외 격리**: `AmbiguousMatchException` 이후 `DeclaredOnly` 재조회와 일반 리플렉션 예외까지 격리해 단일 후보 오류가 나머지 후보 탐색을 중단하지 않도록 보강했습니다.
+
 ## [1.3.12] - 2026-12-16
 
 ### SaveGuard 정적 후보 배열 재사용 및 비활성 세션 커스텀 트랙 차단 회귀 테스트 (13차 감사 13회차)

@@ -99,8 +99,9 @@ namespace STARGAZER_custom_chart
 
                 int applied = 0;
                 int seen = 0;
-                foreach (object? selectionLevel in EnumerateCollectionItems(levels, 12))
+                foreach (object? rawSelectionLevel in EnumerateCollectionItems(levels, 12))
                 {
+                    object? selectionLevel = UnwrapAliveIl2Cpp(rawSelectionLevel);
                     if (selectionLevel is null)
                     {
                         // 빈 칸도 자리를 차지한다. 건너뛰면 뒤 항목의 순서 폴백(Cosmic/Stellar/Void)이 한 칸씩 밀린다.
@@ -108,7 +109,7 @@ namespace STARGAZER_custom_chart
                         continue;
                     }
 
-                    object? levelItem = TryGetMemberByType(selectionLevel, "LevelItem", SelectionLevelItemNames);
+                    object? levelItem = UnwrapAliveIl2Cpp(TryGetMemberByType(selectionLevel, "LevelItem", SelectionLevelItemNames));
                     if (levelItem is null)
                     {
                         seen++;
@@ -215,8 +216,9 @@ namespace STARGAZER_custom_chart
 
                 int applied = 0;
                 int seen = 0;
-                foreach (object? levelUnit in EnumerateCollectionItems(levelUnits, 12))
+                foreach (object? rawLevelUnit in EnumerateCollectionItems(levelUnits, 12))
                 {
+                    object? levelUnit = UnwrapAliveIl2Cpp(rawLevelUnit);
                     if (levelUnit is null)
                     {
                         // 위 LevelSelector 루프와 같이 빈 칸도 순서 폴백 자리를 차지한다.
@@ -309,14 +311,25 @@ namespace STARGAZER_custom_chart
             for (int i = 0; i < candidates.Count; i++)
             {
                 string candidate = candidates[i];
-                MethodInfo? found;
+                MethodInfo? found = null;
                 try
                 {
                     found = type.GetMethod(candidate, flags, null, SingleStringParamTypes, null);
                 }
                 catch (AmbiguousMatchException)
                 {
-                    found = type.GetMethod(candidate, flags | BindingFlags.DeclaredOnly, null, SingleStringParamTypes, null);
+                    try
+                    {
+                        found = type.GetMethod(candidate, flags | BindingFlags.DeclaredOnly, null, SingleStringParamTypes, null);
+                    }
+                    catch
+                    {
+                        found = null;
+                    }
+                }
+                catch
+                {
+                    found = null;
                 }
 
                 if (found is not null)
@@ -388,7 +401,7 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                object? levelText = TryGetMemberByType(viewer, "TextProvider", PlayCurrentLevelTextNames);
+                object? levelText = UnwrapAliveIl2Cpp(TryGetMemberByType(viewer, "TextProvider", PlayCurrentLevelTextNames));
                 if (levelText is null)
                 {
                     return;
@@ -502,7 +515,7 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                object? levelItem = TryGetMemberByType(instance, "LevelItem", PlayCurrentLevelTextNames);
+                object? levelItem = UnwrapAliveIl2Cpp(TryGetMemberByType(instance, "LevelItem", PlayCurrentLevelTextNames));
                 if (levelItem is null)
                 {
                     MelonLogger.Warning("[CustomLevel][Result] PlayInfoViewer.levelText를 찾지 못했습니다.");
