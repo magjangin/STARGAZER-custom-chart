@@ -204,17 +204,16 @@ namespace STARGAZER_custom_chart
         private static FieldInfo? _autoPlayField;
         private static MethodInfo? _autoPlaySetter;
 
+        private static readonly object[] SingleTrueArg = { true };
+
         private static void TryEnablePlayerBaseAutoPlay(object? playerBaseInstance)
         {
-            if (playerBaseInstance is null)
+            object? alivePlayer = UnwrapAliveIl2Cpp(playerBaseInstance);
+            if (alivePlayer is null)
             {
                 return;
             }
-
-            if (playerBaseInstance is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase il2cpp && il2cpp.Pointer == IntPtr.Zero)
-            {
-                return;
-            }
+            playerBaseInstance = alivePlayer;
 
             try
             {
@@ -291,7 +290,7 @@ namespace STARGAZER_custom_chart
                 }
                 else if (_autoPlaySetter is not null)
                 {
-                    _autoPlaySetter.Invoke(playerBaseInstance, new object[] { true });
+                    _autoPlaySetter.Invoke(playerBaseInstance, SingleTrueArg);
                     applied = true;
                 }
                 else if (LogOnce($"PlayerBaseAutoPlay.Missing.{type.FullName}"))

@@ -26,12 +26,18 @@ namespace STARGAZER_custom_chart
             Func<TEntry, long> getAccessSeq,
             IReadOnlyCollection<string> pinnedKeys)
         {
+            if (cache is null || cache.Count == 0)
+            {
+                return null;
+            }
+
+            bool hasPinned = pinnedKeys is not null && pinnedKeys.Count > 0;
             string? oldestKey = null;
             long oldestSeq = long.MaxValue;
 
             foreach (KeyValuePair<string, TEntry> kvp in cache)
             {
-                if (IsPinned(kvp.Key, pinnedKeys))
+                if (hasPinned && IsPinned(kvp.Key, pinnedKeys!))
                 {
                     continue;
                 }
