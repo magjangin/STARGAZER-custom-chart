@@ -2,6 +2,14 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.2] - 2026-12-16
+
+### BMS 변속 마디 분할 경계 정확도·단일 패스 배정 및 빈 파일 조기 반환 (13차 감사 3회차)
+- **`BmsChart.PostProcess.PopulateTimelineMeasures` 마디 끝점 변속 분리**: `pos >= 1.0 - 1e-9` 위치의 변속이 현재 구간 BPM을 덮어쓰지 않고 `trailingBpm`으로 다음 마디에만 이월되도록 수정했습니다.
+- **변속 서브 마디 노트 배정 단일 패스화**: 분할된 서브 마디마다 전체 노트를 반복 순회(`O(S*N)`)하던 구조를 노트당 단일 패스로 정확히 하나의 서브 마디에 배정하도록 개선해 경계 중복/누락 위험과 불필요한 순회를 제거했습니다.
+- **`BmsChart.Parsing.TryParseInternal` 빈 파일 조기 반환**: 읽은 줄이 0개일 때 중간 컬렉션 할당 없이 즉시 빈 `BmsChart`를 반환하도록 개선했습니다.
+- **테스트 보강**: `BmsChartTests.TryParse_MidMeasureMultiBpmSplit_AssignsEveryNoteToExactlyOneSubMeasure`를 추가했습니다.
+
 ## [1.3.1] - 2026-12-16
 
 ### Core 업데이트 판정·지문 파싱 및 HookHealth 입력 가드 보강 (13차 감사 2회차)
