@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.3.14] - 2026-12-16
+
+### 노트 연출 비유한수(NaN/Infinity) 방어 강화 (13차 감사 15회차)
+- **`NoteMotionLogic.ComputeChaosOffset`·`ComputeSwayOffset` 비유한수 가드 보강**: `velocityX`/`velocityY`/`speedHz`/`phase`/`dampingTime`의 `NaN`/`Infinity` 입력으로 노트가 화면 밖으로 사라지는 현상을 차단했습니다.
+- **`NoteMotionSupport.ApplyNoteMotion` 위치 기록 직전 유한성 검증**: `anchoredPosition` 쓰기 전 `float.IsFinite(offsetX) && float.IsFinite(offsetY)`를 확인하도록 보강했습니다.
+- **테스트 보강**: `NoteMotionLogicTests.ComputeOffsets_ReturnZeroOnNonFiniteInputs`를 추가했습니다.
+
 ## [1.3.13] - 2026-12-16
 
 ### 난이도 UI 표시 IL2CPP 생존 가드 및 세터 해석 예외 격리 (13차 감사 14회차)
