@@ -14,10 +14,12 @@ namespace STARGAZER_custom_chart
         //    유일한 읽기 가능 프로퍼티/필드를 찾아 캐시하고 [HookPatch][resolve] 경고를 1회 남긴다.
         private static object? TryGetMemberByType(object? instance, string expectedTypeShortName, params string[] preferredNames)
         {
-            if (instance is null)
+            object? aliveInstance = UnwrapAliveIl2Cpp(instance);
+            if (aliveInstance is null)
             {
                 return null;
             }
+            instance = aliveInstance;
 
             Type type = instance.GetType();
             bool anyPreferredMemberExists = false;
@@ -227,10 +229,12 @@ namespace STARGAZER_custom_chart
 
         private static bool TrySetValueByNameCandidates(object owner, IReadOnlyList<string> names, object? value)
         {
-            if (owner is null || names.Count == 0)
+            object? aliveOwner = UnwrapAliveIl2Cpp(owner);
+            if (aliveOwner is null || names.Count == 0)
             {
                 return false;
             }
+            owner = aliveOwner;
 
             Type type = owner.GetType();
             var key = (type, GetCandidatesKey(names));

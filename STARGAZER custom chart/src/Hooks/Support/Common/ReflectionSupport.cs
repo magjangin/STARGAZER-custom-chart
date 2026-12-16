@@ -315,10 +315,12 @@ namespace STARGAZER_custom_chart
 
         private static object? TryGetMemberValue(object? instance, params string[] memberNames)
         {
-            if (instance is null || memberNames.Length == 0)
+            object? aliveInstance = UnwrapAliveIl2Cpp(instance);
+            if (aliveInstance is null || memberNames.Length == 0)
             {
                 return null;
             }
+            instance = aliveInstance;
 
             Type type = instance.GetType();
             for (int i = 0; i < memberNames.Length; i++)
