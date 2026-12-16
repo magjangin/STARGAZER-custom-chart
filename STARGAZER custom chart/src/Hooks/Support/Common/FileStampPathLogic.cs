@@ -38,9 +38,14 @@ namespace STARGAZER_custom_chart
         // 드라이브(C:)와 UNC 호스트는 이스케이프하지 않는다. 한글·공백은 기존 AbsoluteUri와 같은 UTF-8 퍼센트 인코딩이 된다.
         internal static string ToFileUri(string fullPath)
         {
+            if (string.IsNullOrEmpty(fullPath))
+            {
+                return string.Empty;
+            }
+
             string normalized = fullPath.Replace('\\', '/');
             var builder = new StringBuilder("file://", normalized.Length + 16);
-            string rest;
+            int restStart;
             if (normalized.StartsWith("//", StringComparison.Ordinal))
             {
                 int hostEnd = normalized.IndexOf('/', 2);
@@ -50,24 +55,34 @@ namespace STARGAZER_custom_chart
                 }
 
                 builder.Append(normalized, 2, hostEnd - 2);
-                rest = normalized.Substring(hostEnd);
+                restStart = hostEnd;
             }
             else if (normalized.Length >= 2 && normalized[1] == ':' && IsAsciiLetter(normalized[0]))
             {
                 builder.Append('/').Append(normalized, 0, 2);
-                rest = normalized.Substring(2);
+                restStart = 2;
             }
             else
             {
-                rest = normalized;
+                restStart = 0;
             }
 
-            foreach (string segment in rest.Split('/'))
+            int pos = restStart;
+            while (pos < normalized.Length)
             {
-                if (segment.Length > 0)
+                int slash = normalized.IndexOf('/', pos);
+                int end = slash >= 0 ? slash : normalized.Length;
+                if (end > pos)
                 {
-                    builder.Append('/').Append(Uri.EscapeDataString(segment));
+                    builder.Append('/').Append(Uri.EscapeDataString(normalized.Substring(pos, end - pos)));
                 }
+
+                if (slash < 0)
+                {
+                    break;
+                }
+
+                pos = slash + 1;
             }
 
             return builder.ToString();

@@ -28,6 +28,7 @@ namespace STARGAZER_custom_chart.Tests
         [InlineData(@"H:\hwa\곡\music.ogg", "file:///H:/hwa/%EA%B3%A1/music.ogg")]
         [InlineData(@"\\server\share\hwa\music.ogg", "file://server/share/hwa/music.ogg")]
         [InlineData("/home/user/hwa/music.ogg", "file:///home/user/hwa/music.ogg")]
+        [InlineData("", "")]
         public void ToFileUri_EscapesEverySegmentButKeepsDriveAndHost(string path, string expected)
         {
             Assert.Equal(expected, FileStampPathLogic.ToFileUri(path));
