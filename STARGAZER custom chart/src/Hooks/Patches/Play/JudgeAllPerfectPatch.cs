@@ -30,6 +30,14 @@ namespace STARGAZER_custom_chart
         private const BindingFlags JudgementExtensionMethodFlags =
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
+        private static readonly string[] FromTimeDifferenceNames = { "FromTimeDiffernce", "FromTimeDifference" };
+        private static readonly (string TypeName, bool IsByRef)[] FromTimeDifferenceParams = { ("Single", false), ("Single", false), ("Single", true) };
+        private static readonly string[] TryJudgeHeadNames = { "TryJudgeHead" };
+        private static readonly (string TypeName, bool IsByRef)[] TryJudgeHeadParams = { ("LaneIndex", false), ("Single", false), ("EJudgements", true) };
+        private static readonly string[] BufferProcessNames = { "BufferProcess" };
+        private static readonly string[] WatchNames = { "Watch" };
+        private static readonly (string TypeName, bool IsByRef)[] TickEventDataParams = { ("TickEventData", false) };
+
         // 이미 걸린 패치의 이름. Initialize는 OnInitializeMelon / OnLateInitializeMelon / OnSceneWasLoaded에서
         // 여러 번 불리므로, 4개가 모두 걸릴 때까지는 빠진 것만 다시 시도하고 이미 건 것은 다시 걸지 않는다.
         private static readonly HashSet<string> _patched = new HashSet<string>(StringComparer.Ordinal);
@@ -85,10 +93,10 @@ namespace STARGAZER_custom_chart
                     judgeExtType,
                     JudgementExtensionTypeName,
                     JudgementExtensionMethodFlags,
-                    new[] { "FromTimeDiffernce", "FromTimeDifference" },
+                    FromTimeDifferenceNames,
                     "TimeDiffer",
                     "EJudgements",
-                    new[] { ("Single", false), ("Single", false), ("Single", true) },
+                    FromTimeDifferenceParams,
                     nameof(FromTimeDiffernce_Postfix),
                     isPrefix: false,
                     "BLUE 고정");
@@ -102,10 +110,10 @@ namespace STARGAZER_custom_chart
                     judgeExtType,
                     JudgementExtensionTypeName,
                     JudgementExtensionMethodFlags,
-                    new[] { "TryJudgeHead" },
+                    TryJudgeHeadNames,
                     "JudgeHead",
                     "Boolean",
-                    new[] { ("LaneIndex", false), ("Single", false), ("EJudgements", true) },
+                    TryJudgeHeadParams,
                     nameof(TryJudgeHead_Postfix),
                     isPrefix: false,
                     "BLUE 고정");
@@ -120,10 +128,10 @@ namespace STARGAZER_custom_chart
                     innerResultType,
                     $"{TravelPlayerTypeName}+INNER_Result",
                     BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance,
-                    new[] { "BufferProcess" },
+                    BufferProcessNames,
                     "Buffer",
                     "Void",
-                    new[] { ("TickEventData", false) },
+                    TickEventDataParams,
                     nameof(BufferProcess_Prefix),
                     isPrefix: true,
                     "결과/점수 BLUE 집계");
@@ -138,10 +146,10 @@ namespace STARGAZER_custom_chart
                     widgetType,
                     JudgementWidgetTypeName,
                     BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance,
-                    new[] { "Watch" },
+                    WatchNames,
                     "Watch",
                     "Void",
-                    new[] { ("TickEventData", false) },
+                    TickEventDataParams,
                     nameof(JudgementWidget_Watch_Prefix),
                     isPrefix: true,
                     "UI 블루 이펙트");
