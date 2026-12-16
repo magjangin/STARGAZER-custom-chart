@@ -77,6 +77,11 @@ namespace STARGAZER_custom_chart
             }
 
             string[] rawLines = SafeTextReader.ReadAllLines(filePath);
+            if (rawLines.Length == 0)
+            {
+                return new BmsChart();
+            }
+
             var dataLineIndices = new List<int>(rawLines.Length);
             var wavDefinitions = new List<(string RawId, string FileName)>();
             var rawBpmDefinitions = new List<(string RawId, double Bpm)>();
