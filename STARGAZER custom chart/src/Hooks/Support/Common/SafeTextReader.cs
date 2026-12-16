@@ -95,49 +95,49 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        private static string DecodeBytes(byte[] bytes)
+        private static string DecodeBytes(byte[] bytes, int length)
         {
             string content;
 
             // 1. UTF-8 BOM 감지
-            if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            if (length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
             {
-                content = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+                content = Encoding.UTF8.GetString(bytes, 3, length - 3);
             }
             // 2. UTF-32 LE BOM 감지 (FF FE 00 00은 UTF-16 LE FF FE와 앞 2바이트가 겹치므로 먼저 본다)
-            else if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
+            else if (length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
             {
-                content = Encoding.UTF32.GetString(bytes, 4, bytes.Length - 4);
+                content = Encoding.UTF32.GetString(bytes, 4, length - 4);
             }
             // 2b. UTF-32 BE BOM 감지 (00 00 FE FF)
-            else if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
+            else if (length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
             {
-                content = Utf32BeNoBom.GetString(bytes, 4, bytes.Length - 4);
+                content = Utf32BeNoBom.GetString(bytes, 4, length - 4);
             }
             // 3. UTF-16 LE BOM 감지
-            else if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+            else if (length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
             {
-                content = Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+                content = Encoding.Unicode.GetString(bytes, 2, length - 2);
             }
             // 4. UTF-16 BE BOM 감지
-            else if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+            else if (length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
             {
-                content = Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+                content = Encoding.BigEndianUnicode.GetString(bytes, 2, length - 2);
             }
             else
             {
                 // 5. 엄격한 UTF-8 디코딩 시도 (잘못된 바이트 시 예외 발생)
                 try
                 {
-                    content = Utf8Strict.GetString(bytes);
+                    content = Utf8Strict.GetString(bytes, 0, length);
                 }
                 catch (DecoderFallbackException)
                 {
                     // 6. UTF-8이 아닌 레거시 인코딩(CP949 / Shift-JIS / GB18030) 판별 폴백
-                    Encoding fallback = DetectLegacyEncoding(bytes, 0, bytes.Length, hasMoreBytes: false, out string? preDecodedShiftJis);
+                    Encoding fallback = DetectLegacyEncoding(bytes, 0, length, hasMoreBytes: false, out string? preDecodedShiftJis);
                     content = (preDecodedShiftJis is not null && ReferenceEquals(fallback, ShiftJisEncoding))
                         ? preDecodedShiftJis
-                        : fallback.GetString(bytes);
+                        : fallback.GetString(bytes, 0, length);
                 }
             }
 
@@ -181,12 +181,7 @@ namespace STARGAZER_custom_chart
                     return Array.Empty<string>();
                 }
 
-                if (totalRead < bytes.Length)
-                {
-                    Array.Resize(ref bytes, totalRead);
-                }
-
-                string content = DecodeBytes(bytes);
+                string content = DecodeBytes(bytes, totalRead);
 
                 var lines = new List<string>();
                 using (var reader = new StringReader(content))
@@ -237,8 +232,10 @@ namespace STARGAZER_custom_chart
         // 첫 비-ASCII 청크가 나올 때까지 스캔한 뒤 판별한다.
         private static Encoding DetectStreamEncoding(FileStream stream, out int bomLength)
         {
-            byte[] probe = new byte[StreamProbeBytes + 64];
-            int read = ReadStreamChunk(stream, probe, 0, StreamProbeBytes);
+            int probeCapacity = (int)Math.Clamp(stream.Length, 1L, StreamProbeBytes + 64);
+            byte[] probe = new byte[probeCapacity];
+            int chunkTarget = Math.Min(StreamProbeBytes, probeCapacity);
+            int read = ReadStreamChunk(stream, probe, 0, chunkTarget);
 
             if (read >= 3 && probe[0] == 0xEF && probe[1] == 0xBB && probe[2] == 0xBF)
             {
@@ -282,7 +279,7 @@ namespace STARGAZER_custom_chart
                         return Utf8NoBom;
                     }
 
-                    read = ReadStreamChunk(stream, probe, 0, StreamProbeBytes);
+                    read = ReadStreamChunk(stream, probe, 0, chunkTarget);
                     continue;
                 }
 
