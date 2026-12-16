@@ -52,6 +52,7 @@
 - **GitHub 릴리스 배포 규칙**:
   - **GitHub 릴리스에 배포할 때는 빌드된 `.dll` 파일 자체를 릴리스 에셋으로 올린다.** zip으로 묶어 올리지 않는다.
   - 여러 DLL이 필요하면 각 `.dll`을 개별 에셋으로 첨부한다. (2026-12-01 사용자 지시)
+  - **버전 관리 규칙 (SemVer 마이너 승격)**: 패치 번호(`x.y.z`의 `z`)가 50 이상을 넘어가면 마이너 번호(`y`)를 올리고 패치를 `0`으로 초기화한다(예: `1.2.74` → `1.3.0`). (2026-12-16 사용자 지시)
 - **런타임 할당·I/O·생존 가드 규칙**:
   - `STARGAZER custom chart/src/` 런타임 경로에는 `System.Linq`를 두지 않으며(식 트리 컴파일용 `System.Linq.Expressions`만 예외, `RuntimeSrc_DoesNotUseSystemLinq` 테스트로 고정), 외부 파일 읽기는 `FileShare.ReadWrite | FileShare.Delete`를 허용한다.
   - IL2CPP·Unity 객체 경계에서는 `UnwrapAliveIl2Cpp`로 `Pointer != IntPtr.Zero` 및 `UnityEngine.Object` 파괴 여부를 함께 검증한다.
