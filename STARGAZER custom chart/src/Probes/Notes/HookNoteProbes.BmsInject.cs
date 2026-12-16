@@ -94,8 +94,8 @@ namespace STARGAZER_custom_chart
                     }
                 }
 
-                object? templateLength = TryGetMemberByType(templateArea, "BeatInfo", AreaLengthCandidateNames);
-                object? templateBeatInfo = TryGetMemberByType(templateNote, "BeatInfo", NoteBeatInfoCandidateNames);
+                object? templateLength = UnwrapAliveIl2Cpp(TryGetMemberByType(templateArea, "BeatInfo", AreaLengthCandidateNames));
+                object? templateBeatInfo = UnwrapAliveIl2Cpp(TryGetMemberByType(templateNote, "BeatInfo", NoteBeatInfoCandidateNames));
                 Type noteType = templateNote.GetType();
                 Type? beatInfoType = templateBeatInfo?.GetType();
                 if (templateLength is null || beatInfoType is null)
@@ -141,15 +141,15 @@ namespace STARGAZER_custom_chart
                 BeatInfoInjectorMetadata beatInfoMeta = GetOrBuildBeatInfoMeta(beatInfoType);
                 NoteInjectorMetadata noteMeta = GetOrBuildNoteMeta(noteType);
 
-                object? templateProp = TryGetMemberByType(
+                object? templateProp = UnwrapAliveIl2Cpp(TryGetMemberByType(
                     templateNote,
                     "NoteProperty",
-                    NotePropertyMemberCandidateNames);
+                    NotePropertyMemberCandidateNames));
                 Type? propType = templateProp?.GetType();
                 NotePropertyInjectorMetadata? propMeta = propType is null ? null : GetOrBuildNotePropertyMeta(propType);
                 object? templateExprHolder = templateProp is null
                     ? null
-                    : TryGetMemberValue(templateProp, ExprHolderMemberCandidateNames);
+                    : UnwrapAliveIl2Cpp(TryGetMemberValue(templateProp, ExprHolderMemberCandidateNames));
 
                 MethodInfo? notesAddMethod = areaMeta.NotesAddMethod;
                 Action<object, object?>? notesFastAdd = areaMeta.NotesFastAdd;
@@ -213,9 +213,9 @@ namespace STARGAZER_custom_chart
                         TrySetValueByNameCandidates(newArea, TargetLayerNames, layer);
                     }
 
-                    object? notesValue = areaMeta.FastNotesGetter is not null
+                    object? notesValue = UnwrapAliveIl2Cpp(areaMeta.FastNotesGetter is not null
                         ? areaMeta.FastNotesGetter(newArea)
-                        : TryGetMemberByType(newArea, "List<Note>", AreaNotesCandidateNames);
+                        : TryGetMemberByType(newArea, "List<Note>", AreaNotesCandidateNames));
                     if (notesValue is null)
                     {
                         MelonLogger.Warning($"[BmsInject] 마디 {measure.Index} 새 Area의 notes 컬렉션을 찾지 못해 원본 차트를 보존합니다.");
