@@ -26,14 +26,15 @@ if ($Class) { $cmdArgs += @("--class", $Class) }
 if ($Method) { $cmdArgs += @("--method", $Method) }
 if ($OutFile) { $cmdArgs += @("--out", $OutFile) }
 
-if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-    throw "python 명령을 찾을 수 없습니다. PATH에 Python을 추가하세요."
+$pythonExe = @('python', 'python3', 'py') | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue } | Select-Object -First 1
+if (-not $pythonExe) {
+    throw "python(또는 python3/py) 명령을 찾을 수 없습니다. PATH에 Python을 추가하세요."
 }
 
 $prevEap = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
 try {
-    & python $cmdArgs
+    & $pythonExe $cmdArgs
     if ($LASTEXITCODE -ne 0) {
         throw "il2cpp_asm.py 실행 실패 (exit $LASTEXITCODE)"
     }
