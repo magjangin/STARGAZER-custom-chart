@@ -11,7 +11,7 @@ GitHub와 편집기에서는 거의 보이지 않아 리뷰로 잡기 어렵다.
 import subprocess
 import sys
 
-EXTENSIONS = (".cs", ".md", ".ps1", ".py", ".yml", ".yaml", ".csproj", ".props", ".targets", ".bat", ".txt", ".json")
+EXTENSIONS = (".cs", ".md", ".ps1", ".py", ".yml", ".yaml", ".csproj", ".slnx", ".xml", ".props", ".targets", ".bat", ".txt", ".json")
 ALLOWED_CONTROLS = {"\t", "\r", "\n"}
 
 
