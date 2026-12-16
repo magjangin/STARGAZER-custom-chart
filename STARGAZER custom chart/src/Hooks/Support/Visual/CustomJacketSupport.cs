@@ -263,6 +263,14 @@ namespace STARGAZER_custom_chart
                 texture.hideFlags |= HideFlags.DontUnloadUnusedAsset;
 
                 sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+                if (sprite == null || sprite.Pointer == IntPtr.Zero)
+                {
+                    CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                    MelonLogger.Warning($"[CustomJacket] Sprite 생성 실패: {fullPath}");
+                    SafeDestroyUnityObject(texture);
+                    texture = null;
+                    return null;
+                }
                 sprite.name = "CustomJacket_" + Path.GetFileNameWithoutExtension(fullPath);
                 sprite.hideFlags |= HideFlags.DontUnloadUnusedAsset;
                 EvictJacketCacheEntry(fullPath);

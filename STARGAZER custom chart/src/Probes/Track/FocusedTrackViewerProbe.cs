@@ -173,6 +173,8 @@ namespace STARGAZER_custom_chart
             {
                 MethodInfo m = rawMethods[i];
                 if (!m.IsGenericMethod
+                    && !m.IsGenericMethodDefinition
+                    && !m.ContainsGenericParameters
                     && !m.IsAbstract
                     && m.DeclaringType != typeof(object)
                     && !IsBaseUnityOrIl2CppType(m.DeclaringType))
