@@ -24,8 +24,10 @@ namespace STARGAZER_custom_chart
                     continue;
                 }
 
-                // 마디 데이터(#mmmcc:)가 시작되면 헤더 영역이 끝난 것이므로 조기 탈출
-                if (line.Length >= 7 && line[6] == ':' && char.IsDigit(line[1]) && char.IsDigit(line[2]) && char.IsDigit(line[3]))
+                // 마디 데이터(#mmmcc:)가 시작되면 헤더 영역이 끝난 것이므로 조기 탈출.
+                // char.IsDigit은 전각·아랍 숫자 등 유니코드 Nd도 참이라, 본 파서(NumberStyles.None)가 마디로 보지 않는 줄에서
+                // 헤더 스캔이 먼저 끊길 수 있다. 마디 번호와 같은 ASCII 0~9만 인정한다(char.IsAsciiDigit은 .NET 7+ — Dead End 17).
+                if (line.Length >= 7 && line[6] == ':' && IsAsciiDigit(line[1]) && IsAsciiDigit(line[2]) && IsAsciiDigit(line[3]))
                 {
                     break;
                 }
@@ -47,6 +49,8 @@ namespace STARGAZER_custom_chart
 
             return (title, artist);
         }
+
+        private static bool IsAsciiDigit(char c) => (uint)(c - '0') <= 9u;
 
         private static bool TryReadHeaderValue(ReadOnlySpan<char> line, string key, out string? value)
         {

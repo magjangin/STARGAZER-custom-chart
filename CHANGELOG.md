@@ -2,6 +2,15 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [Unreleased]
+
+### 풀코스 1회차 (2026-12-17): 텍스트 위생 검사 확장 및 BMS 헤더 스캔 ASCII 숫자 판정
+- **`scripts/check_text_hygiene.py` 검사 범위 확장**: C1 제어 문자(U+0080~U+009F, CP949/Shift-JIS를 Latin-1로 오인한 흔적), BiDi 서식 문자(Trojan Source, CVE-2021-42574), 파일 중간 U+FEFF를 잡고, 확장자 없는 `.gitignore`/`.gitattributes`/`.editorconfig`도 검사합니다. 작업 중 편집 도구가 스크립트에 넣은 BOM 리터럴을 새 검사가 즉시 잡아 고쳤습니다(Dead End 25).
+- **`BmsChart.ReadHeaderMetadata` 마디 줄 판정 ASCII 고정**: 조기 탈출 조건이 `char.IsDigit`(전각·아랍 숫자 포함)을 써서, 본 파서가 마디로 보지 않는 줄에서 `#TITLE`/`#ARTIST` 스캔이 먼저 끊길 수 있었습니다. 본 파서와 같은 ASCII 0~9만 인정합니다(`char.IsAsciiDigit`은 .NET 7+라 쓰지 않음).
+- **테스트 보강**: `BmsHeaderAndLimitsTests.ReadHeaderMetadata_DoesNotStopOnNonAsciiDigitLine`.
+- **문서**: AGENTS.md의 `bodycheck` 설명(net8 도구가 net6 본체를 검사)을 바로잡고, Dead End 25(편집 도구의 `\uXXXX` 이스케이프 리터럴화)를 추가했습니다.
+- **업데이트 내성**: 이번 회차 대상(BMS 파서·툴링)에 게임 버전 의존 코드가 없어 변경 없음.
+
 ## [1.4.0] - 2026-12-17
 
 ### 마이너 버전 승격 (`v1.3.19` → `v1.4.0`)

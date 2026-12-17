@@ -2,7 +2,7 @@
 
 식스타 게이트: 스타게이저(`Sixtar Gate: STARGAZER`)용 MelonLoader(`v0.7.3 Open-Beta`, `net6.0`, Unity `2022.3.50f1` x64 IL2CPP) 커스텀 BMS 채보·음원·자켓 주입 및 영구 보존 모드입니다.
 - **Steam App ID**: `3446490` / **Steam Build ID**: `21205351` (Depot `3446491`, Manifest `9032179953170623906`, 게임 `1.0.7.001`)
-- **검증 상태**: xUnit(`net8.0`) + `bodycheck`(`net6.0`) + 실기 스모크/플레이 검증 완료 (상세: [CHANGELOG.md](CHANGELOG.md))
+- **검증 상태**: xUnit(`net8.0`) + `bodycheck`(`net8.0` 도구가 모드 본체를 `net6.0` 참조로 컴파일 검사) + 실기 스모크/플레이 검증 완료 (상세: [CHANGELOG.md](CHANGELOG.md))
 
 ## 핵심 불변 규칙 (Always-On Invariants)
 
@@ -12,7 +12,7 @@
 4. **런타임 할당·I/O 제약**: `STARGAZER custom chart/src/` 런타임 경로에는 `System.Linq`를 사용하지 않으며(`System.Linq.Expressions`만 예외, 테스트로 고정), 외부 파일 읽기는 `FileShare.ReadWrite | FileShare.Delete`를 허용한다.
 5. **기록 보호 & 무(無)패치 원칙**: 커스텀 곡 플레이 결과 및 공식 곡 `AllPerfect`/`AutoPlay` 시 `SaveTrackRecord` 저장을 반드시 차단(fail-closed)하고, 비활성 기능(`AllPerfect`/`UnlockAll`/`NoteMotion`)은 패치하지 않는다.
 6. **후킹·폴백·초기화 안전**: 공유 제네릭(`Action<T>.Invoke`) 및 타입 전체 일괄 후킹을 금지하고(화이트리스트·단일 Phase만), 정적 설정·로거 연결은 `OnEarlyInitializeMelon`에서 수행한다.
-7. **릴리스·버전 관리 & 텍스트 위생**: GitHub 릴리스에는 zip 대신 빌드된 `.dll` 파일 자체를 개별 에셋으로 첨부하고(2026-12-01 사용자 지시), 패치 번호(`z`)가 50 이상을 넘어가면 마이너 번호(`y`)를 올리고 패치를 `0`으로 초기화한다(2026-12-16 사용자 지시). 커밋 전 `python scripts/check_text_hygiene.py`로 UTF-8·제어 문자를 검사한다.
+7. **릴리스·버전 관리 & 텍스트 위생**: GitHub 릴리스에는 zip 대신 빌드된 `.dll` 파일 자체를 개별 에셋으로 첨부하고(2026-12-01 사용자 지시), 패치 번호(`z`)가 50 이상을 넘어가면 마이너 번호(`y`)를 올리고 패치를 `0`으로 초기화한다(2026-12-16 사용자 지시). 커밋 전 `python scripts/check_text_hygiene.py`로 UTF-8·제어 문자·BiDi/C1/파일 중간 BOM을 검사한다.
 
 ## 빌드 · 테스트 · 실행
 
@@ -29,7 +29,7 @@
 | [game-environment.md](docs/handover/game-environment.md) | 대상 게임 버전, Steam ACF/Goldberg 보존 환경, IL2CPP 런타임 백엔드·정적 분석 스크립트를 볼 때 |
 | [hooking-targets.md](docs/handover/hooking-targets.md) | 12단계 후킹 타깃 클래스·메서드·패치 유형 및 구현 파일 매핑 표를 볼 때 |
 | [rationale.md](docs/handover/rationale.md) | Starting Point 클론 주입, IntPtr 매핑, Save Guard, 이중래퍼, HookHealth, 캐싱·다국어 설계를 볼 때 |
-| [dead-ends.md](docs/handover/dead-ends.md) | IL2CPP 람다 후킹, 에셋, Save Guard, 인코딩 등 실패했던 접근법(Dead Ends 1~24)을 피할 때 |
+| [dead-ends.md](docs/handover/dead-ends.md) | IL2CPP 람다 후킹, 에셋, Save Guard, 인코딩 등 실패했던 접근법(Dead Ends 1~25)을 피할 때 |
 | [build-and-deploy.md](docs/handover/build-and-deploy.md) | 전체 빌드·테스트·릴리스 절차, 게임 업데이트 대응 체크리스트, 실기 스모크 테스트, 트러블슈팅 맵 |
 | [docs/README.md](docs/README.md) | 기타 기술 레퍼런스(`docs/REFERENCE_*.md`) 및 문서 색인 |
 | [REFERENCE_ALL_PERFECT.md](docs/REFERENCE_ALL_PERFECT.md) | 올 퍼펙트 판정 4개 훅 상세 레퍼런스 |
