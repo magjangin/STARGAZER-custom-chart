@@ -79,6 +79,21 @@ namespace STARGAZER_custom_chart.Tests
         }
 
         [Fact]
+        public void ReadHeaderMetadata_DoesNotStopOnNonAsciiDigitLine()
+        {
+            // 전각 숫자 줄은 본 파서(NumberStyles.None)가 마디로 보지 않으므로 헤더 스캔도 여기서 끊기면 안 된다.
+            string path = Write("fullwidth_digits.bms", string.Join("\n",
+                "#TITLE Title",
+                "#\uFF10\uFF10\uFF1111:01",
+                "#ARTIST Artist"));
+
+            (string? title, string? artist) = BmsChart.ReadHeaderMetadata(path);
+
+            Assert.Equal("Title", title);
+            Assert.Equal("Artist", artist);
+        }
+
+        [Fact]
         public void Album_UsesBmsHeaderWhenInfoTxtIsMissing()
         {
             Write("chart.bms", "#TITLE BMS Title\n#ARTIST BMS Artist\n#BPM 120");
