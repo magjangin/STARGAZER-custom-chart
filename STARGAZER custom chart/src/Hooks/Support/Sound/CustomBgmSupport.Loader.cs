@@ -141,6 +141,12 @@ namespace STARGAZER_custom_chart
 
             if (byContent is null)
             {
+                string? uncertain = AudioFormatLogic.DescribeUncertain(sniffed);
+                if (uncertain is not null)
+                {
+                    MelonLogger.Warning($"[CustomBgm] {Path.GetFileName(fullPath)}: {uncertain}");
+                }
+
                 return ResolveAudioType(fullPath);
             }
 

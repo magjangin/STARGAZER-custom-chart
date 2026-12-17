@@ -12,6 +12,9 @@ namespace STARGAZER_custom_chart
         Wav,
         Aiff,
         Flac,
+        // 아래 둘은 확장자를 .mp3/.ogg로 바꿔 넣는 일이 흔한 AAC 계열(유튜브 추출 .m4a 등). 디코딩은 시도하되 실패 원인을 안내한다.
+        AacAdts,
+        Mp4,
     }
 
     // 음원 파일 머리(첫 몇백 바이트)로 실제 형식을 판별하는 순수 로직(Unity/MelonLoader 의존 없음 → xUnit 테스트 대상).
@@ -45,6 +48,12 @@ namespace STARGAZER_custom_chart
                 return SniffedAudioFormat.OggOther;
             }
 
+            // ISO BMFF(MP4/M4A): 4바이트 상자 크기 뒤에 "ftyp".
+            if (head.Length >= 12 && MatchesAsciiAt(head, 4, "ftyp"))
+            {
+                return SniffedAudioFormat.Mp4;
+            }
+
             if (head.Length >= 4 && StartsWithAscii(head, "fLaC"))
             {
                 return SniffedAudioFormat.Flac;
@@ -67,9 +76,19 @@ namespace STARGAZER_custom_chart
                 return SniffedAudioFormat.Mpeg;
             }
 
-            if (head.Length >= 2 && head[0] == 0xFF && (head[1] & 0xE0) == 0xE0)
+            if (head.Length >= 2 && head[0] == 0xFF)
             {
-                return SniffedAudioFormat.Mpeg;
+                // AAC ADTS: 12비트 동기(0xFFF) + 레이어 00. 예전 11비트 검사((b1 & 0xE0) == 0xE0)는 이것도 MPEG로 봤다.
+                if ((head[1] & 0xF6) == 0xF0)
+                {
+                    return SniffedAudioFormat.AacAdts;
+                }
+
+                // MPEG 오디오 프레임: 11비트 동기 + 버전 01(예약) 아님 + 레이어 00(예약) 아님.
+                if ((head[1] & 0xE0) == 0xE0 && (head[1] & 0x18) != 0x08 && (head[1] & 0x06) != 0)
+                {
+                    return SniffedAudioFormat.Mpeg;
+                }
             }
 
             return SniffedAudioFormat.Unknown;
@@ -80,6 +99,14 @@ namespace STARGAZER_custom_chart
         {
             SniffedAudioFormat.OggOpus => "Ogg Opus 코덱은 게임(Unity)이 재생하지 못합니다. Ogg Vorbis(.ogg)나 MP3로 다시 인코딩하세요 (예: ffmpeg -i 원본.ogg -c:a libvorbis -q:a 6 music.ogg).",
             SniffedAudioFormat.Flac => "FLAC은 게임(Unity)이 재생하지 못합니다. Ogg Vorbis(.ogg)나 MP3로 변환하세요 (예: ffmpeg -i 원본.flac -c:a libvorbis -q:a 6 music.ogg).",
+            _ => null,
+        };
+
+        // Unity(Windows)에서 디코딩이 보장되지 않는 형식이면 안내 문구를 돌려준다. 막지는 않고(확장자대로 시도) 실패 원인만 알린다.
+        // AAC 디코딩은 플랫폼 코덱에 달려 있어 단정할 수 없으므로 DescribeUnsupported(시도 자체를 생략)와 구분한다.
+        internal static string? DescribeUncertain(SniffedAudioFormat format) => format switch
+        {
+            SniffedAudioFormat.AacAdts or SniffedAudioFormat.Mp4 => "내용이 AAC/M4A(MP4) 형식입니다. 게임(Unity)에서 재생되지 않을 수 있으니 소리가 안 나면 Ogg Vorbis(.ogg)나 MP3로 변환하세요 (예: ffmpeg -i 원본.m4a -c:a libvorbis -q:a 6 music.ogg).",
             _ => null,
         };
 
@@ -94,6 +121,8 @@ namespace STARGAZER_custom_chart
                 SniffedAudioFormat.Wav => ext != "wav",
                 SniffedAudioFormat.Aiff => ext != "aif" && ext != "aiff",
                 SniffedAudioFormat.Flac => ext != "flac",
+                SniffedAudioFormat.AacAdts => ext != "aac",
+                SniffedAudioFormat.Mp4 => ext != "m4a" && ext != "mp4" && ext != "aac",
                 _ => false,
             };
         }

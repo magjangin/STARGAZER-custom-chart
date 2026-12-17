@@ -190,8 +190,9 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        // 시작 시 [Album] 로그에서 바로 알 수 있게, Unity가 재생하지 못하는 음원(Ogg Opus·FLAC)을 미리 경고한다.
-        // 예전에는 곡을 고르거나 플레이할 때 [CustomBgm] 오류로만 드러났다(v1.2.32). 파일 머리 512바이트만 읽는다.
+        // 시작 시 [Album] 로그에서 바로 알 수 있게, Unity가 재생하지 못하는 음원(Ogg Opus·FLAC)과 재생이 보장되지 않는
+        // 음원(확장자만 바꾼 AAC/M4A)을 미리 경고한다. 예전에는 곡을 고르거나 플레이할 때 [CustomBgm] 오류로만 드러났다(v1.2.32).
+        // 파일 머리 512바이트만 읽는다.
         private void WarnIfUnplayableAudio(string? path, string label, HashSet<string> sniffedPaths)
         {
             if (path is null || !sniffedPaths.Add(path))
@@ -208,7 +209,8 @@ namespace STARGAZER_custom_chart
                     read = stream.Read(head);
                 }
 
-                string? reason = AudioFormatLogic.DescribeUnsupported(AudioFormatLogic.Sniff(head.Slice(0, read)));
+                SniffedAudioFormat sniffed = AudioFormatLogic.Sniff(head.Slice(0, read));
+                string? reason = AudioFormatLogic.DescribeUnsupported(sniffed) ?? AudioFormatLogic.DescribeUncertain(sniffed);
                 if (reason is not null)
                 {
                     _warnings.Add($"{label} 파일 '{Path.GetFileName(path)}': {reason}");

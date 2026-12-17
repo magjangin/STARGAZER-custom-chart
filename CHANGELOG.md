@@ -17,6 +17,14 @@
 - **문서**: README·`GUIDE_CUSTOM_ALBUM.md` 차트 탐색 규칙 갱신.
 - **감사 결과 변경 없음**: `CustomConfig`(로드·누락 키 추가·인코딩 보존), `CustomTrackInfo`, `CustomAlbumRegistry`(스캔은 시작·`TrackSelector.Set` 때만 호출돼 병목 아님)는 이상 없음. 업데이트 내성: 대상 코드에 게임 버전 의존 없음.
 
+### 풀코스 3회차 (2026-12-17): 음원 형식 판별 — AAC ADTS/M4A를 MP3로 오인하던 문제
+- **`AudioFormatLogic.Sniff` MPEG 프레임 판정 강화**: 0xFF 뒤 11비트 동기만 보던 검사가 AAC ADTS(12비트 동기 + 레이어 00)까지 MP3로 보고 `AudioType.MPEG`로 요청했습니다. 이제 ADTS는 `AacAdts`, MP4/M4A(`ftyp` 상자)는 `Mp4`로 따로 판별하고, MPEG 프레임은 예약 버전(01)·예약 레이어(00)를 제외합니다.
+- **AAC/M4A 재생 불확실 안내 (`DescribeUncertain`)**: Windows Unity의 AAC 디코딩 여부는 실기로 확인하지 못해 Opus/FLAC처럼 막지 않고 확장자대로 시도하되, 시작 시 `[Album]`·로드 시 `[CustomBgm]` 경고로 "소리가 안 나면 Vorbis/MP3로 변환"과 ffmpeg 명령을 남깁니다(유튜브 추출 `.m4a`를 `.mp3`로 이름만 바꾼 경우 등).
+- **테스트 보강**: `AudioFormatLogicTests.Sniff_SeparatesAacAndMp4FromMpegFrames`, `DescribeUncertain_OnlyForAacFamily`, `ContradictsExtension` AAC/MP4 케이스 4건.
+- **문서**: README·`GUIDE_CUSTOM_ALBUM.md` 코덱 주의, `build-and-deploy.md` BGM 첫 로드 실패 한계에 AAC 경로 추가.
+- **줄바꿈 정리**: 이전 회차 편집으로 작업 트리에서 LF가 된 17개 파일을 레포 관례(`core.autocrlf=true`, 작업 트리 CRLF·인덱스 LF)대로 CRLF로 되돌렸습니다(커밋 내용 변화 없음).
+- **감사 결과 변경 없음**: `CustomJacketSupport`(크기 상한·실패 캐시·포인터 가드), `FileStampSupport`/`FileStampPathLogic`(스로틀 캐시 상한·file URI), `AssetCacheEvictionLogic`, `CustomBgmSupport` 캐시·프리로드는 이상 없음. 업데이트 내성: 대상 훅은 이미 `PatchSpec` 대체 이름(`LoadBgmClip`/`LoadPreviewBGM`/`LoadJacketImage` 등)과 `TryInvokeSingleArgCallback` 반사 호출이라 추가 작업 없음. 병목: 커서 이동 경로는 캐시 적중 시 사전 조회 3회뿐이라 변경 없음.
+
 ## [1.4.0] - 2026-12-17
 
 ### 마이너 버전 승격 (`v1.3.19` → `v1.4.0`)

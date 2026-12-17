@@ -48,6 +48,31 @@ namespace STARGAZER_custom_chart.Tests
         }
 
         [Fact]
+        public void Sniff_SeparatesAacAndMp4FromMpegFrames()
+        {
+            // ADTS(레이어 00)는 11비트 동기만 보면 MPEG로 오인된다.
+            Assert.Equal(SniffedAudioFormat.AacAdts, AudioFormatLogic.Sniff(new byte[] { 0xFF, 0xF1, 0x50, 0x80 }));
+            Assert.Equal(SniffedAudioFormat.AacAdts, AudioFormatLogic.Sniff(new byte[] { 0xFF, 0xF9, 0x50, 0x80 }));
+            Assert.Equal(SniffedAudioFormat.Mp4, AudioFormatLogic.Sniff(Encoding.ASCII.GetBytes("\0\0\0 ftypM4A \0\0\0\0")));
+            // MPEG 1/2/2.5 Layer III 프레임은 그대로 MPEG.
+            Assert.Equal(SniffedAudioFormat.Mpeg, AudioFormatLogic.Sniff(new byte[] { 0xFF, 0xFB, 0x90, 0x64 }));
+            Assert.Equal(SniffedAudioFormat.Mpeg, AudioFormatLogic.Sniff(new byte[] { 0xFF, 0xF3, 0x90, 0x64 }));
+            Assert.Equal(SniffedAudioFormat.Mpeg, AudioFormatLogic.Sniff(new byte[] { 0xFF, 0xE3, 0x90, 0x64 }));
+            // 예약 버전(01)은 프레임으로 보지 않는다.
+            Assert.Equal(SniffedAudioFormat.Unknown, AudioFormatLogic.Sniff(new byte[] { 0xFF, 0xEB, 0x90, 0x64 }));
+        }
+
+        [Fact]
+        public void DescribeUncertain_OnlyForAacFamily()
+        {
+            Assert.NotNull(AudioFormatLogic.DescribeUncertain(SniffedAudioFormat.AacAdts));
+            Assert.NotNull(AudioFormatLogic.DescribeUncertain(SniffedAudioFormat.Mp4));
+            Assert.Null(AudioFormatLogic.DescribeUncertain(SniffedAudioFormat.Mpeg));
+            Assert.Null(AudioFormatLogic.DescribeUncertain(SniffedAudioFormat.OggOpus));
+            Assert.Null(AudioFormatLogic.DescribeUnsupported(SniffedAudioFormat.Mp4));
+        }
+
+        [Fact]
         public void Sniff_ReturnsUnknownForShortOrUnrelatedData()
         {
             Assert.Equal(SniffedAudioFormat.Unknown, AudioFormatLogic.Sniff(ReadOnlySpan<byte>.Empty));
@@ -75,6 +100,10 @@ namespace STARGAZER_custom_chart.Tests
         [InlineData("Aiff", ".aif", false)]
         [InlineData("Unknown", ".ogg", false)]
         [InlineData("OggOther", ".mp3", false)]
+        [InlineData("Mp4", ".mp3", true)]
+        [InlineData("Mp4", ".m4a", false)]
+        [InlineData("AacAdts", ".aac", false)]
+        [InlineData("AacAdts", ".mp3", true)]
         public void ContradictsExtension_FlagsMismatchesOnly(string formatName, string extension, bool expected)
         {
             var format = Enum.Parse<SniffedAudioFormat>(formatName);
