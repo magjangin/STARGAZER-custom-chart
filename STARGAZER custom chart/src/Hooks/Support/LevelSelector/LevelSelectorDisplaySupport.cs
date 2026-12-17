@@ -152,7 +152,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[CustomLevel] 난이도 표시 덮어쓰기 실패: {ex.GetType().Name}: {ex.Message}");
+                LogRepeatedHookFailure("[CustomLevel] 난이도 표시 덮어쓰기 실패", ex);
             }
         }
 
@@ -256,7 +256,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[CustomLevel] 곡 선택 화면 난이도 덮어쓰기 실패: {ex.GetType().Name}: {ex.Message}");
+                LogRepeatedHookFailure("[CustomLevel] 곡 선택 화면 난이도 덮어쓰기 실패", ex);
             }
         }
 

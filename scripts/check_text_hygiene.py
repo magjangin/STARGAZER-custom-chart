@@ -4,7 +4,7 @@
 왜: 셸 heredoc으로 문서를 고치다가 "\\a"가 BEL(0x07) 문자로 들어간 일이 있었다(v1.2.26에서 수정).
 GitHub와 편집기에서는 거의 보이지 않아 리뷰로 잡기 어렵다. 탭·CR·LF 외의 C0 제어 문자와 DEL(0x7F)은
 소스·문서에 들어갈 이유가 없으므로 CI와 release.ps1에서 막는다. 같은 이유로 C1 제어 문자(인코딩 오인 흔적),
-BiDi 서식 문자(Trojan Source), 파일 중간 BOM도 잡는다(v1.4.1).
+BiDi 서식 문자(Trojan Source), 파일 중간 BOM도 잡는다(v1.5.0).
 
 사용: python3 scripts/check_text_hygiene.py   (저장소 루트에서, git이 추적하는 파일만 검사)
 종료 코드: 0 = 문제 없음, 1 = 문제 발견, 2 = git 실행 실패.
