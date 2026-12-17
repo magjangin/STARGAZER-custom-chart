@@ -2,7 +2,10 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
-## [Unreleased]
+## [1.5.0] - 2026-12-17
+
+풀코스 5회 반복(1~5회차) 결과를 모은 마이너 릴리즈입니다. `.bme`/`.bml` 차트 인식(신규 기능)이 들어가 마이너 버전을 올렸습니다.
+- **검증**: Release 빌드 경고 0, 단위 테스트 306건 통과, `tools/bodycheck`(게임 인터롭 포함)·`scripts/check_text_hygiene.py` 통과. 실기(게임 실행) 검증은 이번 릴리즈 범위 밖입니다.
 
 ### 풀코스 1회차 (2026-12-17): 텍스트 위생 검사 확장 및 BMS 헤더 스캔 ASCII 숫자 판정
 - **`scripts/check_text_hygiene.py` 검사 범위 확장**: C1 제어 문자(U+0080~U+009F, CP949/Shift-JIS를 Latin-1로 오인한 흔적), BiDi 서식 문자(Trojan Source, CVE-2021-42574), 파일 중간 U+FEFF를 잡고, 확장자 없는 `.gitignore`/`.gitattributes`/`.editorconfig`도 검사합니다. 작업 중 편집 도구가 스크립트에 넣은 BOM 리터럴을 새 검사가 즉시 잡아 고쳤습니다(Dead End 25).
@@ -31,6 +34,12 @@
 - **`RepositoryConsistencyTests.DeadEnds_NumberingIsContiguous_AndIndexRangesMatch` 추가**: `dead-ends.md` 번호가 1부터 빠짐없이 이어지는지, AGENTS.md·`docs/README.md`의 "Dead Ends 1~N" 색인이 마지막 번호와 같은지 확인합니다(v1.3.19에서 손으로 맞췄던 범위 드리프트 재발 방지).
 - **문서**: Dead End 26(PS 5.1 `2>$null` 함정) 추가, 색인 1~26, AGENTS.md 릴리스 줄·`build-and-deploy.md` 릴리즈 절차에 `local` 동기화 반영.
 - **감사 결과 변경 없음**: `Core/`(`HookHealth` 지문·ACF 확인, `GameVersionLogic`, `ModEntry` 단계 격리), `Hooks/Patches/`(`TrackRecordSaveGuardPatch` fail-closed 분기, `JudgeAllPerfectPatch`·`TrackUnlockAllPatch` 증분 재시도·열거형 동일성 검사), `scripts/*.ps1`(이미 `Continue` 구간에서 네이티브 호출), CI 워크플로·`build.bat`·csproj 배포 타깃은 이상 없음. 업데이트 내성: 대상 훅은 이미 `ResolveGameType` 짧은 이름 폴백·대체 이름·열거형 값 검증을 갖춰 추가 작업 없음. 병목: 재시도는 어셈블리 수가 바뀔 때만 돌아 변경 없음.
+
+### 풀코스 5회차 (2026-12-17): 핫패스 훅 예외 로그 단계 억제
+- **`LogRepeatedHookFailure` + `RepeatedLogLogic`**: 곡 선택 커서 이동·화면 갱신마다 불리는 훅의 바깥 `catch`(`CustomBgmLoaderPatch`/`CustomJacketLoaderPatch` Prefix, `FocusedTrackViewerPostfix`, `LevelSelectorDisplaySupport`의 선택 화면 두 진입점, 공용 `HookPrefix`/`HookPostfix`)가 예외마다 경고·오류를 한 줄씩 남겨, 게임 업데이트로 같은 예외가 반복되면 커서를 움직일 때마다 로그 파일을 썼습니다. 이제 (위치, 예외 형식)별로 1·10·100·1000…번째만 남기고 몇 번째인지 적습니다(키 256개 상한). 메시지 머리 태그(`[CustomBgm]`·`[CustomJacket]`·`[CustomLevel]`·`[HookInvoke]`)는 그대로라 트러블슈팅 맵은 바뀌지 않으며, 공용 훅은 메서드 이름을 함께 적어 어느 훅인지 보입니다.
+- **테스트 보강**: `RepeatedLogLogicTests`(경계값 12건 + 1~1000 중 4회).
+- **문서**: `rationale.md`(핫패스 예외 로그 억제), README 로그 억제 설명.
+- **감사 결과 변경 없음**: `Probes/Notes/HookNoteProbes.BmsInject`(원본 보존 순서·호환성 검사·경고 상한), `TrackSelectorHookSupport`(복제본 재사용·포인터 집합), `FocusedTrackViewerProbe`(화이트리스트·토큰 중복 방지)는 이상 없음. 업데이트 내성: 대상 훅은 이미 대체 이름·형식 폴백을 갖춰 추가 작업 없음(위 로그 억제가 업데이트 직후 로그 폭주를 막는 몫).
 
 ## [1.4.0] - 2026-12-17
 

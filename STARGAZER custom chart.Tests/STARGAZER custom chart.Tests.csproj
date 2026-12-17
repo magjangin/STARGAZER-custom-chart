@@ -30,6 +30,7 @@
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\PatchResolutionLogic.LambdaAndDispatch.cs" Link="Source\PatchResolutionLogic.LambdaAndDispatch.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\AssetCacheEvictionLogic.cs" Link="Source\AssetCacheEvictionLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\FileStampPathLogic.cs" Link="Source\FileStampPathLogic.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\RepeatedLogLogic.cs" Link="Source\RepeatedLogLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.cs" Link="Source\SafeTextReader.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.EncodingDetection.cs" Link="Source\SafeTextReader.EncodingDetection.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\LevelSelector\LevelKeyResolutionLogic.cs" Link="Source\LevelKeyResolutionLogic.cs" />

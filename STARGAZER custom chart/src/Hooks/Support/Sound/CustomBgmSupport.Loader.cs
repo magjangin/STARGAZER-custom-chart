@@ -408,7 +408,7 @@ namespace STARGAZER_custom_chart
                 }
                 catch (Exception ex)
                 {
-                    MelonLogger.Error($"[CustomBgm] Error in CustomBgmLoaderPatch.Prefix: {ex.Message}");
+                    LogRepeatedHookFailure("[CustomBgm] CustomBgmLoaderPatch.Prefix 오류", ex, asError: true);
                 }
                 return true;
             }

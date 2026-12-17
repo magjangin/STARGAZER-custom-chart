@@ -48,6 +48,47 @@ namespace STARGAZER_custom_chart
             return added;
         }
 
+        // 곡 선택 커서 이동·화면 갱신마다 불리는 훅의 예외 로그용. 게임 업데이트로 같은 예외가 호출마다 나면
+        // 예전엔 커서를 움직일 때마다 경고/오류 한 줄씩 로그 파일에 써 메인 스레드를 붙잡았다(성공 경로 로그는 이미 1회로 줄여 둠).
+        // (위치, 예외 형식)별로 1·10·100·1000…번째만 남기고 몇 번째인지 함께 적는다(RepeatedLogLogic). 메시지 머리의 [태그]는
+        // build-and-deploy.md 트러블슈팅 맵이 쓰므로 호출부가 그대로 넘긴다.
+        private const int MaxRepeatedFailureKeys = 256;
+        private static readonly Dictionary<string, long> RepeatedFailureCounts = new Dictionary<string, long>(StringComparer.Ordinal);
+
+        private static void LogRepeatedHookFailure(string context, Exception ex, bool asError = false)
+        {
+            Exception root = ex is System.Reflection.TargetInvocationException { InnerException: { } inner } ? inner : ex;
+            string key = context + "|" + root.GetType().FullName;
+            long occurrence;
+            lock (RepeatedFailureCounts)
+            {
+                if (!RepeatedFailureCounts.TryGetValue(key, out occurrence) && RepeatedFailureCounts.Count >= MaxRepeatedFailureKeys)
+                {
+                    RepeatedFailureCounts.Clear();
+                }
+
+                occurrence++;
+                RepeatedFailureCounts[key] = occurrence;
+            }
+
+            if (!RepeatedLogLogic.ShouldLogOccurrence(occurrence))
+            {
+                return;
+            }
+
+            string message = occurrence == 1
+                ? $"{context}: {FormatExceptionMessage(ex)} (같은 위치·같은 예외의 반복은 10·100·1000…번째만 남깁니다)"
+                : $"{context}: {FormatExceptionMessage(ex)} — 같은 실패 {occurrence}번째";
+            if (asError)
+            {
+                MelonLoader.MelonLogger.Error(message);
+            }
+            else
+            {
+                MelonLoader.MelonLogger.Warning(message);
+            }
+        }
+
         // 키는 PatchSpec 논리 이름(TypeName.MethodName)이다. 대체 해석된 대상도 같은 키로 판정된다.
         private static readonly HashSet<string> FocusedHarmonyInvocationMethods = new HashSet<string>(StringComparer.Ordinal)
         {

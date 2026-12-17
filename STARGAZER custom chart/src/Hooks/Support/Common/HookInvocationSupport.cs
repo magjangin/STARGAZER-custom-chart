@@ -134,7 +134,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[HookInvoke][PRE] handler failed: {FormatExceptionMessage(ex)}");
+                LogRepeatedHookFailure($"[HookInvoke][PRE] {__originalMethod?.Name ?? "?"} handler failed", ex);
             }
         }
 
@@ -195,7 +195,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[HookInvoke][POST] handler failed: {FormatExceptionMessage(ex)}");
+                LogRepeatedHookFailure($"[HookInvoke][POST] {__originalMethod?.Name ?? "?"} handler failed", ex);
             }
         }
 

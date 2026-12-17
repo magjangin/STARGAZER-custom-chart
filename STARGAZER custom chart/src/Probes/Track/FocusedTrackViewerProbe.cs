@@ -241,7 +241,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[FocusedTrackViewer][POST] Exception: {ex.Message}");
+                LogRepeatedHookFailure($"[FocusedTrackViewer][POST] {__originalMethod?.Name ?? "?"} 예외", ex);
             }
             finally
             {

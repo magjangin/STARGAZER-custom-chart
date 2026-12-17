@@ -363,7 +363,7 @@ namespace STARGAZER_custom_chart
                 }
                 catch (Exception ex)
                 {
-                    MelonLogger.Error($"[CustomJacket] Error in CustomJacketLoaderPatch.Prefix: {ex.Message}");
+                    LogRepeatedHookFailure("[CustomJacket] CustomJacketLoaderPatch.Prefix 오류", ex, asError: true);
                 }
 
                 return true;
