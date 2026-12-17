@@ -25,6 +25,13 @@
 - **줄바꿈 정리**: 이전 회차 편집으로 작업 트리에서 LF가 된 17개 파일을 레포 관례(`core.autocrlf=true`, 작업 트리 CRLF·인덱스 LF)대로 CRLF로 되돌렸습니다(커밋 내용 변화 없음).
 - **감사 결과 변경 없음**: `CustomJacketSupport`(크기 상한·실패 캐시·포인터 가드), `FileStampSupport`/`FileStampPathLogic`(스로틀 캐시 상한·file URI), `AssetCacheEvictionLogic`, `CustomBgmSupport` 캐시·프리로드는 이상 없음. 업데이트 내성: 대상 훅은 이미 `PatchSpec` 대체 이름(`LoadBgmClip`/`LoadPreviewBGM`/`LoadJacketImage` 등)과 `TryInvokeSingleArgCallback` 반사 호출이라 추가 작업 없음. 병목: 커서 이동 경로는 캐시 적중 시 사전 조회 3회뿐이라 변경 없음.
 
+### 풀코스 4회차 (2026-12-17): 릴리즈 스크립트 PS 5.1 오프라인 중단 수정·로컬 미러 동기화, Dead End 색인 일관성 테스트
+- **`tools/release.ps1` 오프라인 dry-run 중단 수정**: 기본 실행의 `git fetch origin --tags --quiet 2>$null`이 Windows PowerShell 5.1 + `$ErrorActionPreference='Stop'`에서 stderr 한 줄로 종료 오류를 던져, "fetch 실패 시 경고 후 계속" 분기에 닿지 못하고 스크립트가 멈췄습니다(`git fetch nosuchremote 2>$null`로 실측). 종료 코드만 보는 `Invoke-GitQuery`로 바꾸고, 태그 푸시 실패 시 로컬 태그 삭제(`git tag -d`)도 같은 방식으로 감쌌습니다(Dead End 26).
+- **`-Publish` 로컬 백업 미러 동기화**: `local` 리모트가 있으면 origin 태그 푸시 직후 `main`과 새 태그를 `local`에도 푸시합니다. 백업은 보조라 실패해도 경고(수동 명령 포함)만 남기고 릴리즈는 계속합니다. 예전에는 문서에만 "수동으로 맞출 것"이라 적혀 있었습니다.
+- **`RepositoryConsistencyTests.DeadEnds_NumberingIsContiguous_AndIndexRangesMatch` 추가**: `dead-ends.md` 번호가 1부터 빠짐없이 이어지는지, AGENTS.md·`docs/README.md`의 "Dead Ends 1~N" 색인이 마지막 번호와 같은지 확인합니다(v1.3.19에서 손으로 맞췄던 범위 드리프트 재발 방지).
+- **문서**: Dead End 26(PS 5.1 `2>$null` 함정) 추가, 색인 1~26, AGENTS.md 릴리스 줄·`build-and-deploy.md` 릴리즈 절차에 `local` 동기화 반영.
+- **감사 결과 변경 없음**: `Core/`(`HookHealth` 지문·ACF 확인, `GameVersionLogic`, `ModEntry` 단계 격리), `Hooks/Patches/`(`TrackRecordSaveGuardPatch` fail-closed 분기, `JudgeAllPerfectPatch`·`TrackUnlockAllPatch` 증분 재시도·열거형 동일성 검사), `scripts/*.ps1`(이미 `Continue` 구간에서 네이티브 호출), CI 워크플로·`build.bat`·csproj 배포 타깃은 이상 없음. 업데이트 내성: 대상 훅은 이미 `ResolveGameType` 짧은 이름 폴백·대체 이름·열거형 값 검증을 갖춰 추가 작업 없음. 병목: 재시도는 어셈블리 수가 바뀔 때만 돌아 변경 없음.
+
 ## [1.4.0] - 2026-12-17
 
 ### 마이너 버전 승격 (`v1.3.19` → `v1.4.0`)

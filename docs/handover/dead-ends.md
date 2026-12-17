@@ -89,4 +89,7 @@
 25. **에이전트 파일 편집 도구에 `\uXXXX` 이스케이프를 그대로 적기 (리터럴 문자로 바뀜, 2026-12-17 풀코스 1회차)**
     - 원인: 편집 도구가 새 문자열의 `\uFEFF`·`\uFF10` 같은 이스케이프를 실제 문자로 풀어 저장했다. Python 스크립트에는 눈에 안 보이는 BOM 리터럴이, C# 테스트에는 전각 숫자 리터럴이 들어갔다(새 위생 검사가 BOM을 즉시 잡음).
     - 규칙: 보이지 않거나 헷갈리는 문자는 코드에서 `chr(0xFEFF)`/`'\uFEFF'`처럼 만들되, 이스케이프를 넣는 편집은 Python에서 `chr(92) + 'uFEFF'`로 쓰고 `grep`으로 이스케이프가 남았는지 확인할 것.
+26. **Windows PowerShell 5.1 스크립트에서 `git … 2>$null`로 네이티브 명령 오류 무시하기 (`$ErrorActionPreference='Stop'`이면 종료 오류, 2026-12-17 풀코스 4회차)**
+    - 원인: PS 5.1은 리디렉션된 네이티브 stderr를 오류 레코드로 바꾸므로 `Stop`이면 `2>$null`로 버려도 첫 줄에서 던진다(실측: `git fetch nosuchremote 2>$null` → `fatal: 'nosuchremote' does not appear to be a git repository` 예외). `tools/release.ps1` 기본 실행의 "오프라인이면 경고 후 dry-run 계속" 분기가 실제로는 스크립트를 멈췄다. PowerShell 7과 동작이 달라 7에서만 시험하면 놓친다.
+    - 규칙: 실패를 허용할 네이티브 호출은 `Invoke-GitQuery`처럼 그 호출 동안만 `$ErrorActionPreference='Continue'`로 두고 `$LASTEXITCODE`로 판정할 것(성공 여부가 필요하면 `Invoke-Native`). 새 스크립트는 `powershell.exe`(5.1)로도 돌려 볼 것.
 ---

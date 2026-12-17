@@ -118,5 +118,35 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(GameVersionLogic.PinnedSteamBuildId, build.Groups[1].Value);
             Assert.Equal(GameVersionLogic.SteamAppId, app.Groups[1].Value);
         }
+
+        // Dead End를 추가할 때마다 AGENTS.md·docs/README.md 색인의 "Dead Ends 1~N"을 손으로 고쳐 왔고, 실제로 범위가
+        // 뒤처진 적이 있다(v1.3.19에서 1~24로 동기화). 번호가 1부터 빠짐없이 이어지는지와 색인의 N이 마지막 번호인지 본다.
+        [Fact]
+        public void DeadEnds_NumberingIsContiguous_AndIndexRangesMatch()
+        {
+            string deadEnds = ReadRepoFile("docs", "handover", "dead-ends.md");
+            var numbers = new List<int>();
+            foreach (Match match in Regex.Matches(deadEnds, @"(?m)^(\d+)\. \*\*"))
+            {
+                numbers.Add(int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            Assert.NotEmpty(numbers);
+            for (int i = 0; i < numbers.Count; i++)
+            {
+                Assert.True(numbers[i] == i + 1, $"dead-ends.md 번호가 이어지지 않습니다: {i + 1}번 자리에 {numbers[i]}");
+            }
+
+            int last = numbers[numbers.Count - 1];
+            foreach (string[] indexFile in new[] { new[] { "AGENTS.md" }, new[] { "docs", "README.md" } })
+            {
+                string text = ReadRepoFile(indexFile);
+                Match range = Regex.Match(text, @"Dead Ends 1~(\d+)");
+                string label = string.Join("/", indexFile);
+                Assert.True(range.Success, $"{label}에서 'Dead Ends 1~N' 색인을 찾지 못했습니다.");
+                Assert.True(range.Groups[1].Value == last.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    $"{label}의 Dead Ends 범위(1~{range.Groups[1].Value})가 dead-ends.md 마지막 번호({last})와 다릅니다.");
+            }
+        }
     }
 }
