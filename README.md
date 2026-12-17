@@ -20,7 +20,7 @@
 
 ### 🎼 BMS 차트 주입 (BMS Chart Injection)
 * 커스텀 곡을 플레이하면 패턴이 로드된 직후 차트 전체를 폴더의 `.bms` 내용으로 교체합니다.
-* `cosmic.bms`, `stellar.bms`, `void.bms`(또는 `*_cosmic.bms` 등)를 두면 난이도별로 다른 차트를 사용할 수 있고, 없으면 기본 `.bms`로 폴백합니다.
+* `cosmic.bms`, `stellar.bms`, `void.bms`(또는 `*_cosmic.bms` 등)를 두면 난이도별로 다른 차트를 사용할 수 있고, 없으면 기본 `.bms`로 폴백합니다. `.bme`/`.bml` 확장자 차트도 같은 규칙으로 인식합니다(같은 역할이면 `.bms` 우선).
 * BMS 마디 하나를 게임의 `Area` 하나로, 마디 안 위치를 `BeatInfo` 분수로 그대로 옮깁니다. (마디별 BPM 변경(채널 03/08), 마디 길이 변경(채널 02), 표준 롱노트(`#LNOBJ`/채널 51~59·61~69), 7K/2P 레인 매핑 지원)
 
 ### 🎯 올 퍼펙트 판정 모드 (All-Perfect Mode)

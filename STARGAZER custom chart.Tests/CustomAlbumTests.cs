@@ -191,7 +191,42 @@ namespace STARGAZER_custom_chart.Tests
 
             Assert.NotNull(album);
             Assert.False(album!.DirectoryPath.EndsWith(Path.DirectorySeparatorChar));
-            Assert.Contains(album.Warnings, w => w.Contains("cosmic 난이도 .bms 파일이 2개"));
+            Assert.Contains(album.Warnings, w => w.Contains("cosmic 난이도 차트 파일이 2개"));
+        }
+
+        [Fact]
+        public void TryLoad_RecognizesBmeAndBmlCharts()
+        {
+            File.WriteAllText(Path.Combine(_tempDir, "song.bme"), "#BPM 120");
+            File.WriteAllText(Path.Combine(_tempDir, "song_void.bml"), "#BPM 120");
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.True(album!.IsPlayable);
+            Assert.EndsWith("song.bme", album.BmsPath);
+            Assert.EndsWith("song_void.bml", album.GetBmsPath("void"));
+        }
+
+        [Fact]
+        public void TryLoad_PrefersBmsOverBmeForSameRole()
+        {
+            // 이름순으로는 .bme가 .bms보다 앞이지만 같은 역할이면 .bms를 고른다.
+            File.WriteAllText(Path.Combine(_tempDir, "song.bme"), "#BPM 120");
+            File.WriteAllText(Path.Combine(_tempDir, "song.bms"), "#BPM 120");
+            File.WriteAllText(Path.Combine(_tempDir, "x_cosmic.bme"), "#BPM 120");
+            File.WriteAllText(Path.Combine(_tempDir, "x_cosmic.bms"), "#BPM 120");
+            File.WriteAllText(Path.Combine(_tempDir, "stellar.bme"), "#BPM 120");
+            File.WriteAllText(Path.Combine(_tempDir, "y_stellar.bms"), "#BPM 120");
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.EndsWith("song.bms", album!.BmsPath);
+            Assert.EndsWith("x_cosmic.bms", album.GetBmsPath("cosmic"));
+            // 정확한 난이도 이름(stellar.bme)은 확장자 순위보다 우선한다.
+            Assert.EndsWith("stellar.bme", album.GetBmsPath("stellar"));
+            Assert.Contains(album.Warnings, w => w.Contains("기본 차트(.bms/.bme/.bml) 파일이 2개") && w.Contains("song.bms"));
         }
 
         [Fact]
