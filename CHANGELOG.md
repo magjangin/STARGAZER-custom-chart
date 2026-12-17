@@ -11,6 +11,12 @@
 - **문서**: AGENTS.md의 `bodycheck` 설명(net8 도구가 net6 본체를 검사)을 바로잡고, Dead End 25(편집 도구의 `\uXXXX` 이스케이프 리터럴화)를 추가했습니다.
 - **업데이트 내성**: 이번 회차 대상(BMS 파서·툴링)에 게임 버전 의존 코드가 없어 변경 없음.
 
+### 풀코스 2회차 (2026-12-17): `.bme`/`.bml` 차트 인식
+- **`CustomAlbum.ResolveBmsPaths` 차트 확장자 확장**: 앨범 스캔이 `.bms`만 차트로 인정해, BMS 패키지에 흔한 `.bme`(7/9키 확장)·`.bml`(롱노트)만 든 폴더는 차트 없이 Starting Point 원본 패턴으로 플레이됐습니다. 두 형식은 `.bms`와 문법이 같고 7키 채널(18/19)은 `NormalizeToCoreChannel`이 이미 4레인으로 접으므로 그대로 인식합니다. 같은 역할에 여러 확장자가 있으면 `.bms` → `.bme` → `.bml` 순(난이도 파일은 정확한 이름 `cosmic.*`이 우선)으로 결정적으로 고르고, 여러 개일 때의 경고도 실제 선택 파일을 가리킵니다. `.pms`(팝픈 9키)는 채널 배치가 달라 제외했습니다.
+- **테스트 보강**: `CustomAlbumTests.TryLoad_RecognizesBmeAndBmlCharts`, `TryLoad_PrefersBmsOverBmeForSameRole`.
+- **문서**: README·`GUIDE_CUSTOM_ALBUM.md` 차트 탐색 규칙 갱신.
+- **감사 결과 변경 없음**: `CustomConfig`(로드·누락 키 추가·인코딩 보존), `CustomTrackInfo`, `CustomAlbumRegistry`(스캔은 시작·`TrackSelector.Set` 때만 호출돼 병목 아님)는 이상 없음. 업데이트 내성: 대상 코드에 게임 버전 의존 없음.
+
 ## [1.4.0] - 2026-12-17
 
 ### 마이너 버전 승격 (`v1.3.19` → `v1.4.0`)

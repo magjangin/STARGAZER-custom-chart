@@ -28,7 +28,7 @@ Sixtar Gate STARGAZER/
 
 | 역할 | 찾는 순서 |
 | --- | --- |
-| 차트 | 난이도별 파일(`cosmic.bms`, `stellar.bms`, `void.bms` 또는 `*_cosmic.bms` / `*-cosmic.bms` / `* cosmic.bms` / `*(cosmic).bms` / `*[cosmic].bms` 등) → 없으면 기본 `*.bms` (정렬 기준 첫 번째) |
+| 차트 | 난이도별 파일(`cosmic.bms`, `stellar.bms`, `void.bms` 또는 `*_cosmic.bms` / `*-cosmic.bms` / `* cosmic.bms` / `*(cosmic).bms` / `*[cosmic].bms` 등) → 없으면 기본 `*.bms` (정렬 기준 첫 번째). `.bme`(7/9키 확장)·`.bml`(롱노트) 확장자도 같은 문법이라 인정하며, 같은 역할에 여러 확장자가 있으면 `.bms` → `.bme` → `.bml` 순으로 고릅니다(난이도 파일은 정확한 이름 `cosmic.*`이 확장자보다 우선). `.pms`(팝픈)는 채널 배치가 달라 쓰지 않습니다 |
 | 음원 | `music` / `bgm` / `audio` / `song` / `track` / `음원` / `음악` / `音乐` (`.ogg` `.mp3` `.wav`) → 가장 큰 `*.ogg` → 가장 큰 `*.mp3` (여러 개면 경고) |
 | 프리뷰 | `music_preview` / `preview` / `bgm_preview` / `미리듣기` / `프리뷰` / `试听` (`.ogg` `.mp3` `.wav`) → 없으면 음원과 동일 |
 | 자켓 | `jacket` / `cover` / `thumbnail` / `illust` / `illustration` (`.png` `.jpg` `.jpeg`), `자켓` / `커버` / `썸네일` / `일러스트` (`.png` `.jpg` `.jpeg`), `封面` / `封套` / `曲绘` / `插图` (`.png` `.jpg` `.jpeg`) → 없으면 폴더 안 첫 번째 이미지(`.png` `.jpg` `.jpeg`, 배경 이미지 `bg.*` 등 제외, 최대 32MB) |
@@ -47,7 +47,7 @@ Sixtar Gate STARGAZER/
 
 | 없는 파일 | 결과 |
 | --- | --- |
-| `*.bms` | Starting Point 원본 차트로 플레이 |
+| `*.bms` (`.bme`/`.bml` 포함) | Starting Point 원본 차트로 플레이 |
 | `음원 파일` | Starting Point 원본 음원·프리뷰 재생 |
 | 자켓 이미지 | Starting Point 원본 자켓 표시 |
 
