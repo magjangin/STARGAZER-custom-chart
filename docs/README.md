@@ -33,7 +33,7 @@
 - [game-environment.md](handover/game-environment.md) — 대상 게임 버전, Steam ACF/Goldberg 보존 환경, IL2CPP 런타임 백엔드·정적 분석 자산
 - [hooking-targets.md](handover/hooking-targets.md) — 12단계 핵심 후킹 타깃 클래스·메서드·패치 유형 매핑 표
 - [rationale.md](handover/rationale.md) — 핵심 설계 의도, Save Guard, 이중래퍼, 캐싱·다국어 설계
-- [dead-ends.md](handover/dead-ends.md) — 실패한 접근법(Dead Ends 1~25) 기록
+- [dead-ends.md](handover/dead-ends.md) — 실패한 접근법(Dead Ends 1~26) 기록
 - [build-and-deploy.md](handover/build-and-deploy.md) — 빌드·테스트·배포, 게임 업데이트 대응 체크리스트, 실기 스모크 테스트, 빠른 트러블슈팅 맵
 - [CHANGELOG.md](../CHANGELOG.md) — 버전별 변경 이력
 

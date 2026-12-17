@@ -8,7 +8,8 @@
 
   기본 실행은 아무것도 게시하지 않습니다: 검증 후 dist\STARGAZER custom chart.dll 과 릴리즈 노트 초안만 만듭니다.
   -Publish 를 주면 main 이 origin/main 과 같고 작업 트리가 깨끗한지 확인한 뒤
-  주석 태그를 만들어 origin 에 푸시하고 gh 로 GitHub 릴리즈를 만들어 DLL 을 올립니다.
+  주석 태그를 만들어 origin 에 푸시하고(로컬 백업 미러 `local` 리모트가 있으면 main 과 태그를 거기에도 푸시)
+  gh 로 GitHub 릴리즈를 만들어 DLL 을 올립니다.
 
   모드 빌드에는 게임의 MelonLoader\net6 와 Il2CppAssemblies 가 필요해서 GitHub Actions 에서는 빌드할 수 없습니다.
   그래서 게임이 설치된 PC 에서 실행하는 로컬 스크립트입니다. (CI 는 단위 테스트와 tools\bodycheck 만 돌립니다.)
@@ -101,8 +102,9 @@ $fetchOk = $true
 if ($Publish) {
     Invoke-Native 'git fetch' git @('fetch', 'origin', '--tags', '--quiet')
 } else {
-    git fetch origin --tags --quiet 2>$null
-    if ($LASTEXITCODE -ne 0) {
+    # Windows PowerShell 5.1 + $ErrorActionPreference='Stop' 에서는 `git ... 2>$null` 도 stderr 한 줄을 종료 오류로 던져,
+    # 오프라인이면 경고 후 계속하지 못하고 스크립트가 멈췄다(풀코스 4회차 실측). 종료 코드만 보는 Invoke-GitQuery 로 부른다.
+    if ((Invoke-GitQuery @('fetch', 'origin', '--tags', '--quiet')).ExitCode -ne 0) {
         $fetchOk = $false
         Write-Warning 'git fetch origin 실패 (오프라인 dry-run으로 계속합니다).'
     }
@@ -218,10 +220,22 @@ try {
     Invoke-Native 'git push tag' git @('push', 'origin', "refs/tags/$tag")
 } catch {
     if (-not $localTag) {
-        git tag -d $tag 2>$null | Out-Null
+        Invoke-GitQuery @('tag', '-d', $tag) | Out-Null
         throw "태그 푸시 실패, 로컬 태그를 지웠습니다: $_"
     }
     throw "태그 푸시 실패 (기존 로컬 태그는 유지했습니다): $_"
+}
+
+# 로컬 백업 미러(H:\local-repos\*.git)를 `local` 리모트로 두는 PC면 main 과 새 태그도 같이 맞춘다.
+# 백업은 보조라 실패해도 릴리즈는 계속한다(경고에 수동 명령을 남김).
+$remotes = (Invoke-GitQuery @('remote')).Output -split "`n" | ForEach-Object { $_.Trim() }
+if ($remotes -contains 'local') {
+    Step "로컬 백업 미러(local)에 main·태그 $tag 푸시"
+    try {
+        Invoke-Native 'git push local' git @('push', 'local', 'main', "refs/tags/$tag")
+    } catch {
+        Write-Warning "local 미러 동기화 실패(릴리즈는 계속): $_  수동: git push local main refs/tags/$tag"
+    }
 }
 
 Step 'GitHub 릴리즈 생성'
