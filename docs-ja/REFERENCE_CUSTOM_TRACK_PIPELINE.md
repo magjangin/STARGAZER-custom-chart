@@ -1,4 +1,4 @@
-[한국어](REFERENCE_CUSTOM_TRACK_PIPELINE.md) · [English](REFERENCE_CUSTOM_TRACK_PIPELINE.en.md) · [日本語](REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md) · [简体中文](REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md)
+[한국어](../docs/REFERENCE_CUSTOM_TRACK_PIPELINE.md) · [English](../docs-en/REFERENCE_CUSTOM_TRACK_PIPELINE.md) · [日本語](REFERENCE_CUSTOM_TRACK_PIPELINE.md) · [简体中文](../docs-zh-CN/REFERENCE_CUSTOM_TRACK_PIPELINE.md)
 
 > このドキュメントは韓国語版の翻訳です。
 
@@ -70,7 +70,7 @@ Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)> InjectedCustomTrackAlbu
 カスタムトラックでないかファイルがなければ `return true` でオリジナルに委譲します。
 
 コールバックは通常の `Action<T>` ではなく IL2CPP デリゲートラッパーであるため、リフレクションで `Invoke` を探して呼び出します
-([CAST_AND_WRAPPER_CODE_REFERENCE.ja.md](CAST_AND_WRAPPER_CODE_REFERENCE.ja.md) 参照)。
+([CAST_AND_WRAPPER_CODE_REFERENCE.md](CAST_AND_WRAPPER_CODE_REFERENCE.md) 参照)。
 
 音源は `UnityWebRequestMultimedia.GetAudioClip` でデコードしてキャッシュし、読み込み完了前にリクエストが来た場合はコールバックをキューに積んで完了時にまとめて呼び出します。
 
@@ -112,7 +112,7 @@ Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)> InjectedCustomTrackAlbu
 ## ノーツ演出（揺れ / 速度カオス）
 
 `savecustomkey/config.txt` の `NoteSway`、`NoteSpeedChaos` で有効にする純粋な視覚効果です。
-設定項目は [GUIDE_CUSTOM_ALBUM.ja.md](GUIDE_CUSTOM_ALBUM.ja.md#ノーツ演出) を参照してください。
+設定項目は [GUIDE_CUSTOM_ALBUM.md](GUIDE_CUSTOM_ALBUM.md#ノーツ演出) を参照してください。
 
 実装: [`src/Hooks/Support/Play/NoteMotionSupport.cs`](../STARGAZER%20custom%20chart/src/Hooks/Support/Play/NoteMotionSupport.cs)、
 [`src/Hooks/Patches/Play/NoteMotionPatches.cs`](../STARGAZER%20custom%20chart/src/Hooks/Patches/Play/NoteMotionPatches.cs)
@@ -172,7 +172,7 @@ P(t·f) = P(t) + v·t·(f-1)            (f = 速度倍率)
 ## 譜面注入（2 階層：ラムダ Postfix + `onCompleted` 二重ラッパー）
 
 1 次経路である `INNER_PatternLoader._Load_b__5_0(Pattern)` Postfix と、2 次バックアップ経路である `INNER_PatternLoader.Load(TravelArgs)` Prefix の `onCompleted` 二重ラッパー (Dual-Wrapper) にて `Layer.Areas` を丸ごと差し替えます。
-詳しい変換規則は [REFERENCE_BMS_CONVERSION.ja.md](REFERENCE_BMS_CONVERSION.ja.md) をご覧ください。
+詳しい変換規則は [REFERENCE_BMS_CONVERSION.md](REFERENCE_BMS_CONVERSION.md) をご覧ください。
 
 - **1 次経路**: コンパイラ生成ラムダ (`_Load_b__5_0`)。ゲームアップデートでラムダ番号やクロージャ位置 (`__c`, `__c__DisplayClassN_M`) が変わっても、`ResolveLambdaMethod` が所有メソッド (`Load`) と正確なシグネチャ (`Pattern`) および唯一性条件で追跡します。
 - **2 次経路 (Dual-Wrapper)**: 1 次ラムダフックが曖昧になったり消えたりした場合に備え、`INNER_PatternLoader.Load` Prefix でインスタンスの `onCompleted` (`Il2CppSystem.Action<Pattern>`、名前変更時は型ベース唯一メンバーフォールバック) をラッパーで包みます。
@@ -193,7 +193,7 @@ P(t·f) = P(t) + v·t·(f-1)            (f = 速度倍率)
 - `result` からの `PlayData` (`TravelArgs`) → `PlayTrack` (`ITrackData`) 抽出は `TryGetMemberByType` を使い、プロパティ名が変わっても動作します。
 - もしゲームアップデートで `result` や `PlayTrack` の抽出自体に失敗しても、現在 `IsCustomChartPlayActive && CurrentPlayAlbum is not null` 状態なら**防御的に保存を遮断 (`return false`)** して公式 Starting Point 記録の汚染を防ぎます。カスタムプレイでなくても公式曲の `AllPerfect` (`AllPerfect=true && AllPerfectCustomOnly=false`) や `autoplay=true` がオンなら同様に遮断します (`TrackRecordSaveGuardPatch` 例外発生時も同じく fail-closed、v1.2.2)。
 - `PlayTrack` は取り出せたものの注入オブジェクトとして識別されず、かつプレイ開始時はカスタム曲だった場合（アップデートで結果データがトラックを複製・ラップする場合）も `BlockDefensiveTrackMismatch` で遮断します (2026-11-20)。
-- 保存モジュールクラス名が丸ごと変わっても、`PatchSpec.WithTypeScanFallback()` がゲーム全体で `SaveTrackRecord(ITravelResultData)`（代替名含む）具象メソッドが**唯一**ならそれに掛けます。Il2CppInterop がインターフェース `ITrackRecordModule` を通常クラスとして露出するため、ネイティブクラスフラグでインターフェース／抽象クラスを除外します（実機検証済み、[rationale.md](handover/rationale.md) 1 次層 4 段階）。
+- 保存モジュールクラス名が丸ごと変わっても、`PatchSpec.WithTypeScanFallback()` がゲーム全体で `SaveTrackRecord(ITravelResultData)`（代替名含む）具象メソッドが**唯一**ならそれに掛けます。Il2CppInterop がインターフェース `ITrackRecordModule` を通常クラスとして露出するため、ネイティブクラスフラグでインターフェース／抽象クラスを除外します（実機検証済み、[rationale.md](../docs/handover/rationale.md) 1 次層 4 段階）。
 - 判定規則は純粋ロジック `SaveGuardLogic.Evaluate`（単体テスト対象）にあります。
 - 実装: [`src/Hooks/Patches/UserData/TrackRecordSaveGuardPatch.cs`](../STARGAZER%20custom%20chart/src/Hooks/Patches/UserData/TrackRecordSaveGuardPatch.cs)
 

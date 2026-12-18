@@ -1,4 +1,4 @@
-[한국어](CAST_AND_WRAPPER_CODE_REFERENCE.md) · [English](CAST_AND_WRAPPER_CODE_REFERENCE.en.md) · [日本語](CAST_AND_WRAPPER_CODE_REFERENCE.ja.md) · [简体中文](CAST_AND_WRAPPER_CODE_REFERENCE.zh-CN.md)
+[한국어](../docs/CAST_AND_WRAPPER_CODE_REFERENCE.md) · [English](../docs-en/CAST_AND_WRAPPER_CODE_REFERENCE.md) · [日本語](CAST_AND_WRAPPER_CODE_REFERENCE.md) · [简体中文](../docs-zh-CN/CAST_AND_WRAPPER_CODE_REFERENCE.md)
 
 > このドキュメントは韓国語版の翻訳です。
 
@@ -159,5 +159,5 @@ IL2CPP ラッパー型はプロパティ、フィールド、getter メソッド
 
 ## 関連ドキュメント
 
-- [NATIVE_HOOKS_CLARIFICATION.ja.md](NATIVE_HOOKS_CLARIFICATION.ja.md) - `Pointer`/`IntPtr` の使用がネイティブフックを意味しないという説明
-- [TRACK_METADATA_REFERENCE.ja.md](TRACK_METADATA_REFERENCE.ja.md) - トラックメタデータダンプと主要メンバーの説明
+- [NATIVE_HOOKS_CLARIFICATION.md](NATIVE_HOOKS_CLARIFICATION.md) - `Pointer`/`IntPtr` の使用がネイティブフックを意味しないという説明
+- [TRACK_METADATA_REFERENCE.md](TRACK_METADATA_REFERENCE.md) - トラックメタデータダンプと主要メンバーの説明

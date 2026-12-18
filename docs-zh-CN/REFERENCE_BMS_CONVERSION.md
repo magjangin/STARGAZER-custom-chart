@@ -1,4 +1,4 @@
-[한국어](REFERENCE_BMS_CONVERSION.md) · [English](REFERENCE_BMS_CONVERSION.en.md) · [日本語](REFERENCE_BMS_CONVERSION.ja.md) · [简体中文](REFERENCE_BMS_CONVERSION.zh-CN.md)
+[한국어](../docs/REFERENCE_BMS_CONVERSION.md) · [English](../docs-en/REFERENCE_BMS_CONVERSION.md) · [日本語](../docs-ja/REFERENCE_BMS_CONVERSION.md) · [简体中文](REFERENCE_BMS_CONVERSION.md)
 
 > 本文档为韩语原版的翻译。
 
@@ -34,7 +34,7 @@ beatSplit   = (槽位总数)            / GCD
 
 由于没有经过时间换算再反算的过程，不会产生浮点误差。
 
-- 一个 `Area` = 一个小节（默认 4/4 = 4 拍，可通过 02 通道更改比例）。已于 2026-07-09 实测确认 ([WORKLOG_03](archive/WORKLOG_03_AREA_STRUCTURE_AND_BMS_INJECTION_2026-07-09.md))。
+- 一个 `Area` = 一个小节（默认 4/4 = 4 拍，可通过 02 通道更改比例）。已于 2026-07-09 实测确认 ([WORKLOG_03](../docs/archive/WORKLOG_03_AREA_STRUCTURE_AND_BMS_INJECTION_2026-07-09.md))。
 - `BeatInfo` 是**相对于该音符所属 `Area` 起点的位置**。
 - `Area.Duration`、`KickIntervalTime` 为只读属性，不作修改。引擎会根据 `AreaBPM` + `length` 自动计算。
 - **没有音符的小节也会用空的 `Area` 补齐。** 从第 0 小节到最后一个小节编号一个不漏地创建。

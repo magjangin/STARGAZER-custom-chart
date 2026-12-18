@@ -112,13 +112,13 @@ If this folder does not exist, launch the game once with MelonLoader and then bu
 
 ## 📝 Docs
 
-For the full list of documents and how they are categorized, see **[docs/README.en.md](docs/README.en.md)**.
+For the full list of documents and how they are categorized, see **[docs-en/README.md](docs-en/README.md)**.
 
 Frequently used documents:
-* [Custom song creation guide](docs/GUIDE_CUSTOM_ALBUM.en.md) — `hwa` folder layout, `info.txt`, `config.txt`
-* [BMS conversion rules](docs/REFERENCE_BMS_CONVERSION.en.md) — channel/lane mapping, fraction mapping, long notes
-* [Custom track pipeline](docs/REFERENCE_CUSTOM_TRACK_PIPELINE.en.md) — which hook does what
-* [All-Perfect judgment system](docs/REFERENCE_ALL_PERFECT.en.md) — structure for forcing the highest judgment through four-way hooking
+* [Custom song creation guide](docs-en/GUIDE_CUSTOM_ALBUM.md) — `hwa` folder layout, `info.txt`, `config.txt`
+* [BMS conversion rules](docs-en/REFERENCE_BMS_CONVERSION.md) — channel/lane mapping, fraction mapping, long notes
+* [Custom track pipeline](docs-en/REFERENCE_CUSTOM_TRACK_PIPELINE.md) — which hook does what
+* [All-Perfect judgment system](docs-en/REFERENCE_ALL_PERFECT.md) — structure for forcing the highest judgment through four-way hooking
 * [Changelog (CHANGELOG)](CHANGELOG.md) — records of refactoring, improvements, and tests (older logs are in `docs/archive/`)
 
 ---

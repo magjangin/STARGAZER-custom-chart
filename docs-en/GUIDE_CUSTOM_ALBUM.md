@@ -1,4 +1,4 @@
-[한국어](GUIDE_CUSTOM_ALBUM.md) · [English](GUIDE_CUSTOM_ALBUM.en.md) · [日本語](GUIDE_CUSTOM_ALBUM.ja.md) · [简体中文](GUIDE_CUSTOM_ALBUM.zh-CN.md)
+[한국어](../docs/GUIDE_CUSTOM_ALBUM.md) · [English](GUIDE_CUSTOM_ALBUM.md) · [日本語](../docs-ja/GUIDE_CUSTOM_ALBUM.md) · [简体中文](../docs-zh-CN/GUIDE_CUSTOM_ALBUM.md)
 
 > This is a translation of the Korean document.
 
@@ -74,7 +74,7 @@ void = 8
 - Text files (`info.txt`, `config.txt`, `.bms`) are read up to **16MB**. Exceeding this cap skips reading and logs an `[Album]` warning (a safeguard so stray large files in the folder do not slow startup).
 - The `난이도 :` (difficulty) line is for human readability; what actually takes effect are the individual `cosmic` / `stellar` / `void` lines.
 
-Difficulty numbers **only change the on-screen display.** Internal game data is left untouched, because modifying it causes loading to freeze after entering a song (see [REFERENCE_CUSTOM_TRACK_PIPELINE.en.md](REFERENCE_CUSTOM_TRACK_PIPELINE.en.md#difficulty-display) for details).
+Difficulty numbers **only change the on-screen display.** Internal game data is left untouched, because modifying it causes loading to freeze after entering a song (see [REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#difficulty-display) for details).
 
 ## savecustomkey/config.txt
 
@@ -114,7 +114,7 @@ If a key name is misspelled (e.g., `AllPerfet`), that line is ignored and `Melon
 ### Note Effects
 
 These have **zero effect on judgment.** Only the rendered positions change; judgment, score, and records stay identical
-(for why, see [REFERENCE_CUSTOM_TRACK_PIPELINE.en.md](REFERENCE_CUSTOM_TRACK_PIPELINE.en.md#note-effects-sway--speed-chaos)).
+(for why, see [REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#note-effects-sway--speed-chaos)).
 If both features are off, note hooks are not installed at all, so performance overhead is zero.
 
 | Key | Default | Description |
@@ -133,7 +133,7 @@ If both features are off, note hooks are not installed at all, so performance ov
 
 ## Creating Charts
 
-For BMS authoring rules and lane mapping, see [REFERENCE_BMS_CONVERSION.en.md](REFERENCE_BMS_CONVERSION.en.md).
+For BMS authoring rules and lane mapping, see [REFERENCE_BMS_CONVERSION.md](REFERENCE_BMS_CONVERSION.md).
 
 ## Troubleshooting
 

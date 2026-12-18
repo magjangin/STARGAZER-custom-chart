@@ -1,4 +1,4 @@
-[한국어](CAST_AND_WRAPPER_CODE_REFERENCE.md) · [English](CAST_AND_WRAPPER_CODE_REFERENCE.en.md) · [日本語](CAST_AND_WRAPPER_CODE_REFERENCE.ja.md) · [简体中文](CAST_AND_WRAPPER_CODE_REFERENCE.zh-CN.md)
+[한국어](../docs/CAST_AND_WRAPPER_CODE_REFERENCE.md) · [English](../docs-en/CAST_AND_WRAPPER_CODE_REFERENCE.md) · [日本語](../docs-ja/CAST_AND_WRAPPER_CODE_REFERENCE.md) · [简体中文](CAST_AND_WRAPPER_CODE_REFERENCE.md)
 
 > 本文档为韩语原版的翻译。
 
@@ -159,5 +159,5 @@ IL2CPP 包装器类型对属性、字段、getter 方法的暴露方式因类型
 
 ## 相关文档
 
-- [NATIVE_HOOKS_CLARIFICATION.zh-CN.md](NATIVE_HOOKS_CLARIFICATION.zh-CN.md) - 说明使用 `Pointer`/`IntPtr` 并不代表使用了原生 Hook
-- [TRACK_METADATA_REFERENCE.zh-CN.md](TRACK_METADATA_REFERENCE.zh-CN.md) - 曲目元数据转储及主要成员说明
+- [NATIVE_HOOKS_CLARIFICATION.md](NATIVE_HOOKS_CLARIFICATION.md) - 说明使用 `Pointer`/`IntPtr` 并不代表使用了原生 Hook
+- [TRACK_METADATA_REFERENCE.md](TRACK_METADATA_REFERENCE.md) - 曲目元数据转储及主要成员说明

@@ -1,4 +1,4 @@
-[한국어](GUIDE_CUSTOM_ALBUM.md) · [English](GUIDE_CUSTOM_ALBUM.en.md) · [日本語](GUIDE_CUSTOM_ALBUM.ja.md) · [简体中文](GUIDE_CUSTOM_ALBUM.zh-CN.md)
+[한국어](../docs/GUIDE_CUSTOM_ALBUM.md) · [English](../docs-en/GUIDE_CUSTOM_ALBUM.md) · [日本語](GUIDE_CUSTOM_ALBUM.md) · [简体中文](../docs-zh-CN/GUIDE_CUSTOM_ALBUM.md)
 
 > このドキュメントは韓国語版の翻訳です。
 
@@ -74,7 +74,7 @@ void = 8
 - テキストファイル（`info.txt`, `config.txt`, `.bms`）は最大 **16MB** まで読み込みます。上限を超えると読み込まず `[Album]` 警告を残します（フォルダに無関係な大容量ファイルが混ざっても起動が遅くならないための安全装置です）。
 - `난이도 :` 行は人間が読むためのもので、実際に反映されるのは `cosmic` / `stellar` / `void` の各行です。
 
-難易度の数値は**画面表示だけ**変わります。ゲーム内部データは触りません。書き換えると曲突入後のローディングで停止するためです（詳細は [REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md](REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md#難易度表示) を参照）。
+難易度の数値は**画面表示だけ**変わります。ゲーム内部データは触りません。書き換えると曲突入後のローディングで停止するためです（詳細は [REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#難易度表示) を参照）。
 
 ## savecustomkey/config.txt
 
@@ -113,7 +113,7 @@ void = 8
 
 ### ノーツ演出
 
-判定には**一切影響しません。** 描画位置のみを変え、判定・スコア・記録は元のままです（理由は [REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md](REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md#ノーツ演出揺れ--速度カオス) を参照）。
+判定には**一切影響しません。** 描画位置のみを変え、判定・スコア・記録は元のままです（理由は [REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#ノーツ演出揺れ--速度カオス) を参照）。
 2 項目ともオフならノーツフック自体を掛けないため性能負荷も 0 です。
 
 | キー | 既定値 | 説明 |
@@ -132,7 +132,7 @@ void = 8
 
 ## 譜面の作成
 
-BMS ファイルの作成規則とレーンマッピングは [REFERENCE_BMS_CONVERSION.ja.md](REFERENCE_BMS_CONVERSION.ja.md) をご覧ください。
+BMS ファイルの作成規則とレーンマッピングは [REFERENCE_BMS_CONVERSION.md](REFERENCE_BMS_CONVERSION.md) をご覧ください。
 
 ## うまくいかないとき
 

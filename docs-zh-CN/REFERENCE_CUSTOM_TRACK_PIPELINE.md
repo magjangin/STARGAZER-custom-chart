@@ -1,4 +1,4 @@
-[한국어](REFERENCE_CUSTOM_TRACK_PIPELINE.md) · [English](REFERENCE_CUSTOM_TRACK_PIPELINE.en.md) · [日本語](REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md) · [简体中文](REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md)
+[한국어](../docs/REFERENCE_CUSTOM_TRACK_PIPELINE.md) · [English](../docs-en/REFERENCE_CUSTOM_TRACK_PIPELINE.md) · [日本語](../docs-ja/REFERENCE_CUSTOM_TRACK_PIPELINE.md) · [简体中文](REFERENCE_CUSTOM_TRACK_PIPELINE.md)
 
 > 本文档为韩语原版的翻译。
 
@@ -70,7 +70,7 @@ Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)> InjectedCustomTrackAlbu
 若不是自制曲目或找不到文件，则返回 `return true` 交回原函数处理。
 
 由于回调不是普通 `Action<T>` 而是 IL2CPP 委托包装器，会通过反射查找 `Invoke` 并调用
-（参见 [CAST_AND_WRAPPER_CODE_REFERENCE.zh-CN.md](CAST_AND_WRAPPER_CODE_REFERENCE.zh-CN.md)）。
+（参见 [CAST_AND_WRAPPER_CODE_REFERENCE.md](CAST_AND_WRAPPER_CODE_REFERENCE.md)）。
 
 音频通过 `UnityWebRequestMultimedia.GetAudioClip` 解码并缓存；如果在加载完成前就收到请求，会把回调放进队列，待加载完成时一并调用。
 
@@ -112,7 +112,7 @@ Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)> InjectedCustomTrackAlbu
 ## 音符演出（摇摆 / 速度混乱）
 
 通过 `savecustomkey/config.txt` 中的 `NoteSway`、`NoteSpeedChaos` 开启的纯视觉效果。
-配置项请参阅 [GUIDE_CUSTOM_ALBUM.zh-CN.md](GUIDE_CUSTOM_ALBUM.zh-CN.md#音符演出)。
+配置项请参阅 [GUIDE_CUSTOM_ALBUM.md](GUIDE_CUSTOM_ALBUM.md#音符演出)。
 
 实现：[`src/Hooks/Support/Play/NoteMotionSupport.cs`](../STARGAZER%20custom%20chart/src/Hooks/Support/Play/NoteMotionSupport.cs)、
 [`src/Hooks/Patches/Play/NoteMotionPatches.cs`](../STARGAZER%20custom%20chart/src/Hooks/Patches/Play/NoteMotionPatches.cs)
@@ -172,7 +172,7 @@ P(t·f) = P(t) + v·t·(f-1)            (f = 速度倍率)
 ## 谱面注入（双层：Lambda Postfix + `onCompleted` 双重包装器）
 
 在第一路径 `INNER_PatternLoader._Load_b__5_0(Pattern)` Postfix 以及第二备用路径 `INNER_PatternLoader.Load(TravelArgs)` Prefix 的 `onCompleted` 双重包装器 (Dual-Wrapper) 中整体替换 `Layer.Areas`。
-详细转换规则请参阅 [REFERENCE_BMS_CONVERSION.zh-CN.md](REFERENCE_BMS_CONVERSION.zh-CN.md)。
+详细转换规则请参阅 [REFERENCE_BMS_CONVERSION.md](REFERENCE_BMS_CONVERSION.md)。
 
 - **第一路径**：编译器生成的 lambda (`_Load_b__5_0`)。即使游戏更新改变了 lambda 编号或闭包位置 (`__c`, `__c__DisplayClassN_M`)，`ResolveLambdaMethod` 也能依据所属方法 (`Load`)、精确签名 (`Pattern`) 及唯一性条件追踪到它。
 - **第二路径 (Dual-Wrapper)**：为防第一路径的 lambda Hook 变得歧义或消失，在 `INNER_PatternLoader.Load` Prefix 中把实例的 `onCompleted`（`Il2CppSystem.Action<Pattern>`，改名时按类型唯一成员回退）包进包装器。
@@ -193,7 +193,7 @@ P(t·f) = P(t) + v·t·(f-1)            (f = 速度倍率)
 - 从 `result` 提取 `PlayData` (`TravelArgs`) → `PlayTrack` (`ITrackData`) 使用 `TryGetMemberByType`，即使属性改名也能继续工作。
 - 就算游戏更新导致 `result` 或 `PlayTrack` 本身都无法提取，只要当前处于 `IsCustomChartPlayActive && CurrentPlayAlbum is not null` 状态，就会**防御性地拦截保存 (`return false`)**，防止污染官方 Starting Point 记录。即使不在自制曲目游玩中，只要开启了官方曲 `AllPerfect` (`AllPerfect=true && AllPerfectCustomOnly=false`) 或 `autoplay=true` 同样会拦截（`TrackRecordSaveGuardPatch` 发生异常时亦采取 fail-closed，v1.2.2）。
 - 如果取出了 `PlayTrack` 却未被识别为注入对象，而开始游玩时明明是自制曲目（例如更新后结果数据复制或重新包装了曲目），也会通过 `BlockDefensiveTrackMismatch` 拦截 (2026-11-20)。
-- 就算保存模块的类名整个改掉，只要全游戏中 `SaveTrackRecord(ITravelResultData)`（含替代名称）的具体实现**唯一**，`PatchSpec.WithTypeScanFallback()` 就能挂上它。因 Il2CppInterop 会把接口 `ITrackRecordModule` 暴露成普通类，故借助原生类标志位过滤掉接口和抽象类（已实机验证，[rationale.md](handover/rationale.md) 第 1 层第 4 步）。
+- 就算保存模块的类名整个改掉，只要全游戏中 `SaveTrackRecord(ITravelResultData)`（含替代名称）的具体实现**唯一**，`PatchSpec.WithTypeScanFallback()` 就能挂上它。因 Il2CppInterop 会把接口 `ITrackRecordModule` 暴露成普通类，故借助原生类标志位过滤掉接口和抽象类（已实机验证，[rationale.md](../docs/handover/rationale.md) 第 1 层第 4 步）。
 - 判定规则位于纯逻辑 `SaveGuardLogic.Evaluate`（单元测试覆盖）。
 - 实现：[`src/Hooks/Patches/UserData/TrackRecordSaveGuardPatch.cs`](../STARGAZER%20custom%20chart/src/Hooks/Patches/UserData/TrackRecordSaveGuardPatch.cs)
 

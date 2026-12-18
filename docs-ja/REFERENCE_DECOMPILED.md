@@ -1,4 +1,4 @@
-[한국어](REFERENCE_DECOMPILED.md) · [English](REFERENCE_DECOMPILED.en.md) · [日本語](REFERENCE_DECOMPILED.ja.md) · [简体中文](REFERENCE_DECOMPILED.zh-CN.md)
+[한국어](../docs/REFERENCE_DECOMPILED.md) · [English](../docs-en/REFERENCE_DECOMPILED.md) · [日本語](REFERENCE_DECOMPILED.md) · [简体中文](../docs-zh-CN/REFERENCE_DECOMPILED.md)
 
 > このドキュメントは韓国語版の翻訳です。
 
@@ -29,7 +29,7 @@
 - **ないもの**: 実際の実装。「このメソッドが内部で何をしているか」はランタイムプローブ (`src/Probes/`) やネイティブ逆アセンブルで確認する必要がある
 
 シグネチャだけを見て意味を断定してはいけません。フィールド名から役割を推測して外した事例があります
-(`StargazerNote.posRef` — [REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md](REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md#速度カオス--進行方向は直接測る))。
+(`StargazerNote.posRef` — [REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#速度カオス--進行方向は直接測る))。
 
 ### シグネチャ抽出時に除去されるもの
 

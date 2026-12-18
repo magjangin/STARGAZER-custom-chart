@@ -1,4 +1,4 @@
-[한국어](GUIDE_CUSTOM_ALBUM.md) · [English](GUIDE_CUSTOM_ALBUM.en.md) · [日本語](GUIDE_CUSTOM_ALBUM.ja.md) · [简体中文](GUIDE_CUSTOM_ALBUM.zh-CN.md)
+[한국어](GUIDE_CUSTOM_ALBUM.md) · [English](../docs-en/GUIDE_CUSTOM_ALBUM.md) · [日本語](../docs-ja/GUIDE_CUSTOM_ALBUM.md) · [简体中文](../docs-zh-CN/GUIDE_CUSTOM_ALBUM.md)
 
 # 커스텀 곡(앨범) 만들기
 

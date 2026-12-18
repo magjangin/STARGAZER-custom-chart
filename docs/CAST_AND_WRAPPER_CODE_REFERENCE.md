@@ -1,4 +1,4 @@
-[한국어](CAST_AND_WRAPPER_CODE_REFERENCE.md) · [English](CAST_AND_WRAPPER_CODE_REFERENCE.en.md) · [日本語](CAST_AND_WRAPPER_CODE_REFERENCE.ja.md) · [简体中文](CAST_AND_WRAPPER_CODE_REFERENCE.zh-CN.md)
+[한국어](CAST_AND_WRAPPER_CODE_REFERENCE.md) · [English](../docs-en/CAST_AND_WRAPPER_CODE_REFERENCE.md) · [日本語](../docs-ja/CAST_AND_WRAPPER_CODE_REFERENCE.md) · [简体中文](../docs-zh-CN/CAST_AND_WRAPPER_CODE_REFERENCE.md)
 
 # Cast and Wrapper Code Reference
 

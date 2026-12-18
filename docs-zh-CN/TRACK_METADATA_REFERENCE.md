@@ -1,4 +1,4 @@
-[한국어](TRACK_METADATA_REFERENCE.md) · [English](TRACK_METADATA_REFERENCE.en.md) · [日本語](TRACK_METADATA_REFERENCE.ja.md) · [简体中文](TRACK_METADATA_REFERENCE.zh-CN.md)
+[한국어](../docs/TRACK_METADATA_REFERENCE.md) · [English](../docs-en/TRACK_METADATA_REFERENCE.md) · [日本語](../docs-ja/TRACK_METADATA_REFERENCE.md) · [简体中文](TRACK_METADATA_REFERENCE.md)
 
 > 本文档为韩语原版的翻译。
 
@@ -56,9 +56,9 @@
 
 * **指针用于识别**：
   `Pointer` 是 IL2CPP 包装器所指向的原生对象地址。本模组不会直接修改内存，仅将其用于区分注入的复制曲目与官方曲目（`Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)>`）
-  ([REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md](REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md#识别自制曲目--对象同一性))。
+  ([REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#识别自制曲目--对象同一性))。
 * **字典结构字段 (`artistInfos` 独立复制)**：
   由于 `artistInfos` 是 `Il2CppSystem.Collections.Generic.Dictionary<string, string>`，若复制时沿用浅拷贝则会覆写官方 `"Starting Point"` 字典。当前代码（`TrackSelectorCloningSupport`·`TrackSelectorReflectionSupport`，v1.2.9~v1.2.10）会新建一个 `Il2CppSystem.Collections.Generic.Dictionary<string, string>`，把原字典中所有语言键及 `KR`/`EN`/`JP`/`CN`/`TW` 键都填上自制艺术家（自 v1.2.31 起也会覆盖原字典里的其他语言键 — 即使更新新增语言键也不会漏出官方艺术家），即使替换失败也不会原地篡改原字典。
 * **不能修改 `levelString`**：
   修改后进入曲目就会卡死在加载画面（2026-08-08 实测）。难度仅覆盖 UI 显示
-  ([REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md](REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md#难度显示))。
+  ([REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#难度显示))。

@@ -1,4 +1,4 @@
-[한국어](TRACK_METADATA_REFERENCE.md) · [English](TRACK_METADATA_REFERENCE.en.md) · [日本語](TRACK_METADATA_REFERENCE.ja.md) · [简体中文](TRACK_METADATA_REFERENCE.zh-CN.md)
+[한국어](TRACK_METADATA_REFERENCE.md) · [English](../docs-en/TRACK_METADATA_REFERENCE.md) · [日本語](../docs-ja/TRACK_METADATA_REFERENCE.md) · [简体中文](../docs-zh-CN/TRACK_METADATA_REFERENCE.md)
 
 # Il2CppStargazer Track Metadata Reference
 
