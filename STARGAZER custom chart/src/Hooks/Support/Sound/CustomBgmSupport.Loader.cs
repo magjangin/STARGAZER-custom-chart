@@ -334,15 +334,21 @@ namespace STARGAZER_custom_chart
 
             private static IEnumerable<MethodBase> TargetMethods() => Targets;
 
-            private static bool Prefix(MethodBase __originalMethod, object __instance, object[] __args)
+            private static bool Prefix(MethodBase __originalMethod, object? __instance, object[]? __args)
             {
                 try
                 {
-                    if (__args.Length == 0 || __args[0] is null) return true;
+                    if (__args is null || __args.Length == 0 || __args[0] is null) return true;
+
+                    object? aliveInstance = UnwrapAliveIl2Cpp(__instance);
+                    if (aliveInstance is null)
+                    {
+                        return true;
+                    }
 
                     // 공식 트랙을 건드리지 않도록 우리가 주입한 객체인지로 판별한다(TrackID는 원본과 동일해 못 씀).
                     // 어느 앨범 폴더의 음원을 쓸지도 이 조회 결과로 정해진다.
-                    CustomAlbum? album = TryGetAlbumForTrack(__instance);
+                    CustomAlbum? album = TryGetAlbumForTrack(aliveInstance);
                     if (album is null)
                     {
                         return true;
