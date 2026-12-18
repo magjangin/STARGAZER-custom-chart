@@ -1,3 +1,5 @@
+[한국어](REFERENCE_BMS_CONVERSION.md) · [English](REFERENCE_BMS_CONVERSION.en.md) · [日本語](REFERENCE_BMS_CONVERSION.ja.md) · [简体中文](REFERENCE_BMS_CONVERSION.zh-CN.md)
+
 # BMS → STARGAZER 차트 변환 규칙
 
 구현: [`src/Bms/BmsChart.cs`](../STARGAZER%20custom%20chart/src/Bms/BmsChart.cs) (파서),

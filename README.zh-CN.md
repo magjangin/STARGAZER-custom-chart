@@ -1,6 +1,6 @@
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-> 本文是韩文 README 的翻译。链接的文档均为韩文。
+> 本文是韩文 README 的翻译。
 
 # 🌟 STARGAZER Custom Chart（Sixtar Gate: STARGAZER 自制谱面模组）
 
@@ -112,13 +112,13 @@ STARGAZER custom chart/
 
 ## 📝 文档（Docs）
 
-文档的完整列表和分类标准请参阅 **[docs/README.md](docs/README.md)**。
+文档的完整列表和分类标准请参阅 **[docs/README.zh-CN.md](docs/README.zh-CN.md)**。
 
 常用文档：
-* [自制曲目制作指南](docs/GUIDE_CUSTOM_ALBUM.md) — `hwa` 文件夹结构、`info.txt`、`config.txt`
-* [BMS 转换规则](docs/REFERENCE_BMS_CONVERSION.md) — 通道·轨道映射、分数映射、长条
-* [自制曲目流程](docs/REFERENCE_CUSTOM_TRACK_PIPELINE.md) — 哪个 Hook 负责什么
-* [全 Perfect 判定系统](docs/REFERENCE_ALL_PERFECT.md) — 通过四重 Hook 无条件引导为最高判定的结构
+* [自制曲目制作指南](docs/GUIDE_CUSTOM_ALBUM.zh-CN.md) — `hwa` 文件夹结构、`info.txt`、`config.txt`
+* [BMS 转换规则](docs/REFERENCE_BMS_CONVERSION.zh-CN.md) — 通道·轨道映射、分数映射、长条
+* [自制曲目流程](docs/REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md) — 哪个 Hook 负责什么
+* [全 Perfect 判定系统](docs/REFERENCE_ALL_PERFECT.zh-CN.md) — 通过四重 Hook 无条件引导为最高判定的结构
 * [更新日志（CHANGELOG）](CHANGELOG.md) — 重构·改进·测试记录（过去的日志位于 `docs/archive/`）
 
 ---

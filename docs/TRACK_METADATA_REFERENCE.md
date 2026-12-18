@@ -1,3 +1,5 @@
+[한국어](TRACK_METADATA_REFERENCE.md) · [English](TRACK_METADATA_REFERENCE.en.md) · [日本語](TRACK_METADATA_REFERENCE.ja.md) · [简体中文](TRACK_METADATA_REFERENCE.zh-CN.md)
+
 # Il2CppStargazer Track Metadata Reference
 
 이 문서는 `Sixtar Gate STARGAZER` 게임 내의 트랙 메타데이터 구조 및 디버그 분석 로그 참조 가이드입니다. 
