@@ -97,12 +97,13 @@ namespace STARGAZER_custom_chart
         // 트랙 객체 -> 앨범. 자켓/BGM/차트/난이도 등 모든 커스텀 처리는 이걸로 어느 폴더를 쓸지 정한다.
         private static CustomAlbum? TryGetAlbumForTrack(object? track)
         {
-            if (track is null || InjectedCustomTrackAlbums.Count == 0)
+            object? aliveTrack = UnwrapAliveIl2Cpp(track);
+            if (aliveTrack is null || InjectedCustomTrackAlbums.Count == 0)
             {
                 return null;
             }
 
-            IntPtr ptr = TryGetIl2CppPointer(track);
+            IntPtr ptr = TryGetIl2CppPointer(aliveTrack);
             if (ptr == IntPtr.Zero)
             {
                 return null;

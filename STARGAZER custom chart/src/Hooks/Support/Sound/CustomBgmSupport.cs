@@ -237,6 +237,7 @@ namespace STARGAZER_custom_chart
         private static void UpdateCustomChartPlayState(object? travelArgs)
         {
             ResetPlaySessionState();
+            travelArgs = UnwrapAliveIl2Cpp(travelArgs);
             if (travelArgs is null)
             {
                 MelonLogger.Msg("[BgmDebug] play state travelArgs=<null>");
@@ -247,7 +248,7 @@ namespace STARGAZER_custom_chart
             // 업데이트로 TravelArgs 프로퍼티 이름이 바뀌어도 ELevels/ITrackData 유일 멤버 폴백으로 살아남도록 한다.
             CustomChartPlayLevelKey = TryGetMemberByType(travelArgs, "ELevels", PlayStateLevelNames)?.ToString();
 
-            object? track = TryGetMemberByType(travelArgs, "ITrackData", PlayStateTrackNames);
+            object? track = UnwrapAliveIl2Cpp(TryGetMemberByType(travelArgs, "ITrackData", PlayStateTrackNames));
             if (track is null)
             {
                 MelonLogger.Msg("[BgmDebug] play state track=<null>");

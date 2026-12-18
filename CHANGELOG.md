@@ -2,6 +2,18 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.5.1] - 2026-12-18
+
+풀코스 6회차 — `il2cpp_dump/dump.cs` 기반 12단계 후킹 타깃 검증 및 IL2CPP 경계 생존 가드(`UnwrapAliveIl2Cpp`) 보강 패치 릴리즈입니다.
+- **검증**: Release 빌드 경고 0, 단위 테스트 통과, `tools/bodycheck`·`scripts/check_text_hygiene.py` 통과. 실기(게임 실행) 검증은 이번 릴리즈 범위 밖입니다.
+
+### IL2CPP 경계 생존 가드 & `__args` null 방어 보강
+- **`CustomJacketLoaderPatch.Prefix` / `CustomBgmLoaderPatch.Prefix`**: Harmony가 `__args == null`을 넘기거나 죽은 IL2CPP 래퍼(`Pointer == IntPtr.Zero`)가 `__instance`로 들어올 때 `NullReferenceException`이 발생하거나 무효 포인터를 조회하던 취약점을 수정(`__args is null` 선행 체크 + `UnwrapAliveIl2Cpp(__instance)`).
+- **`CustomBgmSupport.UpdateCustomChartPlayState`**: `travelArgs`와 `track`에 `UnwrapAliveIl2Cpp`를 적용해 무효화된 IL2CPP 객체 접근을 차단.
+- **`LevelSelectorDisplaySupport.ApplyCustomLevelDisplayToFocusedViewer`**: `currentTrack`에 `UnwrapAliveIl2Cpp`를 적용해 `Pointer == IntPtr.Zero`인 래퍼가 캐시된 `LevelSelectorAlbum`을 `null`로 덮어쓰던 엣지 케이스를 방지.
+- **`TrackSelectorCollectionSupport.TryGetAlbumForTrack`**: `track is null` 대신 `UnwrapAliveIl2Cpp(track)`로 생존 검증을 통일해 파괴된 `UnityEngine.Object`와 무효 포인터를 함께 차단.
+- **`il2cpp_dump/dump.cs` 교차 검증**: `TrackSelector.Set`, `INNER_TrackData`(자켓/BGM/프리뷰/해금), `INNER_PatternLoader.(Load/<Load>b__5_0)`, `FocusedTrackViewer`, `LevelSelector`, `CurrentTrackViewer`, `PlayInfoViewer`, `INNER_TrackRecordModule.SaveTrackRecord`, `INNER_UnlockDataModule.IsUnlocked`, `INNER_CurrencyModule.GetVolts`, `JudgementExtension`, `TravelPlayer.INNER_Result.BufferProcess`, `JudgementWidget.Watch`, `StargazerNote`/`StargazerLongNote.Behaviour`, `ELockType`/`EJudgements` 모두 고정 빌드 `21205351` 덤프와 시그니처·열거형 일치 확인.
+
 ## [1.5.0] - 2026-12-17
 
 풀코스 5회 반복(1~5회차) 결과를 모은 마이너 릴리즈입니다. `.bme`/`.bml` 차트 인식(신규 기능)이 들어가 마이너 버전을 올렸습니다.

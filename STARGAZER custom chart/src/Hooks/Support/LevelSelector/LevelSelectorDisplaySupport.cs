@@ -170,7 +170,7 @@ namespace STARGAZER_custom_chart
                 }
                 viewer = aliveViewer;
 
-                object? currentTrack = TryGetMemberByType(viewer, "ITrackData", FocusedCurrentTrackNames);
+                object? currentTrack = UnwrapAliveIl2Cpp(TryGetMemberByType(viewer, "ITrackData", FocusedCurrentTrackNames));
                 CustomAlbum? album = currentTrack is not null ? TryGetAlbumForTrack(currentTrack) : null;
 
                 // 난이도 선택 화면(LevelSelector)은 지금 포커스된 곡으로만 열리므로, 여기서 확정된 판정을

@@ -323,11 +323,17 @@ namespace STARGAZER_custom_chart
 
             private static IEnumerable<MethodBase> TargetMethods() => Targets;
 
-            private static bool Prefix(object __instance, object[] __args)
+            private static bool Prefix(object? __instance, object[]? __args)
             {
                 try
                 {
-                    if (__args.Length == 0 || __args[0] is null)
+                    if (__args is null || __args.Length == 0 || __args[0] is null)
+                    {
+                        return true;
+                    }
+
+                    object? aliveInstance = UnwrapAliveIl2Cpp(__instance);
+                    if (aliveInstance is null)
                     {
                         return true;
                     }
@@ -335,7 +341,7 @@ namespace STARGAZER_custom_chart
                     // 공식 트랙에 커스텀 커버가 들어가지 않도록, 우리가 주입한 객체인지로만 판별한다.
                     // (TrackID는 복제 원본인 공식 "Starting Point"와 동일해서 구분 기준이 될 수 없다.)
                     // 어느 앨범 폴더의 이미지를 쓸지도 이 조회 결과로 정해진다.
-                    CustomAlbum? album = TryGetAlbumForTrack(__instance);
+                    CustomAlbum? album = TryGetAlbumForTrack(aliveInstance);
                     if (album?.JacketPath is null)
                     {
                         return true;
