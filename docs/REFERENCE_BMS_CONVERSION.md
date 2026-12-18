@@ -1,4 +1,4 @@
-[한국어](REFERENCE_BMS_CONVERSION.md) · [English](REFERENCE_BMS_CONVERSION.en.md) · [日本語](REFERENCE_BMS_CONVERSION.ja.md) · [简体中文](REFERENCE_BMS_CONVERSION.zh-CN.md)
+[한국어](REFERENCE_BMS_CONVERSION.md) · [English](../docs-en/REFERENCE_BMS_CONVERSION.md) · [日本語](../docs-ja/REFERENCE_BMS_CONVERSION.md) · [简体中文](../docs-zh-CN/REFERENCE_BMS_CONVERSION.md)
 
 # BMS → STARGAZER 차트 변환 규칙
 

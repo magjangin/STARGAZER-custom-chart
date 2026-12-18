@@ -1,4 +1,4 @@
-[한국어](TRACK_METADATA_REFERENCE.md) · [English](TRACK_METADATA_REFERENCE.en.md) · [日本語](TRACK_METADATA_REFERENCE.ja.md) · [简体中文](TRACK_METADATA_REFERENCE.zh-CN.md)
+[한국어](../docs/TRACK_METADATA_REFERENCE.md) · [English](TRACK_METADATA_REFERENCE.md) · [日本語](../docs-ja/TRACK_METADATA_REFERENCE.md) · [简体中文](../docs-zh-CN/TRACK_METADATA_REFERENCE.md)
 
 > This is a translation of the Korean document.
 
@@ -56,9 +56,9 @@ Types are based on signatures in `decompiled/Assembly-CSharp/Il2CppStargazer/Tra
 
 * **`Pointer` is for identification**:
   `Pointer` is the native object address pointed to by the IL2CPP wrapper. This mod does not patch memory directly; it uses `Pointer` solely to distinguish injected cloned tracks from official tracks (`Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)>`)
-  ([REFERENCE_CUSTOM_TRACK_PIPELINE.en.md](REFERENCE_CUSTOM_TRACK_PIPELINE.en.md#identifying-custom-tracks--object-identity)).
+  ([REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#identifying-custom-tracks--object-identity)).
 * **Dictionary field (`artistInfos` independent clone)**:
   Because `artistInfos` is an `Il2CppSystem.Collections.Generic.Dictionary<string, string>`, keeping a shallow copy during cloning overwrites the official `"Starting Point"` dictionary. Current code (`TrackSelectorCloningSupport` / `TrackSelectorReflectionSupport`, v1.2.9–v1.2.10) creates a fresh `Il2CppSystem.Collections.Generic.Dictionary<string, string>`, populates custom artist names for all keys present in the original plus `KR`/`EN`/`JP`/`CN`/`TW` (from v1.2.31 onward, overwriting other original language keys too so official artists never leak even if updates add new language keys), and never mutates the existing dictionary in-place if replacement fails.
 * **Do NOT modify `levelString`**:
   Changing it causes loading to freeze after entering a song (observed 2026-08-08). Only the UI difficulty text is overwritten
-  ([REFERENCE_CUSTOM_TRACK_PIPELINE.en.md](REFERENCE_CUSTOM_TRACK_PIPELINE.en.md#difficulty-display)).
+  ([REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#difficulty-display)).

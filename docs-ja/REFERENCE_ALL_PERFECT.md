@@ -1,4 +1,4 @@
-[한국어](REFERENCE_ALL_PERFECT.md) · [English](REFERENCE_ALL_PERFECT.en.md) · [日本語](REFERENCE_ALL_PERFECT.ja.md) · [简体中文](REFERENCE_ALL_PERFECT.zh-CN.md)
+[한국어](../docs/REFERENCE_ALL_PERFECT.md) · [English](../docs-en/REFERENCE_ALL_PERFECT.md) · [日本語](REFERENCE_ALL_PERFECT.md) · [简体中文](../docs-zh-CN/REFERENCE_ALL_PERFECT.md)
 
 > このドキュメントは韓国語版の翻訳です。
 

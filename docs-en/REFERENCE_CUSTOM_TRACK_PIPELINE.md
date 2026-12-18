@@ -1,4 +1,4 @@
-[한국어](REFERENCE_CUSTOM_TRACK_PIPELINE.md) · [English](REFERENCE_CUSTOM_TRACK_PIPELINE.en.md) · [日本語](REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md) · [简体中文](REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md)
+[한국어](../docs/REFERENCE_CUSTOM_TRACK_PIPELINE.md) · [English](REFERENCE_CUSTOM_TRACK_PIPELINE.md) · [日本語](../docs-ja/REFERENCE_CUSTOM_TRACK_PIPELINE.md) · [简体中文](../docs-zh-CN/REFERENCE_CUSTOM_TRACK_PIPELINE.md)
 
 > This is a translation of the Korean document.
 
@@ -69,7 +69,7 @@ Related functions: `TryGetAlbumForTrack`, `RegisterInjectedCustomTrack`, `TryGet
 All three methods are **per-track-instance callback loaders** sharing the same signature, so they share the same pattern.
 If the track is not custom or the file is missing, `return true` delegates to the original.
 
-Because the callbacks are IL2CPP delegate wrappers rather than standard `Action<T>`, `Invoke` is located and called via reflection (see [CAST_AND_WRAPPER_CODE_REFERENCE.en.md](CAST_AND_WRAPPER_CODE_REFERENCE.en.md)).
+Because the callbacks are IL2CPP delegate wrappers rather than standard `Action<T>`, `Invoke` is located and called via reflection (see [CAST_AND_WRAPPER_CODE_REFERENCE.md](CAST_AND_WRAPPER_CODE_REFERENCE.md)).
 
 Audio is decoded via `UnityWebRequestMultimedia.GetAudioClip` and cached; if requests arrive while decoding is still in progress, callbacks are queued and invoked together upon completion.
 
@@ -111,7 +111,7 @@ Because it applies regardless of song, when `autoplay=true`, Save Guard (`SaveGu
 ## Note Effects (Sway / Speed Chaos)
 
 Purely visual effects toggled by `NoteSway` and `NoteSpeedChaos` in `savecustomkey/config.txt`.
-See [GUIDE_CUSTOM_ALBUM.en.md](GUIDE_CUSTOM_ALBUM.en.md#note-effects) for config options.
+See [GUIDE_CUSTOM_ALBUM.md](GUIDE_CUSTOM_ALBUM.md#note-effects) for config options.
 
 Implementation: [`src/Hooks/Support/Play/NoteMotionSupport.cs`](../STARGAZER%20custom%20chart/src/Hooks/Support/Play/NoteMotionSupport.cs),
 [`src/Hooks/Patches/Play/NoteMotionPatches.cs`](../STARGAZER%20custom%20chart/src/Hooks/Patches/Play/NoteMotionPatches.cs)
@@ -171,7 +171,7 @@ Once per song, `[NoteMotion] 진행 방향 측정: ...` (travel direction measur
 ## Chart Injection (2 Layers: Lambda Postfix + `onCompleted` Dual-Wrapper)
 
 Replaces `Layer.Areas` wholesale inside the primary path (`INNER_PatternLoader._Load_b__5_0(Pattern)` Postfix) and the secondary backup path (`onCompleted` Dual-Wrapper installed in `INNER_PatternLoader.Load(TravelArgs)` Prefix).
-See [REFERENCE_BMS_CONVERSION.en.md](REFERENCE_BMS_CONVERSION.en.md) for conversion rules.
+See [REFERENCE_BMS_CONVERSION.md](REFERENCE_BMS_CONVERSION.md) for conversion rules.
 
 - **Primary path**: Compiler-generated lambda (`_Load_b__5_0`). Even if a game update renumbers lambdas or moves closure classes (`__c`, `__c__DisplayClassN_M`), `ResolveLambdaMethod` tracks it via owning method (`Load`), exact signature (`Pattern`), and uniqueness.
 - **Secondary path (Dual-Wrapper)**: In case the primary lambda hook becomes ambiguous or disappears, `INNER_PatternLoader.Load` Prefix wraps the instance's `onCompleted` (`Il2CppSystem.Action<Pattern>`, with type-based unique member fallback on renames).
@@ -192,7 +192,7 @@ Because a custom track shares Starting Point's `TrackID`, saving results normall
 - Extracting `PlayData` (`TravelArgs`) → `PlayTrack` (`ITrackData`) from `result` uses `TryGetMemberByType` so it survives property renames.
 - Even if a game update breaks extraction of `result` or `PlayTrack`, if `IsCustomChartPlayActive && CurrentPlayAlbum is not null`, **saving is defensively blocked (`return false`)** to protect Starting Point's record. Even outside custom plays, saving is blocked when official-song `AllPerfect` (`AllPerfect=true && AllPerfectCustomOnly=false`) or `autoplay=true` is active (also fail-closed if `TrackRecordSaveGuardPatch` throws, v1.2.2).
 - If `PlayTrack` is extracted yet does not match an injected pointer while a custom song started the session (e.g., if an update clones/wraps tracks in result data), `BlockDefensiveTrackMismatch` blocks it as well (2026-11-20).
-- Even if the save module class is renamed altogether, `PatchSpec.WithTypeScanFallback()` attaches to `SaveTrackRecord(ITravelResultData)` (including alternate names) as long as it is the **unique** concrete implementation game-wide. Because Il2CppInterop exposes interface `ITrackRecordModule` as a normal class, native class flags filter out interfaces/abstract classes (verified live; [rationale.md](handover/rationale.md) Tier 1 Step 4).
+- Even if the save module class is renamed altogether, `PatchSpec.WithTypeScanFallback()` attaches to `SaveTrackRecord(ITravelResultData)` (including alternate names) as long as it is the **unique** concrete implementation game-wide. Because Il2CppInterop exposes interface `ITrackRecordModule` as a normal class, native class flags filter out interfaces/abstract classes (verified live; [rationale.md](../docs/handover/rationale.md) Tier 1 Step 4).
 - Decision logic lives in pure helper `SaveGuardLogic.Evaluate` (unit tested).
 - Implementation: [`src/Hooks/Patches/UserData/TrackRecordSaveGuardPatch.cs`](../STARGAZER%20custom%20chart/src/Hooks/Patches/UserData/TrackRecordSaveGuardPatch.cs)
 

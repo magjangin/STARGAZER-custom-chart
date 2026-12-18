@@ -1,4 +1,4 @@
-[한국어](REFERENCE_BMS_CONVERSION.md) · [English](REFERENCE_BMS_CONVERSION.en.md) · [日本語](REFERENCE_BMS_CONVERSION.ja.md) · [简体中文](REFERENCE_BMS_CONVERSION.zh-CN.md)
+[한국어](../docs/REFERENCE_BMS_CONVERSION.md) · [English](../docs-en/REFERENCE_BMS_CONVERSION.md) · [日本語](REFERENCE_BMS_CONVERSION.md) · [简体中文](../docs-zh-CN/REFERENCE_BMS_CONVERSION.md)
 
 > このドキュメントは韓国語版の翻訳です。
 
@@ -34,7 +34,7 @@ beatSplit   = (スロット個数)                / GCD
 
 時間へ換算してから戻すことをしないため、浮動小数点誤差が生じません。
 
-- `Area` 1 つ = 小節 1 つ（既定 4/4 = 4 拍、チャンネル 02 で比率変更可能）。2026-07-09 の実測で確定 ([WORKLOG_03](archive/WORKLOG_03_AREA_STRUCTURE_AND_BMS_INJECTION_2026-07-09.md))。
+- `Area` 1 つ = 小節 1 つ（既定 4/4 = 4 拍、チャンネル 02 で比率変更可能）。2026-07-09 の実測で確定 ([WORKLOG_03](../docs/archive/WORKLOG_03_AREA_STRUCTURE_AND_BMS_INJECTION_2026-07-09.md))。
 - `BeatInfo` は**そのノーツが属する Area の開始点を基準とした相対位置**です。
 - `Area.Duration`, `KickIntervalTime` は読み取り専用のため触りません。エンジンが `AreaBPM` + `length` から計算します。
 - **ノーツのない小節も空の `Area` で埋めます。** 0 番から最終小節番号まで漏れなく作成します。

@@ -1,4 +1,4 @@
-[한국어](TRACK_METADATA_REFERENCE.md) · [English](TRACK_METADATA_REFERENCE.en.md) · [日本語](TRACK_METADATA_REFERENCE.ja.md) · [简体中文](TRACK_METADATA_REFERENCE.zh-CN.md)
+[한국어](../docs/TRACK_METADATA_REFERENCE.md) · [English](../docs-en/TRACK_METADATA_REFERENCE.md) · [日本語](TRACK_METADATA_REFERENCE.md) · [简体中文](../docs-zh-CN/TRACK_METADATA_REFERENCE.md)
 
 > このドキュメントは韓国語版の翻訳です。
 
@@ -56,9 +56,9 @@
 
 * **ポインタは識別用**:
   `Pointer` は IL2CPP ラッパーが指すネイティブオブジェクトのアドレスです。本 MOD はメモリを直接書き換えず、注入した複製トラックを公式トラックと区別するため (`Dictionary<IntPtr, (CustomAlbum Album, object TrackRef)>`) にのみ使用します
-  ([REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md](REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md#カスタムトラックの識別--オブジェクト同一性))。
+  ([REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#カスタムトラックの識別--オブジェクト同一性))。
 * **辞書構造フィールド (`artistInfos` 独立複製)**:
   `artistInfos` は `Il2CppSystem.Collections.Generic.Dictionary<string, string>` であるため、複製時にシャローコピーをそのまま使うと公式 `"Starting Point"` 辞書が上書きされます。現在のコード（`TrackSelectorCloningSupport`・`TrackSelectorReflectionSupport`、v1.2.9~v1.2.10）は新しい `Il2CppSystem.Collections.Generic.Dictionary<string, string>` を生成して元からあった全言語キーおよび `KR`/`EN`/`JP`/`CN`/`TW` キーにカスタムアーティストを入れ（v1.2.31 からは元の他言語キーも上書き — アップデートで言語キーが増えても公式アーティストが漏れない）、置き換えに失敗しても既存辞書をその場で改変しません。
 * **`levelString` は変えてはいけません**:
   値を変えると曲突入後のローディングで停止します（2026-08-08 実測）。難易度は UI 表示のみ上書きします
-  ([REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md](REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md#難易度表示))。
+  ([REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#難易度表示))。

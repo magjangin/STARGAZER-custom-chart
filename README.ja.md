@@ -112,13 +112,13 @@ STARGAZER custom chart/
 
 ## 📝 ドキュメント (Docs)
 
-ドキュメントの全一覧と分類基準は **[docs/README.ja.md](docs/README.ja.md)** を参照してください。
+ドキュメントの全一覧と分類基準は **[docs-ja/README.md](docs-ja/README.md)** を参照してください。
 
 よく参照されるドキュメント:
-* [カスタム楽曲の作り方ガイド](docs/GUIDE_CUSTOM_ALBUM.ja.md) — `hwa` フォルダの構成、`info.txt`、`config.txt`
-* [BMS 変換規則](docs/REFERENCE_BMS_CONVERSION.ja.md) — チャンネル・レーンのマッピング、分数のマッピング、ロングノーツ
-* [カスタムトラックのパイプライン](docs/REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md) — どのフックが何をするか
-* [オールパーフェクト判定システム](docs/REFERENCE_ALL_PERFECT.ja.md) — 4 重のフックによって必ず最高判定に誘導する仕組み
+* [カスタム楽曲の作り方ガイド](docs-ja/GUIDE_CUSTOM_ALBUM.md) — `hwa` フォルダの構成、`info.txt`、`config.txt`
+* [BMS 変換規則](docs-ja/REFERENCE_BMS_CONVERSION.md) — チャンネル・レーンのマッピング、分数のマッピング、ロングノーツ
+* [カスタムトラックのパイプライン](docs-ja/REFERENCE_CUSTOM_TRACK_PIPELINE.md) — どのフックが何をするか
+* [オールパーフェクト判定システム](docs-ja/REFERENCE_ALL_PERFECT.md) — 4 重のフックによって必ず最高判定に誘導する仕組み
 * [変更履歴 (CHANGELOG)](CHANGELOG.md) — リファクタリング・改善・テストの記録 (過去の日誌は `docs/archive/`)
 
 ---

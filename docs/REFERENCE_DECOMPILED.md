@@ -1,4 +1,4 @@
-[한국어](REFERENCE_DECOMPILED.md) · [English](REFERENCE_DECOMPILED.en.md) · [日本語](REFERENCE_DECOMPILED.ja.md) · [简体中文](REFERENCE_DECOMPILED.zh-CN.md)
+[한국어](REFERENCE_DECOMPILED.md) · [English](../docs-en/REFERENCE_DECOMPILED.md) · [日本語](../docs-ja/REFERENCE_DECOMPILED.md) · [简体中文](../docs-zh-CN/REFERENCE_DECOMPILED.md)
 
 # 디컴파일 자료 — 게임 어셈블리 API 시그니처
 

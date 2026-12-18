@@ -1,4 +1,4 @@
-[한국어](GUIDE_CUSTOM_ALBUM.md) · [English](GUIDE_CUSTOM_ALBUM.en.md) · [日本語](GUIDE_CUSTOM_ALBUM.ja.md) · [简体中文](GUIDE_CUSTOM_ALBUM.zh-CN.md)
+[한국어](../docs/GUIDE_CUSTOM_ALBUM.md) · [English](../docs-en/GUIDE_CUSTOM_ALBUM.md) · [日本語](../docs-ja/GUIDE_CUSTOM_ALBUM.md) · [简体中文](GUIDE_CUSTOM_ALBUM.md)
 
 > 本文档为韩语原版的翻译。
 
@@ -74,7 +74,7 @@ void = 8
 - 文本文件（`info.txt`、`config.txt`、`.bms`）最多读取 **16MB**。超过上限将不读取并留下 `[Album]` 警告（这是防止文件夹中混入大文件拖慢启动的安全机制）。
 - `난이도 :` 这一行仅供人阅读，实际生效的是 `cosmic` / `stellar` / `void` 各自那一行。
 
-难度数字**只会改变画面显示**。不会改动游戏内部数据，因为改了会导致进入曲目后卡在加载界面（详情参阅 [REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md](REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md#难度显示)）。
+难度数字**只会改变画面显示**。不会改动游戏内部数据，因为改了会导致进入曲目后卡在加载界面（详情参阅 [REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#难度显示)）。
 
 ## savecustomkey/config.txt
 
@@ -113,7 +113,7 @@ void = 8
 
 ### 音符演出
 
-对判定**没有任何影响**。只改变绘制位置，判定、分数与记录均保持原样（原因参见 [REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md](REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md#音符演出摇摆--速度混乱)）。
+对判定**没有任何影响**。只改变绘制位置，判定、分数与记录均保持原样（原因参见 [REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#音符演出摇摆--速度混乱)）。
 如果两项都关闭，则根本不会挂上音符 Hook，性能开销为 0。
 
 | 键 | 默认值 | 说明 |
@@ -132,7 +132,7 @@ void = 8
 
 ## 制作谱面
 
-BMS 文件编写规则与轨道映射请参见 [REFERENCE_BMS_CONVERSION.zh-CN.md](REFERENCE_BMS_CONVERSION.zh-CN.md)。
+BMS 文件编写规则与轨道映射请参见 [REFERENCE_BMS_CONVERSION.md](REFERENCE_BMS_CONVERSION.md)。
 
 ## 遇到问题时
 

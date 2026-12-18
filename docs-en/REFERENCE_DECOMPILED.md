@@ -1,4 +1,4 @@
-[한국어](REFERENCE_DECOMPILED.md) · [English](REFERENCE_DECOMPILED.en.md) · [日本語](REFERENCE_DECOMPILED.ja.md) · [简体中文](REFERENCE_DECOMPILED.zh-CN.md)
+[한국어](../docs/REFERENCE_DECOMPILED.md) · [English](REFERENCE_DECOMPILED.md) · [日本語](../docs-ja/REFERENCE_DECOMPILED.md) · [简体中文](../docs-zh-CN/REFERENCE_DECOMPILED.md)
 
 > This is a translation of the Korean document.
 
@@ -30,7 +30,7 @@ Not a single line of actual game logic is inside, so there is no value in keepin
 - **Absent**: Actual implementations. "What does this method do internally" must be confirmed with runtime probes (`src/Probes/`) or native disassembly
 
 Do not jump to conclusions about behavior from signatures alone. We have an actual case of guessing a role from a field name and getting it wrong
-(`StargazerNote.posRef` — [REFERENCE_CUSTOM_TRACK_PIPELINE.en.md](REFERENCE_CUSTOM_TRACK_PIPELINE.en.md#speed-chaos--measuring-travel-direction-directly)).
+(`StargazerNote.posRef` — [REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#speed-chaos--measuring-travel-direction-directly)).
 
 ### What Is Stripped During Signature Extraction
 

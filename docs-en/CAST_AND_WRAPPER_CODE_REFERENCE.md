@@ -1,4 +1,4 @@
-[한국어](CAST_AND_WRAPPER_CODE_REFERENCE.md) · [English](CAST_AND_WRAPPER_CODE_REFERENCE.en.md) · [日本語](CAST_AND_WRAPPER_CODE_REFERENCE.ja.md) · [简体中文](CAST_AND_WRAPPER_CODE_REFERENCE.zh-CN.md)
+[한국어](../docs/CAST_AND_WRAPPER_CODE_REFERENCE.md) · [English](CAST_AND_WRAPPER_CODE_REFERENCE.md) · [日本語](../docs-ja/CAST_AND_WRAPPER_CODE_REFERENCE.md) · [简体中文](../docs-zh-CN/CAST_AND_WRAPPER_CODE_REFERENCE.md)
 
 > This is a translation of the Korean document.
 
@@ -159,5 +159,5 @@ To survive member renames in game updates, critical paths use `TryGetMemberByTyp
 
 ## Related Documents
 
-- [NATIVE_HOOKS_CLARIFICATION.en.md](NATIVE_HOOKS_CLARIFICATION.en.md) — Clarification that using `Pointer`/`IntPtr` does not imply native hooks
-- [TRACK_METADATA_REFERENCE.en.md](TRACK_METADATA_REFERENCE.en.md) — Track metadata dump and key member descriptions
+- [NATIVE_HOOKS_CLARIFICATION.md](NATIVE_HOOKS_CLARIFICATION.md) — Clarification that using `Pointer`/`IntPtr` does not imply native hooks
+- [TRACK_METADATA_REFERENCE.md](TRACK_METADATA_REFERENCE.md) — Track metadata dump and key member descriptions

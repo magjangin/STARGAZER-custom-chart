@@ -1,4 +1,4 @@
-[한국어](REFERENCE_DECOMPILED.md) · [English](REFERENCE_DECOMPILED.en.md) · [日本語](REFERENCE_DECOMPILED.ja.md) · [简体中文](REFERENCE_DECOMPILED.zh-CN.md)
+[한국어](../docs/REFERENCE_DECOMPILED.md) · [English](../docs-en/REFERENCE_DECOMPILED.md) · [日本語](../docs-ja/REFERENCE_DECOMPILED.md) · [简体中文](REFERENCE_DECOMPILED.md)
 
 > 本文档为韩语原版的翻译。
 
@@ -29,7 +29,7 @@
 - **缺失的**：实际实现。“这个方法内部具体做什么”必须通过运行时探针 (`src/Probes/`) 或原生反汇编来确认
 
 绝不能光看签名就断定含义。曾有根据字段名猜测作用却猜错的实例
-(`StargazerNote.posRef` — [REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md](REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md#速度混乱--直接测量行进方向))。
+(`StargazerNote.posRef` — [REFERENCE_CUSTOM_TRACK_PIPELINE.md](REFERENCE_CUSTOM_TRACK_PIPELINE.md#速度混乱--直接测量行进方向))。
 
 ### 提取签名时会移除的内容
 

@@ -1,4 +1,4 @@
-[한국어](NATIVE_HOOKS_CLARIFICATION.md) · [English](NATIVE_HOOKS_CLARIFICATION.en.md) · [日本語](NATIVE_HOOKS_CLARIFICATION.ja.md) · [简体中文](NATIVE_HOOKS_CLARIFICATION.zh-CN.md)
+[한국어](../docs/NATIVE_HOOKS_CLARIFICATION.md) · [English](../docs-en/NATIVE_HOOKS_CLARIFICATION.md) · [日本語](NATIVE_HOOKS_CLARIFICATION.md) · [简体中文](../docs-zh-CN/NATIVE_HOOKS_CLARIFICATION.md)
 
 > このドキュメントは韓国語版の翻訳です。
 

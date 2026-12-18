@@ -1,4 +1,4 @@
-[한국어](REFERENCE_BMS_CONVERSION.md) · [English](REFERENCE_BMS_CONVERSION.en.md) · [日本語](REFERENCE_BMS_CONVERSION.ja.md) · [简体中文](REFERENCE_BMS_CONVERSION.zh-CN.md)
+[한국어](../docs/REFERENCE_BMS_CONVERSION.md) · [English](REFERENCE_BMS_CONVERSION.md) · [日本語](../docs-ja/REFERENCE_BMS_CONVERSION.md) · [简体中文](../docs-zh-CN/REFERENCE_BMS_CONVERSION.md)
 
 > This is a translation of the Korean document.
 
@@ -34,7 +34,7 @@ beatSplit   = (slotCount)                   / GCD
 
 Because we never convert to time and back, no floating-point drift occurs.
 
-- One `Area` = one measure (default 4/4 = 4 beats; ratio adjustable via channel 02). Confirmed via measurement on 2026-07-09 ([WORKLOG_03](archive/WORKLOG_03_AREA_STRUCTURE_AND_BMS_INJECTION_2026-07-09.md)).
+- One `Area` = one measure (default 4/4 = 4 beats; ratio adjustable via channel 02). Confirmed via measurement on 2026-07-09 ([WORKLOG_03](../docs/archive/WORKLOG_03_AREA_STRUCTURE_AND_BMS_INJECTION_2026-07-09.md)).
 - `BeatInfo` is the **relative position from the start of the `Area` that owns the note.**
 - `Area.Duration` and `KickIntervalTime` are read-only and left untouched; the engine computes them from `AreaBPM` + `length`.
 - **Measures without notes are also filled with empty `Area`s.** Every measure from 0 up to the last measure number is created without gaps.
