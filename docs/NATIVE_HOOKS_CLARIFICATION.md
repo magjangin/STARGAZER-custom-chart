@@ -1,3 +1,5 @@
+[한국어](NATIVE_HOOKS_CLARIFICATION.md) · [English](NATIVE_HOOKS_CLARIFICATION.en.md) · [日本語](NATIVE_HOOKS_CLARIFICATION.ja.md) · [简体中文](NATIVE_HOOKS_CLARIFICATION.zh-CN.md)
+
 # 네이티브 훅(오해 방지) — 명확한 안내
 
 요약: 이 저장소는 전통적인 네이티브 훅(P/Invoke, WinAPI, 인라인 패치, MinHook/Detours 등)을 포함하거나 사용하지 않습니다. 아래 내용은 레포를 검토한 결과를 바탕으로 작성된 설명입니다.

@@ -1,3 +1,5 @@
+[한국어](REFERENCE_DECOMPILED.md) · [English](REFERENCE_DECOMPILED.en.md) · [日本語](REFERENCE_DECOMPILED.ja.md) · [简体中文](REFERENCE_DECOMPILED.zh-CN.md)
+
 # 디컴파일 자료 — 게임 어셈블리 API 시그니처
 
 저장소 루트의 `decompiled/` 폴더는 STARGAZER(Sixtar Gate: STARGAZER)의 IL2CPP 인터롭 어셈블리를

@@ -1,3 +1,5 @@
+[한국어](GUIDE_CUSTOM_ALBUM.md) · [English](GUIDE_CUSTOM_ALBUM.en.md) · [日本語](GUIDE_CUSTOM_ALBUM.ja.md) · [简体中文](GUIDE_CUSTOM_ALBUM.zh-CN.md)
+
 # 커스텀 곡(앨범) 만들기
 
 게임 폴더의 `hwa` 아래에 폴더를 하나 만들면 그것이 커스텀 곡 하나가 됩니다.

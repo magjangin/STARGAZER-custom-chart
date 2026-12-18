@@ -1,3 +1,5 @@
+[한국어](REFERENCE_CUSTOM_TRACK_PIPELINE.md) · [English](REFERENCE_CUSTOM_TRACK_PIPELINE.en.md) · [日本語](REFERENCE_CUSTOM_TRACK_PIPELINE.ja.md) · [简体中文](REFERENCE_CUSTOM_TRACK_PIPELINE.zh-CN.md)
+
 # 커스텀 트랙 파이프라인
 
 커스텀 곡이 목록에 뜨고 재생되기까지 어떤 훅이 무엇을 하는지 정리합니다.

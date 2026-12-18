@@ -1,3 +1,5 @@
+[한국어](REFERENCE_ALL_PERFECT.md) · [English](REFERENCE_ALL_PERFECT.en.md) · [日本語](REFERENCE_ALL_PERFECT.ja.md) · [简体中文](REFERENCE_ALL_PERFECT.zh-CN.md)
+
 # 올 퍼펙트 (All-Perfect) 판정 시스템 레퍼런스
 
 식스타 게이트: 스타게이저(Sixtar Gate: STARGAZER, IL2CPP x64)의 판정 파이프라인 구조와 올 퍼펙트(All-Perfect) 조작 로직에 대해 정리합니다.
