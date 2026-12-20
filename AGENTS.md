@@ -29,7 +29,7 @@
 | [game-environment.md](docs/handover/game-environment.md) | 대상 게임 버전, Steam ACF/Goldberg 보존 환경, IL2CPP 런타임 백엔드·정적 분석 스크립트를 볼 때 |
 | [hooking-targets.md](docs/handover/hooking-targets.md) | 12단계 후킹 타깃 클래스·메서드·패치 유형 및 구현 파일 매핑 표를 볼 때 |
 | [rationale.md](docs/handover/rationale.md) | Starting Point 클론 주입, IntPtr 매핑, Save Guard, 이중래퍼, HookHealth, 캐싱·다국어 설계를 볼 때 |
-| [dead-ends.md](docs/handover/dead-ends.md) | IL2CPP 람다 후킹, 에셋, Save Guard, 인코딩 등 실패했던 접근법(Dead Ends 1~26)을 피할 때 |
+| [dead-ends.md](docs/handover/dead-ends.md) | IL2CPP 람다 후킹, 에셋, Save Guard, 인코딩 등 실패했던 접근법(Dead Ends 1~27)을 피할 때 |
 | [build-and-deploy.md](docs/handover/build-and-deploy.md) | 전체 빌드·테스트·릴리스 절차, 게임 업데이트 대응 체크리스트, 실기 스모크 테스트, 트러블슈팅 맵 |
 | [docs/README.md](docs/README.md) | 기타 기술 레퍼런스(`docs/REFERENCE_*.md`) 및 문서 색인 |
 | [REFERENCE_ALL_PERFECT.md](docs/REFERENCE_ALL_PERFECT.md) | 올 퍼펙트 판정 4개 훅 상세 레퍼런스 |

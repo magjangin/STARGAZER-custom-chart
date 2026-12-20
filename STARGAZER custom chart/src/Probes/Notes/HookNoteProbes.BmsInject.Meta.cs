@@ -92,7 +92,9 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (field is not null && !field.IsInitOnly && !field.IsStatic && IsNumericPrimitive(field.FieldType) && field.DeclaringType is not null)
+                    // 값 타입(struct BeatInfo 등)은 Expression.Convert로 언박싱하면 임시 복사본만 수정되어
+                    // 원본 boxed object 값이 0으로 남는다. FieldInfo/PropertyInfo.SetValue 폴백을 쓰도록 null을 반환한다.
+                    if (field is not null && !field.IsInitOnly && !field.IsStatic && IsNumericPrimitive(field.FieldType) && field.DeclaringType is { IsValueType: false })
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(int), "val");
@@ -100,7 +102,7 @@ namespace STARGAZER_custom_chart
                         return Expression.Lambda<Action<object, int>>(Expression.Assign(member, CoerceInt(val, field.FieldType)), inst, val).Compile();
                     }
 
-                    if (prop is not null && prop.CanWrite && IsNumericPrimitive(prop.PropertyType) && prop.SetMethod is { IsStatic: false } setter && prop.DeclaringType is not null)
+                    if (prop is not null && prop.CanWrite && IsNumericPrimitive(prop.PropertyType) && prop.SetMethod is { IsStatic: false } setter && prop.DeclaringType is { IsValueType: false })
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(int), "val");
@@ -131,7 +133,7 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (prop is not null && prop.CanWrite && prop.SetMethod is { IsStatic: false } setter && prop.DeclaringType is not null)
+                    if (prop is not null && prop.CanWrite && prop.SetMethod is { IsStatic: false } setter && prop.DeclaringType is { IsValueType: false })
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(object), "val");
@@ -142,7 +144,7 @@ namespace STARGAZER_custom_chart
                         return Expression.Lambda<Action<object, object?>>(call, inst, val).Compile();
                     }
 
-                    if (field is not null && !field.IsInitOnly && !field.IsStatic && field.DeclaringType is not null)
+                    if (field is not null && !field.IsInitOnly && !field.IsStatic && field.DeclaringType is { IsValueType: false })
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(object), "val");
@@ -162,7 +164,7 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (prop is not null && prop.CanWrite && prop.SetMethod is { IsStatic: false } setter && prop.DeclaringType is not null)
+                    if (prop is not null && prop.CanWrite && prop.SetMethod is { IsStatic: false } setter && prop.DeclaringType is { IsValueType: false })
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(double), "val");
@@ -171,7 +173,7 @@ namespace STARGAZER_custom_chart
                         return Expression.Lambda<Action<object, double>>(call, inst, val).Compile();
                     }
 
-                    if (field is not null && !field.IsInitOnly && !field.IsStatic && field.DeclaringType is not null)
+                    if (field is not null && !field.IsInitOnly && !field.IsStatic && field.DeclaringType is { IsValueType: false })
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(double), "val");

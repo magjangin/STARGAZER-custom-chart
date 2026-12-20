@@ -92,4 +92,7 @@
 26. **Windows PowerShell 5.1 스크립트에서 `git … 2>$null`로 네이티브 명령 오류 무시하기 (`$ErrorActionPreference='Stop'`이면 종료 오류, 2026-12-17 풀코스 4회차)**
     - 원인: PS 5.1은 리디렉션된 네이티브 stderr를 오류 레코드로 바꾸므로 `Stop`이면 `2>$null`로 버려도 첫 줄에서 던진다(실측: `git fetch nosuchremote 2>$null` → `fatal: 'nosuchremote' does not appear to be a git repository` 예외). `tools/release.ps1` 기본 실행의 "오프라인이면 경고 후 dry-run 계속" 분기가 실제로는 스크립트를 멈췄다. PowerShell 7과 동작이 달라 7에서만 시험하면 놓친다.
     - 규칙: 실패를 허용할 네이티브 호출은 `Invoke-GitQuery`처럼 그 호출 동안만 `$ErrorActionPreference='Continue'`로 두고 `$LASTEXITCODE`로 판정할 것(성공 여부가 필요하면 `Invoke-Native`). 새 스크립트는 `powershell.exe`(5.1)로도 돌려 볼 것.
+27. **Expression Tree에서 값 타입(`struct BeatInfo`) 세터에 `Expression.Convert(inst, declaringType)` 사용 (치명적 회귀, `v1.2.11`~`v1.5.1` 전 커스텀 곡 붕괴, 2026-12-20 수정)**
+    - 원인: `BeatInfo`는 `struct`(`BeatSplit`, `BeatIndex`)다. `CompiledMemberHelper.BuildIntSetter`(커밋 `a4fb3ef`)가 `object`로 박싱된 `BeatInfo`를 `Expression.Convert`로 언박싱한 임시 복사본의 필드를 대입하고 버려, 모든 `Area.length`와 `Note.beatInfo`가 `0/0`으로 남고 전체 노트가 `t=0`에 뭉쳐 한꺼번에 쏟아졌다. 단위 테스트는 `BeatInfo`를 안 써서 못 잡았고 실기 플레이(`유령열차`)에서 발견됐다.
+    - 규칙: `CompiledMemberHelper.BuildIntSetter`/`BuildObjectSetter`/`BuildDoubleSetter`는 반드시 `DeclaringType is { IsValueType: false }` 가드를 두어, 값 타입은 `FieldInfo.SetValue`/`PropertyInfo.SetValue` 폴백으로 boxed 원본을 제자리에서 수정할 것.
 ---

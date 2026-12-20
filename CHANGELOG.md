@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.5.2] - 2026-12-20
+
+**긴급 회귀 수정 — `v1.2.11`~`v1.5.1` 전 커스텀 곡 노트가 시작 지점(0초)에 뭉쳐 쏟아지던 치명적 버그를 수정했습니다.**
+- **원인**: `BeatInfo`는 값 타입(`struct`)인데, `v1.2.11`(커밋 `a4fb3ef`)에서 추가된 `CompiledMemberHelper.BuildIntSetter`가 `Expression.Convert(inst, field.DeclaringType)`로 `object`를 언박싱한 임시 복사본의 필드를 대입하고 버려 모든 `Area.length`·`Note.beatInfo`가 `{ BeatSplit: 0, BeatIndex: 0 }`으로 남았습니다.
+- **수정**: `HookNoteProbes.BmsInject.Meta.cs`의 `BuildIntSetter` / `BuildObjectSetter` / `BuildDoubleSetter`에 `DeclaringType is { IsValueType: false }` 가드를 추가해 값 타입은 `FieldInfo.SetValue` / `PropertyInfo.SetValue` 폴백으로 boxed 인스턴스 원본을 제자리에서 수정하도록 복구(Dead End 27).
+- **검증**: Release 빌드 경고 0, 단위 테스트 306건 통과, `tools/bodycheck`·`scripts/check_text_hygiene.py` 통과, **실기(`유령열차` / `どりーむもーど`) 정상 플레이 및 정확도 상승 확인 완료**.
+
 ## [1.5.1] - 2026-12-18
 
 풀코스 6회차 — `il2cpp_dump/dump.cs` 기반 12단계 후킹 타깃 검증 및 IL2CPP 경계 생존 가드(`UnwrapAliveIl2Cpp`) 보강 패치 릴리즈입니다.
