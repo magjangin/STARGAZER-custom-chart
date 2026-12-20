@@ -143,6 +143,8 @@ namespace STARGAZER_custom_chart
                 "메모리에 유지할 커스텀 BGM AudioClip 최대 개수 (0 = 무제한, 초과 시 가장 오래 안 쓴 클립부터 해제)"),
             new ConfigEntry("JacketCacheMaxEntries", "32",
                 "메모리에 유지할 커스텀 자켓 Sprite/Texture2D 최대 개수 (0 = 무제한, 초과 시 가장 오래 안 쓴 자켓부터 메모리 해제)"),
+            new ConfigEntry("BgaEnabled", "true",
+                "커스텀 곡 BGA(배경 영상) 재생 여부 (true = 앨범 폴더의 bga.mp4/webm 등 자동 재생, false = 끄기)"),
         };
 
         private static readonly Dictionary<string, string> DefaultsByKey = BuildDefaultsMap();
@@ -205,6 +207,7 @@ namespace STARGAZER_custom_chart
         public static bool TrackSelectorVerboseLogging => Current.TrackSelectorVerboseLogging;
         public static int BgmCacheMaxEntries => Current.BgmCacheMaxEntries;
         public static int JacketCacheMaxEntries => Current.JacketCacheMaxEntries;
+        public static bool BgaEnabled => Current.BgaEnabled;
 
         public static string FolderPath => Path.Combine(ResolveBaseDirectory(), FolderName);
 
@@ -270,6 +273,7 @@ namespace STARGAZER_custom_chart
                 settings.TrackSelectorVerboseLogging = ReadBool(values, "TrackSelectorVerboseLogging", settings.TrackSelectorVerboseLogging);
                 settings.BgmCacheMaxEntries = ReadNonNegativeCacheLimit(values, "BgmCacheMaxEntries", settings.BgmCacheMaxEntries);
                 settings.JacketCacheMaxEntries = ReadNonNegativeCacheLimit(values, "JacketCacheMaxEntries", settings.JacketCacheMaxEntries);
+                settings.BgaEnabled = ReadBool(values, "BgaEnabled", settings.BgaEnabled);
 
                 LogSettingsSummary(settings);
             }
@@ -304,6 +308,7 @@ namespace STARGAZER_custom_chart
                 TrackSelectorVerboseLogging = GetDefaultBool("TrackSelectorVerboseLogging"),
                 BgmCacheMaxEntries = GetDefaultInt("BgmCacheMaxEntries"),
                 JacketCacheMaxEntries = GetDefaultInt("JacketCacheMaxEntries"),
+                BgaEnabled = GetDefaultBool("BgaEnabled"),
             };
         }
 
@@ -395,6 +400,7 @@ namespace STARGAZER_custom_chart
             public bool TrackSelectorVerboseLogging;
             public int BgmCacheMaxEntries;
             public int JacketCacheMaxEntries;
+            public bool BgaEnabled;
         }
 
         private sealed class ConfigEntry

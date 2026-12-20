@@ -50,6 +50,19 @@ namespace STARGAZER_custom_chart
         private static readonly HashSet<string> PreviewNameCandidateSet =
             new HashSet<string>(PreviewNameCandidates, StringComparer.OrdinalIgnoreCase);
 
+        private static readonly string[] BgaNameCandidates =
+        {
+            "bga.mp4", "bga.webm",
+            "bg.mp4", "bg.webm",
+            "video.mp4", "video.webm",
+            "movie.mp4", "movie.webm",
+            "cinema.mp4", "cinema.webm",
+            "시네마.mp4", "시네마.webm",
+            "영상.mp4", "영상.webm",
+            "背景.mp4", "背景.webm",
+            "视频.mp4", "视频.webm",
+        };
+
         private static readonly string[] ImageExtensions = { ".png", ".jpg", ".jpeg" };
 
         private static readonly HashSet<string> NonInfoTxtNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -81,6 +94,7 @@ namespace STARGAZER_custom_chart
         public string? MusicPath { get; private set; }
         public string? PreviewPath { get; private set; }
         public string? JacketPath { get; private set; }
+        public string? BgaPath { get; private set; }
         public IReadOnlyList<string> Warnings => _warnings;
 
         // info.txt 없이 BMS 파일만 넣어도 곡이 제대로 보이도록 BMS 헤더의 #TITLE/#ARTIST를 폴백으로 쓴다.
@@ -164,6 +178,7 @@ namespace STARGAZER_custom_chart
 
             string? infoPath = album.ResolveInfoPath(files, byName);
             album.Info = infoPath is null ? null : CustomTrackInfo.TryParse(infoPath);
+            album.BgaPath = ResolveBgaPath(directoryPath, byName, album.Info?.Bga);
 
             var warnedLargePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             album.WarnIfTooLarge(album.BmsPath, "BMS", warnedLargePaths);
@@ -180,6 +195,31 @@ namespace STARGAZER_custom_chart
             album.LoadBmsHeaderFallback();
 
             return album;
+        }
+
+        private static string? ResolveBgaPath(string directoryPath, Dictionary<string, string> byName, string? infoBga)
+        {
+            if (!string.IsNullOrWhiteSpace(infoBga))
+            {
+                string candidate = infoBga.Trim();
+                if (!Path.IsPathRooted(candidate))
+                {
+                    try
+                    {
+                        string combined = Path.GetFullPath(Path.Combine(directoryPath, candidate));
+                        string dirPrefix = Path.TrimEndingDirectorySeparator(directoryPath) + Path.DirectorySeparatorChar;
+                        if (combined.StartsWith(dirPrefix, StringComparison.OrdinalIgnoreCase) && File.Exists(combined))
+                        {
+                            return combined;
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+
+            return FindFirstCandidate(byName, BgaNameCandidates);
         }
 
         private void WarnIfTooLarge(string? path, string label, HashSet<string> warnedPaths)

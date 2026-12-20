@@ -1,0 +1,479 @@
+using System;
+using System.IO;
+using Il2CppInterop.Runtime.InteropTypes;
+using MelonLoader;
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.Video;
+
+namespace STARGAZER_custom_chart
+{
+    public sealed partial class StargazerCustomChartMod
+    {
+        // Mikazuki.Player.BGAPlayer는 에디터용 죽은 잔재라 게임 플레이 씬에 연결되어 있지 않고,
+        // BackgroundExtension.Extend도 빈 ret 0이다(2026-12-20 il2cpp_asm 실측).
+        // 대신 PlayerBase.jacket 직후(darkFilter/gear 아래)에 RectMask2D 컨테이너를 두고
+        // RawImage + VideoPlayer(RenderTexture 1장 공유)를 얹어 커스텀 곡의 BGA 영상을 재생한다.
+        private const string CustomBgaObjectName = "HwaCustomBgaOverlay";
+        private static readonly string[] PlayerBaseJacketNames = { "jacket", "_jacket" };
+        private static readonly string[] PlayerBaseDarkFilterNames = { "darkFilter", "_darkFilter" };
+
+        private static bool _customBgaActive;
+        private static bool _customBgaPrepared;
+        private static bool _customBgaStarted;
+        private static bool _customBgaPausedByTimeScale;
+        private static float _customBgaNextSourceSearchTime;
+        private static float _customBgaNextDriftCheckTime;
+        private static float _customBgaNextResyncTime;
+        private static AudioSource? _customBgaMusicSource;
+        private static GameObject? _customBgaObject;
+        private static RawImage? _customBgaBgImage;
+        private static RawImage? _customBgaFgImage;
+        private static AspectRatioFitter? _customBgaBgFitter;
+        private static AspectRatioFitter? _customBgaFgFitter;
+        private static VideoPlayer? _customBgaVideoPlayer;
+        private static RenderTexture? _customBgaRenderTexture;
+
+        private static void TryStartCustomBgaForPlayScene(object? playerBase)
+        {
+            CleanupCustomBga();
+
+            if (!CustomConfig.BgaEnabled || !IsCustomChartPlayActive)
+            {
+                return;
+            }
+
+            CustomAlbum? album = CurrentPlayAlbum;
+            string? bgaPath = album?.BgaPath;
+            if (string.IsNullOrWhiteSpace(bgaPath) || !File.Exists(bgaPath))
+            {
+                return;
+            }
+
+            object? alivePlayer = UnwrapAliveIl2Cpp(playerBase);
+            if (alivePlayer is null)
+            {
+                return;
+            }
+
+            try
+            {
+                Image? jacketImage = TryGetPlayerBaseImage(alivePlayer, PlayerBaseJacketNames);
+                if (jacketImage is null || jacketImage.Pointer == IntPtr.Zero)
+                {
+                    MelonLogger.Warning("[CustomBga] PlayerBase.jacket 이미지를 찾지 못해 BGA를 건너뜁니다.");
+                    return;
+                }
+
+                RectTransform? jacketRect = jacketImage.rectTransform;
+                Transform? parent = jacketImage.transform.parent;
+                if (jacketRect is null || jacketRect.Pointer == IntPtr.Zero || parent is null || parent.Pointer == IntPtr.Zero)
+                {
+                    MelonLogger.Warning("[CustomBga] jacket 부모 Transform을 찾지 못해 BGA를 건너뜁니다.");
+                    return;
+                }
+
+                Transform? existing = parent.Find(CustomBgaObjectName);
+                if (existing is not null && existing.Pointer != IntPtr.Zero)
+                {
+                    UnityEngine.Object.Destroy(existing.gameObject);
+                }
+
+                string fullPath = Path.GetFullPath(bgaPath);
+                int rtWidth = Screen.width >= 1920 ? 1920 : 1280;
+                int rtHeight = Screen.width >= 1920 ? 1080 : 720;
+
+                var renderTexture = new RenderTexture(rtWidth, rtHeight, 0, RenderTextureFormat.ARGB32);
+                renderTexture.name = "HwaCustomBgaRT";
+                renderTexture.Create();
+
+                var overlayGo = new GameObject(CustomBgaObjectName);
+                overlayGo.layer = jacketImage.gameObject.layer;
+
+                RectTransform containerRect = overlayGo.AddComponent<RectTransform>();
+                containerRect.SetParent(parent, false);
+                containerRect.anchorMin = jacketRect.anchorMin;
+                containerRect.anchorMax = jacketRect.anchorMax;
+                containerRect.pivot = jacketRect.pivot;
+                containerRect.anchoredPosition = jacketRect.anchoredPosition;
+                containerRect.sizeDelta = jacketRect.sizeDelta;
+                containerRect.localScale = Vector3.one;
+                containerRect.localRotation = jacketRect.localRotation;
+
+                // 좌우 만화책 패널 쪽으로 영상이 삐져나오지 않도록 jacket 영역 안에서 잘라낸다.
+                overlayGo.AddComponent<RectMask2D>();
+
+                // darkFilter 바로 뒤(위 레이어)에 배치해 게임 기본 어두움 필터의 영향을 받지 않고 원본 100% 밝기로 보이게 한다.
+                // (기어/노트/판정은 이보다 뒤쪽 레이어라 위에 그대로 그려진다.)
+                Image? darkFilterImage = TryGetPlayerBaseImage(alivePlayer, PlayerBaseDarkFilterNames);
+                int targetIndex = jacketImage.transform.GetSiblingIndex() + 1;
+                if (darkFilterImage is not null && darkFilterImage.Pointer != IntPtr.Zero && darkFilterImage.transform.parent == parent)
+                {
+                    int darkIndex = darkFilterImage.transform.GetSiblingIndex();
+                    if (darkIndex >= jacketImage.transform.GetSiblingIndex())
+                    {
+                        targetIndex = darkIndex + 1;
+                    }
+                }
+                containerRect.SetSiblingIndex(targetIndex);
+
+                float initialAspect = 16f / 9f;
+
+                // 같은 RenderTexture를 2장이 공유해 디코딩 1회로 어두운 꽉 찬 배경 + 중앙 16:9 원본을 만든다.
+                (RawImage? bgImage, AspectRatioFitter? bgFitter) = CreateBgaLayer(
+                    "BgaBgFill",
+                    containerRect,
+                    overlayGo.layer,
+                    renderTexture,
+                    new Color(0.28f, 0.28f, 0.28f, 1f),
+                    AspectRatioFitter.AspectMode.EnvelopeParent,
+                    initialAspect);
+
+                (RawImage? fgImage, AspectRatioFitter? fgFitter) = CreateBgaLayer(
+                    "BgaFgFit",
+                    containerRect,
+                    overlayGo.layer,
+                    renderTexture,
+                    Color.white,
+                    AspectRatioFitter.AspectMode.FitInParent,
+                    initialAspect);
+
+                VideoPlayer videoPlayer = overlayGo.AddComponent<VideoPlayer>();
+                videoPlayer.playOnAwake = false;
+                videoPlayer.waitForFirstFrame = true;
+                videoPlayer.isLooping = false;
+                videoPlayer.skipOnDrop = true;
+                videoPlayer.source = VideoSource.Url;
+                // Unity 버전별 WMF 퍼센트 인코딩 디코딩 차이를 피하기 위해 원본 절대 경로를 그대로 사용한다.
+                videoPlayer.url = fullPath;
+                videoPlayer.audioOutputMode = VideoAudioOutputMode.None;
+                videoPlayer.renderMode = VideoRenderMode.RenderTexture;
+                videoPlayer.targetTexture = renderTexture;
+                videoPlayer.aspectRatio = VideoAspectRatio.NoScaling;
+                videoPlayer.Prepare();
+
+                _customBgaObject = overlayGo;
+                _customBgaBgImage = bgImage;
+                _customBgaFgImage = fgImage;
+                _customBgaBgFitter = bgFitter;
+                _customBgaFgFitter = fgFitter;
+                _customBgaVideoPlayer = videoPlayer;
+                _customBgaRenderTexture = renderTexture;
+                _customBgaPrepared = false;
+                _customBgaStarted = false;
+                _customBgaPausedByTimeScale = false;
+                _customBgaNextSourceSearchTime = 0f;
+                _customBgaNextDriftCheckTime = 0f;
+                _customBgaNextResyncTime = 0f;
+                _customBgaMusicSource = null;
+                _customBgaActive = true;
+
+                MelonLogger.Msg($"[CustomBga] BGA 준비 시작: {fullPath} ({rtWidth}x{rtHeight})");
+            }
+            catch (Exception ex)
+            {
+                CleanupCustomBga();
+                LogRepeatedHookFailure("[CustomBga] 초기화 실패", ex);
+            }
+        }
+
+        private static (RawImage Image, AspectRatioFitter Fitter) CreateBgaLayer(
+            string name,
+            RectTransform parent,
+            int layer,
+            RenderTexture texture,
+            Color color,
+            AspectRatioFitter.AspectMode aspectMode,
+            float aspectRatio)
+        {
+            var go = new GameObject(name);
+            go.layer = layer;
+
+            RectTransform rect = go.AddComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.localScale = Vector3.one;
+
+            RawImage rawImage = go.AddComponent<RawImage>();
+            rawImage.texture = texture;
+            rawImage.raycastTarget = false;
+            rawImage.color = color;
+            rawImage.enabled = false;
+
+            AspectRatioFitter fitter = go.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = aspectMode;
+            fitter.aspectRatio = aspectRatio;
+
+            return (rawImage, fitter);
+        }
+
+        private static void UpdateCustomBga()
+        {
+            if (!_customBgaActive)
+            {
+                return;
+            }
+
+            try
+            {
+                VideoPlayer? videoPlayer = _customBgaVideoPlayer;
+                if (videoPlayer is null || videoPlayer.Pointer == IntPtr.Zero)
+                {
+                    CleanupCustomBga();
+                    return;
+                }
+
+                if (!_customBgaPrepared)
+                {
+                    if (!videoPlayer.isPrepared)
+                    {
+                        return;
+                    }
+
+                    uint vw = videoPlayer.width;
+                    uint vh = videoPlayer.height;
+                    if (vw > 0 && vh > 0)
+                    {
+                        float actualAspect = (float)vw / vh;
+                        if (_customBgaBgFitter is not null && _customBgaBgFitter.Pointer != IntPtr.Zero)
+                        {
+                            _customBgaBgFitter.aspectRatio = actualAspect;
+                        }
+                        if (_customBgaFgFitter is not null && _customBgaFgFitter.Pointer != IntPtr.Zero)
+                        {
+                            _customBgaFgFitter.aspectRatio = actualAspect;
+                        }
+                    }
+
+                    _customBgaPrepared = true;
+                    MelonLogger.Msg($"[CustomBga] BGA 준비 완료 (length={videoPlayer.length:F2}s, {vw}x{vh}), 음원 시작 대기 중");
+                }
+
+                if (!_customBgaStarted)
+                {
+                    // 게임 플레이 씬은 진입 후 PlayDelayer 대기를 거쳐 BGM AudioSource가 재생되므로,
+                    // 실제 음악 AudioSource가 재생을 시작한 시점의 time에 맞춰 영상을 시작한다.
+                    float nowUnscaled = Time.unscaledTime;
+                    if (nowUnscaled < _customBgaNextSourceSearchTime)
+                    {
+                        return;
+                    }
+
+                    _customBgaNextSourceSearchTime = nowUnscaled + 0.05f;
+                    AudioSource? musicSource = FindPlayingMusicAudioSource(videoPlayer.length);
+                    if (musicSource is null)
+                    {
+                        return;
+                    }
+
+                    if (_customBgaBgImage is not null && _customBgaBgImage.Pointer != IntPtr.Zero)
+                    {
+                        _customBgaBgImage.enabled = true;
+                    }
+                    if (_customBgaFgImage is not null && _customBgaFgImage.Pointer != IntPtr.Zero)
+                    {
+                        _customBgaFgImage.enabled = true;
+                    }
+
+                    double startTime = Math.Max(0.0, musicSource.time);
+                    if (startTime > 0.01 && videoPlayer.length > 0.1 && startTime < videoPlayer.length - 0.1)
+                    {
+                        videoPlayer.time = startTime;
+                    }
+
+                    videoPlayer.Play();
+                    _customBgaMusicSource = musicSource;
+                    _customBgaStarted = true;
+                    _customBgaNextDriftCheckTime = nowUnscaled + 1.0f;
+                    _customBgaNextResyncTime = nowUnscaled + 1.5f;
+                    MelonLogger.Msg($"[CustomBga] BGA 재생 시작 (musicTime={startTime:F3}s, clipLength={musicSource.clip.length:F2}s)");
+                    return;
+                }
+
+                bool paused = Time.timeScale <= 0.0001f;
+                if (paused && !_customBgaPausedByTimeScale)
+                {
+                    if (videoPlayer.isPlaying)
+                    {
+                        videoPlayer.Pause();
+                    }
+                    _customBgaPausedByTimeScale = true;
+                    return;
+                }
+
+                if (!paused && _customBgaPausedByTimeScale)
+                {
+                    videoPlayer.Play();
+                    _customBgaPausedByTimeScale = false;
+                    _customBgaNextDriftCheckTime = Time.unscaledTime + 0.5f;
+                    return;
+                }
+
+                if (!paused && Time.unscaledTime >= _customBgaNextDriftCheckTime)
+                {
+                    _customBgaNextDriftCheckTime = Time.unscaledTime + 0.5f;
+                    AudioSource? musicSource = _customBgaMusicSource;
+                    if (musicSource is not null && musicSource.Pointer != IntPtr.Zero && musicSource.isPlaying && musicSource.clip is not null)
+                    {
+                        double musicTime = musicSource.time;
+                        double videoTime = videoPlayer.time;
+                        double drift = videoTime - musicTime;
+                        if (Math.Abs(drift) > 0.25 && Time.unscaledTime >= _customBgaNextResyncTime && musicTime < videoPlayer.length - 0.1)
+                        {
+                            videoPlayer.time = Math.Max(0.0, musicTime);
+                            _customBgaNextResyncTime = Time.unscaledTime + 1.5f;
+                            MelonLogger.Msg($"[CustomBga] 싱크 보정: video={videoTime:F3}s -> music={musicTime:F3}s (drift={drift:+0.000;-0.000}s)");
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                LogRepeatedHookFailure("[CustomBga] 갱신 실패", ex);
+                CleanupCustomBga();
+            }
+        }
+
+        private static void CleanupCustomBga()
+        {
+            _customBgaActive = false;
+            _customBgaPrepared = false;
+            _customBgaStarted = false;
+            _customBgaPausedByTimeScale = false;
+            _customBgaNextSourceSearchTime = 0f;
+            _customBgaNextDriftCheckTime = 0f;
+            _customBgaNextResyncTime = 0f;
+            _customBgaMusicSource = null;
+
+            VideoPlayer? videoPlayer = _customBgaVideoPlayer;
+            _customBgaVideoPlayer = null;
+            _customBgaBgImage = null;
+            _customBgaFgImage = null;
+            _customBgaBgFitter = null;
+            _customBgaFgFitter = null;
+
+            if (videoPlayer is not null && videoPlayer.Pointer != IntPtr.Zero)
+            {
+                try
+                {
+                    videoPlayer.Stop();
+                    videoPlayer.targetTexture = null;
+                }
+                catch
+                {
+                }
+            }
+
+            GameObject? overlayGo = _customBgaObject;
+            _customBgaObject = null;
+            if (overlayGo is not null && overlayGo.Pointer != IntPtr.Zero)
+            {
+                try
+                {
+                    UnityEngine.Object.Destroy(overlayGo);
+                }
+                catch
+                {
+                }
+            }
+
+            RenderTexture? rt = _customBgaRenderTexture;
+            _customBgaRenderTexture = null;
+            if (rt is not null && rt.Pointer != IntPtr.Zero)
+            {
+                try
+                {
+                    rt.Release();
+                    UnityEngine.Object.Destroy(rt);
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        private static AudioSource? FindPlayingMusicAudioSource(double videoLength)
+        {
+            var sources = UnityEngine.Object.FindObjectsOfType<AudioSource>();
+            if (sources is null || sources.Length == 0)
+            {
+                return null;
+            }
+
+            AudioSource? best = null;
+            double bestDiff = double.MaxValue;
+            for (int i = 0; i < sources.Length; i++)
+            {
+                AudioSource src = sources[i];
+                if (src is null || src.Pointer == IntPtr.Zero || !src.isPlaying)
+                {
+                    continue;
+                }
+
+                AudioClip? clip = src.clip;
+                if (clip is null || clip.Pointer == IntPtr.Zero)
+                {
+                    continue;
+                }
+
+                float clipLen = clip.length;
+                if (clipLen < 20f)
+                {
+                    continue;
+                }
+
+                double diff = videoLength > 0.1 ? Math.Abs(clipLen - videoLength) : 0.0;
+                if (videoLength > 0.1 && diff > 10.0)
+                {
+                    continue;
+                }
+
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    best = src;
+                }
+            }
+
+            return best;
+        }
+
+        private static Image? TryGetPlayerBaseImage(object playerBase, string[] candidateNames)
+        {
+            Type type = playerBase.GetType();
+            object? raw = null;
+            for (int i = 0; i < candidateNames.Length; i++)
+            {
+                raw = TryGetMemberValue(playerBase, type, candidateNames[i]);
+                if (raw is not null)
+                {
+                    break;
+                }
+            }
+
+            if (raw is null)
+            {
+                return null;
+            }
+
+            if (raw is Image img)
+            {
+                return UnwrapAliveIl2Cpp(img) is Image alive ? alive : null;
+            }
+
+            if (raw is Il2CppObjectBase il2CppObj && il2CppObj.Pointer != IntPtr.Zero)
+            {
+                Image? casted = il2CppObj.TryCast<Image>();
+                if (casted is not null && casted.Pointer != IntPtr.Zero)
+                {
+                    return casted;
+                }
+            }
+
+            return null;
+        }
+    }
+}

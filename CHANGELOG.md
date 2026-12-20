@@ -2,6 +2,22 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.6.0] - 2026-12-20
+
+**커스텀 곡 BGA(시네마 배경 영상) 재생 기능을 추가했습니다.**
+- **공식 BGA 잔재 분석 결과(`il2cpp_asm.py`):** `Mikazuki.Player.BGAPlayer`는 플레이 씬에 연결되지 않은 구형 에디터(Mikazuki) 잔재였고, `BackgroundExtension.Extend`도 빈 함수(`ret 0`)였습니다.
+- **레이어 & 비율 구성(`CustomBgaSupport.cs`):**
+  - `PlayerBase.darkFilter` 바로 뒤(기어/노트 아래)에 `PlayerBase.jacket.rectTransform`과 동일한 크기 + `RectMask2D` 컨테이너(`HwaCustomBgaOverlay`)를 생성해 원본 100% 밝기를 유지하고 좌우 패널 침범을 차단.
+  - 단일 `VideoPlayer`의 `RenderTexture` 1장을 `RawImage` 2장(`BgaBgFill` 어두운 꽉 찬 배경 `0.28` + `BgaFgFit` 중앙 16:9 원본)이 공유해 디코딩 1회로 레터박스·좌우 잘림 없이 표시.
+  - `VideoPlayer.url`에는 Unity WMF 퍼센트 인코딩 함정을 피하기 위해 `Path.GetFullPath` 원본 경로를 그대로 사용.
+- **음원 싱크 연동 & 드리프트 보정:**
+  - `PlayerBase.Play` 진입 후 `PlayDelayer` 대기 시간을 고려해, 재생 중인 BGM `AudioSource`(영상 길이와 `10s` 이내 일치)를 감지한 시점의 `musicSource.time`에 맞춰 영상 재생을 시작.
+  - 일시정지/재개(`Time.timeScale == 0`) 연동 및 재생 중 `0.5s` 주기 드리프트 검사(`|drift| > 0.25s` 시 자동 재동기화, `1.5s` 쿨타임).
+- **앨범 탐색 & 설정(`CustomAlbum.cs`, `CustomTrackInfo.cs`, `CustomConfig.cs`):**
+  - `info.txt`의 `bga` / `video` / `movie` / `cinema` / `시네마` / `배경영상` / `영상` 키(앨범 폴더 내부 상대 경로 한정) 및 `bga`/`bg`/`video`/`movie`/`cinema`/`시네마`/`영상` `.mp4`/`.webm` 자동 탐색 지원.
+  - `savecustomkey/config.txt`에 `BgaEnabled` (기본 `true`) on/off 옵션만 간결하게 추가.
+- **검증:** Release 빌드 경고 0 / 오류 0, 단위 테스트 306건 통과, `tools/bodycheck`·`scripts/check_text_hygiene.py` 통과, **실기(`유령열차` `1920x1080` `video.mp4` + `music.ogg`) 밝기·위치·비율·싱크 일치 확인 완료**.
+
 ## [1.5.3] - 2026-12-20
 
 **올 퍼펙트(`AllPerfect=true`) 보완 — 키를 치지 않아도(원본 `RED` 미스) `RATE` 정확도와 랭크가 `100.00%`까지 정상 상승하도록 수정했습니다.**

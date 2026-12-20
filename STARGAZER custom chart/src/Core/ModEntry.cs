@@ -68,6 +68,7 @@ namespace STARGAZER_custom_chart
         public override void OnUpdate()
         {
             CacheNoteMotionFrame();
+            UpdateCustomBga();
         }
 
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)
@@ -76,6 +77,7 @@ namespace STARGAZER_custom_chart
             {
                 if (!SaveGuardLogic.ShouldPreservePlaySession(sceneName))
                 {
+                    CleanupCustomBga();
                     ResetPlaySessionState();
                     if (SaveGuardLogic.ShouldClearLevelSelectorAlbum(sceneName))
                     {

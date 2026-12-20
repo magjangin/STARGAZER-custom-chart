@@ -142,6 +142,7 @@ namespace STARGAZER_custom_chart
         {
             UpdateCustomChartPlayState(args.Length > 0 ? args[0] : null);
             ResetNoteMotionState();
+            TryStartCustomBgaForPlayScene(playerBase);
             MelonLogger.Msg("[PlayScene] 플레이씬 진입");
 
             if (EnableForceAutoPlayAtPlayerBasePlay)

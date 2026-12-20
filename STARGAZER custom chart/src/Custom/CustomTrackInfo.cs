@@ -20,6 +20,11 @@ namespace STARGAZER_custom_chart
             "아티스트", "artist", "composer", "작곡", "艺术家", "作曲", "曲师", "曲目作者", "作者",
         };
 
+        private static readonly HashSet<string> BgaKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "bga", "video", "movie", "cinema", "시네마", "배경영상", "영상", "背景视频", "视频", "影片",
+        };
+
         private static readonly Dictionary<string, string> LevelKeyMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             { "cosmic", "cosmic" },
@@ -40,6 +45,7 @@ namespace STARGAZER_custom_chart
 
         public string? Title { get; private set; }
         public string? Artist { get; private set; }
+        public string? Bga { get; private set; }
         public IReadOnlyDictionary<string, string> Levels => _levels;
 
         public static CustomTrackInfo? TryParse(string filePath)
@@ -79,6 +85,10 @@ namespace STARGAZER_custom_chart
                 else if (ArtistKeys.Contains(key))
                 {
                     info.Artist = value;
+                }
+                else if (BgaKeys.Contains(key))
+                {
+                    info.Bga = value;
                 }
                 else if (LevelKeyMap.TryGetValue(key, out string? canonicalLevel))
                 {

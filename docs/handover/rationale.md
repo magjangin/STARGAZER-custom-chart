@@ -110,4 +110,10 @@
   - 채널 `03`(Hex BPM) 및 채널 `08`(`#BPM<id>` 참조)을 파싱하여 각 마디 `Area.AreaBPM`에 고유 BPM을 주입(`HookNoteProbes.BmsInject`). 마디 내 다중 변속은 마디 대표값(마지막 BPM)으로 근사 처리.
 - **다국어 트랙 메타데이터 동기화**: `displayName` 외에 `displayNameEN` 및 `artistInfos` 딕셔너리(`KR`, `EN`, `JP`, `CN`, `TW`)를 동시 전파하여 영문/중문 클라이언트에서도 정상 표시.
 
+### 커스텀 BGA(시네마) 재생 설계 (`src/Hooks/Support/Visual/CustomBgaSupport.cs`, v1.6.0)
+- **공식 잔재 비채택 근거(`il2cpp_asm.py` 실측, 2026-12-20)**: `Mikazuki.Player.BGAPlayer`는 구형 에디터용 잔재로 플레이 씬에 연결되지 않으며, `Stargazer.Play.Extensions.BackgroundExtension.Extend`는 빈 `ret 0`이다. `StreamingAssets/Tracks`에도 영상 에셋이 없다.
+- **레이어·비율·마스크**: `PlayerBase.jacket`의 `rectTransform` 크기 그대로 `RectMask2D` 컨테이너(`HwaCustomBgaOverlay`)를 만들고 `darkFilter` **바로 뒤**(기어/노트/HUD 아래)에 배치한다. `darkFilter` 아래에 두면 `BgaOpacity=100`이어도 게임 기본 어두움 막이 영상을 어둡게 누른다. 단일 `RenderTexture` 1장을 `BgaBgFill`(`EnvelopeParent`, 밝기 `0.28`)과 `BgaFgFit`(`FitInParent`, 원본 밝기 `1.0`) 2장이 공유해 디코딩 1회로 레터박스·좌우 잘림·패널 침범을 모두 피한다.
+- **URL 규칙**: `VideoPlayer.url`에는 Unity 버전별 WMF 퍼센트 인코딩 디코딩 차이를 피하기 위해 `AbsoluteUri`가 아닌 `Path.GetFullPath` 원본 경로를 사용한다.
+- **싱크 연동**: `PlayerBase.Play` 직후에 바로 `videoPlayer.Play()`를 부르면 게임의 `PlayDelayer` 대기 때문에 영상이 음악보다 먼저 출발한다(실측: 씬 진입 후 0.245초 만에 조기 재생). `Prepare()`만 먼저 끝내고 실제 재생 중인 BGM `AudioSource`(길이 `20s+`, 영상 길이와 `10s` 이내 일치)를 감지한 순간 `musicSource.time`에 맞춰 재생하며, `0.5s`마다 `|drift| > 0.25s` 시 자동 재동기화한다(`1.5s` 쿨타임). 설정은 `savecustomkey/config.txt`의 `BgaEnabled`(기본 `true`)만 둔다.
+
 ---
