@@ -368,6 +368,39 @@ namespace STARGAZER_custom_chart
                 if (ShouldApplyAllPerfect() && data != null && data.Pointer != IntPtr.Zero)
                 {
                     data.judge = EJudgements.BLUE;
+
+                    // BufferProcess는 data.judge(개수·점수)와 별도로 tickData.TickJudgements를 순회해
+                    // RatioScore(RATE 정확도·랭크)를 계산한다. 키를 안 친 노트(원본 RED 미스)도
+                    // 여기서 BLUE로 덮어써야 안 칠 때도 정확도가 100.00%까지 정상 상승한다.
+                    var tickData = data.tickData;
+                    if (tickData != null && tickData.Pointer != IntPtr.Zero)
+                    {
+                        var tickJudgements = tickData.TickJudgements;
+                        if (tickJudgements != null && tickJudgements.Pointer != IntPtr.Zero)
+                        {
+                            int judgeCount = tickJudgements.Count;
+                            for (int i = 0; i < judgeCount; i++)
+                            {
+                                if (tickJudgements[i] != EJudgements.BLUE)
+                                {
+                                    tickJudgements[i] = EJudgements.BLUE;
+                                }
+                            }
+                        }
+
+                        var timings = tickData.TickJudgementsTimings;
+                        if (timings != null && timings.Pointer != IntPtr.Zero)
+                        {
+                            int timingCount = timings.Count;
+                            for (int i = 0; i < timingCount; i++)
+                            {
+                                if (timings[i] != 0.0f)
+                                {
+                                    timings[i] = 0.0f;
+                                }
+                            }
+                        }
+                    }
                 }
             }
             catch (Exception ex)

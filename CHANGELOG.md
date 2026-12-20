@@ -2,6 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.5.3] - 2026-12-20
+
+**올 퍼펙트(`AllPerfect=true`) 보완 — 키를 치지 않아도(원본 `RED` 미스) `RATE` 정확도와 랭크가 `100.00%`까지 정상 상승하도록 수정했습니다.**
+- **원인**: `TravelPlayer.INNER_Result.BufferProcess` 디스어셈블 확인 결과, `judgeCounts`·점수는 `TickEventData.judge`를 쓰지만 **`RatioScore`(`RATE` 정확도·랭크)는 `tickData.TickJudgements`(`List<EJudgements>`, 오프셋 `0x38`)를 별도로 순회**해 계산했습니다. 기존 패치는 `data.judge`만 `BLUE`로 바꿔 키를 친 노트만 `RATE`에 반영되고 안 친 노트는 `RED(0.0f)`로 남았습니다.
+- **수정**: `JudgeAllPerfectPatch.ForceBlueJudgement`에서 `data.tickData.TickJudgements`의 모든 항목을 `EJudgements.BLUE`로, `TickJudgementsTimings`의 모든 항목을 `0.0f`로 덮어쓰도록 보강(IL2CPP `Pointer != IntPtr.Zero` 생존 가드 포함, LINQ 무사용).
+- **검증**: Release 빌드 경고 0, 단위 테스트 306건 통과, `tools/bodycheck`(게임 인터롭 포함)·`scripts/check_text_hygiene.py` 통과.
+
 ## [1.5.2] - 2026-12-20
 
 **긴급 회귀 수정 — `v1.2.11`~`v1.5.1` 전 커스텀 곡 노트가 시작 지점(0초)에 뭉쳐 쏟아지던 치명적 버그를 수정했습니다.**
