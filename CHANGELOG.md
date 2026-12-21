@@ -2,6 +2,16 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.6.1] - 2026-12-21
+
+**일시정지 메뉴(`PausePopup`) 호출 시 커스텀 BGA(시네마 배경 영상)가 계속 재생되던 버그를 수정했습니다.**
+- **원인**: `CustomBgaSupport.cs`의 일시정지 감지가 `Time.timeScale <= 0.0001f`만 확인해, `Time.timeScale`을 내리지 않고 내부 `IsPaused` 및 BGM `AudioSource.Pause()`로 멈추는 STARGAZER의 일시정지 메뉴에서 `VideoPlayer`가 정지하지 않았습니다.
+- **수정**:
+  - `Time.timeScale <= 0.0001f` 외에 `AudioListener.pause` 및 BGM `AudioSource`의 일시정지 상태(`!isPlaying && 0.01s < time < clipLength - 0.15s`)를 함께 감지해 `videoPlayer.Pause()` 호출.
+  - 일시정지 해제(재개) 시 `videoPlayer.time = activeMusicSource.time`으로 싱크를 맞춘 뒤 `videoPlayer.Play()` 호출.
+  - `activeMusicSource` / `activeClip` 포인터 및 null 생존 가드 분리.
+- **검증**: Release 빌드 경고 0 / 오류 0, 단위 테스트 306건 통과, `scripts/check_text_hygiene.py` 통과, **실기(일시정지 메뉴 호출 시 시네마 정지·재개) 확인 완료**.
+
 ## [1.6.0] - 2026-12-20
 
 **커스텀 곡 BGA(시네마 배경 영상) 재생 기능을 추가했습니다.**

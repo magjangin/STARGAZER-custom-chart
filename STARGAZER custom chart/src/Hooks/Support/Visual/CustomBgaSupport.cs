@@ -293,7 +293,26 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                bool paused = Time.timeScale <= 0.0001f;
+                AudioSource? activeMusicSource = _customBgaMusicSource;
+                AudioClip? activeClip = null;
+                bool musicAlive = false;
+                if (activeMusicSource is not null && activeMusicSource.Pointer != IntPtr.Zero)
+                {
+                    activeClip = activeMusicSource.clip;
+                    musicAlive = activeClip is not null && activeClip.Pointer != IntPtr.Zero;
+                }
+
+                bool pausedByMusic = false;
+                if (musicAlive && activeMusicSource is not null && activeClip is not null)
+                {
+                    float musicTimeNow = activeMusicSource.time;
+                    float clipLength = activeClip.length;
+                    pausedByMusic = !activeMusicSource.isPlaying && musicTimeNow > 0.01f && musicTimeNow < clipLength - 0.15f;
+                }
+
+                // 게임 일시정지(PausePopup)는 Time.timeScale을 0으로 내리지 않고 음원/내부 상태를 멈출 수 있으므로
+                // Time.timeScale, AudioListener.pause, 재생 중인 BGM AudioSource의 일시정지 상태를 함께 확인한다.
+                bool paused = Time.timeScale <= 0.0001f || AudioListener.pause || pausedByMusic;
                 if (paused && !_customBgaPausedByTimeScale)
                 {
                     if (videoPlayer.isPlaying)
@@ -306,6 +325,14 @@ namespace STARGAZER_custom_chart
 
                 if (!paused && _customBgaPausedByTimeScale)
                 {
+                    if (musicAlive && activeMusicSource is not null && activeMusicSource.isPlaying)
+                    {
+                        double resumeTime = Math.Max(0.0, activeMusicSource.time);
+                        if (videoPlayer.length > 0.1 && resumeTime < videoPlayer.length - 0.1)
+                        {
+                            videoPlayer.time = resumeTime;
+                        }
+                    }
                     videoPlayer.Play();
                     _customBgaPausedByTimeScale = false;
                     _customBgaNextDriftCheckTime = Time.unscaledTime + 0.5f;
@@ -315,10 +342,9 @@ namespace STARGAZER_custom_chart
                 if (!paused && Time.unscaledTime >= _customBgaNextDriftCheckTime)
                 {
                     _customBgaNextDriftCheckTime = Time.unscaledTime + 0.5f;
-                    AudioSource? musicSource = _customBgaMusicSource;
-                    if (musicSource is not null && musicSource.Pointer != IntPtr.Zero && musicSource.isPlaying && musicSource.clip is not null)
+                    if (musicAlive && activeMusicSource is not null && activeMusicSource.isPlaying)
                     {
-                        double musicTime = musicSource.time;
+                        double musicTime = activeMusicSource.time;
                         double videoTime = videoPlayer.time;
                         double drift = videoTime - musicTime;
                         if (Math.Abs(drift) > 0.25 && Time.unscaledTime >= _customBgaNextResyncTime && musicTime < videoPlayer.length - 0.1)
