@@ -95,4 +95,13 @@
 27. **Expression Tree에서 값 타입(`struct BeatInfo`) 세터에 `Expression.Convert(inst, declaringType)` 사용 (치명적 회귀, `v1.2.11`~`v1.5.1` 전 커스텀 곡 붕괴, 2026-12-20 수정)**
     - 원인: `BeatInfo`는 `struct`(`BeatSplit`, `BeatIndex`)다. `CompiledMemberHelper.BuildIntSetter`(커밋 `a4fb3ef`)가 `object`로 박싱된 `BeatInfo`를 `Expression.Convert`로 언박싱한 임시 복사본의 필드를 대입하고 버려, 모든 `Area.length`와 `Note.beatInfo`가 `0/0`으로 남고 전체 노트가 `t=0`에 뭉쳐 한꺼번에 쏟아졌다. 단위 테스트는 `BeatInfo`를 안 써서 못 잡았고 실기 플레이(`유령열차`)에서 발견됐다.
     - 규칙: `CompiledMemberHelper.BuildIntSetter`/`BuildObjectSetter`/`BuildDoubleSetter`는 반드시 `DeclaringType is { IsValueType: false }` 가드를 두어, 값 타입은 `FieldInfo.SetValue`/`PropertyInfo.SetValue` 폴백으로 boxed 원본을 제자리에서 수정할 것.
+28. **커스텀 BGA 일시정지를 `Time.timeScale <= 0.0001f`로만 감지 (실패, `v1.6.1` 수정)**
+   - 원인: STARGAZER의 일시정지 메뉴(`PausePopup`)는 `Time.timeScale`을 `0`으로 내리지 않고 `StargazerPlayer.INNER_TravelPlayHandler.IsPaused` 및 BGM `AudioSource.Pause()`로 멈춘다. 기존 `CustomBgaSupport.UpdateCustomBga()`는 `Time.timeScale`만 확인해 일시정지 메뉴를 열어도 BGA(`VideoPlayer`)가 계속 재생됐고, 드리프트 보정도 `musicSource.isPlaying` 조건에 막혀 정지하지 못했다.
+   - 규칙: BGA 일시정지 판정은 `Time.timeScale <= 0.0001f`, `AudioListener.pause`, 재생 중인 BGM `AudioSource`의 일시정지 상태(`!isPlaying && 0.01s < time < clipLength - 0.15s`)를 함께 확인하고, 재개 시 `videoPlayer.time = activeMusicSource.time`으로 싱크를 맞춘 뒤 `Play()`할 것.
+29. **결과 화면 진입 시 커스텀 BGA 선(先) 정리 누락 (`SEHException`, `v1.6.2` 수정)**
+   - 원인: 플레이 종료 후 결과 화면(`PlayInfoViewer.ShowPlayInfo`)으로 넘어가는 순간에도 `_customBgaActive = true`가 남아 있어, `UpdateCustomBga()`가 파괴 중인 `VideoPlayer`/`AudioSource`에 접근하며 `SEHException`이 발생했다(2026-12-21 `Latest.log` 실측).
+   - 규칙: 씬 전환 대기 중 파괴를 밟지 않도록 `HookKind.PlayInfoViewerShowPlayInfo`에서 먼저 `CleanupCustomBga()`를 호출해 BGA 리소스를 명시적으로 해제할 것.
+30. **`MelonLoader 0.7.3` `SM_Component.ProcessCoroutineQueue()` 순회 중 중첩 `MelonCoroutines.Start` 호출 (치명적, `v1.6.2` 수정)**
+   - 원인: `OnInitializeMelon`에서 등록한 `PreloadBgmQueueCoroutine`이 `SM_Component.Awake()`의 큐 순회 첫 프레임에 곧바로 `StartCustomAudioClipLoad` → `MelonCoroutines.Start(LoadCustomAudioClipCoroutine(...))`를 호출해 `InvalidOperationException: Collection was modified`가 발생했다. 그 결과 BGM/자켓 프리로드 큐가 둘 다 기동 직후 중단되어 곡 목록 커서 이동 시 389ms급 `music.ogg`·PNG 지연 디코딩 프레임 드랍이 그대로 남았다(2026-12-21 `Latest.log` 실측).
+   - 규칙: 기동 중 등록하는 코루틴 안에서 자식 코루틴을 `MelonCoroutines.Start`로 띄울 때는 반드시 첫 줄에 `yield return null;`을 두어 `ProcessCoroutineQueue()` 순회가 끝난 다음 프레임부터 시작할 것.
 ---
