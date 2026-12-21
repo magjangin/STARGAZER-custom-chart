@@ -248,6 +248,10 @@ namespace STARGAZER_custom_chart
                         unitObjectName = TryGetMemberValue(levelUnit, levelUnit.GetType(), "name")?.ToString();
                         if (levelUnitPtr != IntPtr.Zero)
                         {
+                            if (FocusedLevelUnitMetaCache.Count >= 32)
+                            {
+                                FocusedLevelUnitMetaCache.Clear();
+                            }
                             FocusedLevelUnitMetaCache[levelUnitPtr] = (enumText, unitObjectName);
                         }
                     }

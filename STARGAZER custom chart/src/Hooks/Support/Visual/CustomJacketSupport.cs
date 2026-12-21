@@ -318,7 +318,7 @@ namespace STARGAZER_custom_chart
                 {
                     CustomJacketFailedCache[fullPath] = lastWriteUtc;
                     MelonLogger.Warning($"[CustomJacket] 이미지 디코딩 실패: {fullPath}");
-                    UnityEngine.Object.Destroy(texture);
+                    SafeDestroyUnityObject(texture);
                     texture = null;
                     return null;
                 }

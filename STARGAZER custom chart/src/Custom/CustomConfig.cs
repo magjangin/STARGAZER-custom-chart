@@ -332,6 +332,7 @@ namespace STARGAZER_custom_chart
             LogInfo($"[Config] autoplay={settings.AutoPlay} AllPerfect={settings.AllPerfect}(customOnly={settings.AllPerfectCustomOnly}) UnlockAll={settings.UnlockAll}");
             LogInfo($"[Config] NoteSway={settings.NoteSway} amplitude={settings.NoteSwayAmplitude} speed={settings.NoteSwaySpeed} damping={settings.NoteSwayDamping}/{settings.NoteSwayDampingTime}s");
             LogInfo($"[Config] NoteSpeedChaos={settings.NoteSpeedChaos} range={settings.NoteSpeedChaosMin}~{settings.NoteSpeedChaosMax} perLane={settings.NoteSpeedChaosPerLane}");
+            LogInfo($"[Config] BgaEnabled={settings.BgaEnabled} BgmCacheMaxEntries={settings.BgmCacheMaxEntries} JacketCacheMaxEntries={settings.JacketCacheMaxEntries}");
         }
 
         private static float ClampFloatSetting(Dictionary<string, string> values, string key, float fallback, float minAllowed, float maxAllowed)

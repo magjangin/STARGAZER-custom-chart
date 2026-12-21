@@ -15,13 +15,15 @@ namespace STARGAZER_custom_chart
         // 대신 PlayerBase.jacket 직후(darkFilter/gear 아래)에 RectMask2D 컨테이너를 두고
         // RawImage + VideoPlayer(RenderTexture 1장 공유)를 얹어 커스텀 곡의 BGA 영상을 재생한다.
         private const string CustomBgaObjectName = "HwaCustomBgaOverlay";
-        private static readonly string[] PlayerBaseJacketNames = { "jacket", "_jacket" };
-        private static readonly string[] PlayerBaseDarkFilterNames = { "darkFilter", "_darkFilter" };
+        private static readonly string[] PlayerBaseJacketNames = { "jacket", "_jacket", "Jacket" };
+        private static readonly string[] PlayerBaseDarkFilterNames = { "darkFilter", "_darkFilter", "DarkFilter" };
 
         private static bool _customBgaActive;
         private static bool _customBgaPrepared;
         private static bool _customBgaStarted;
         private static bool _customBgaPausedByTimeScale;
+        private static bool _customBgaSourceTimeoutWarned;
+        private static float _customBgaPreparedAtUnscaled;
         private static float _customBgaNextSourceSearchTime;
         private static float _customBgaNextDriftCheckTime;
         private static float _customBgaNextResyncTime;
@@ -59,7 +61,7 @@ namespace STARGAZER_custom_chart
             try
             {
                 Image? jacketImage = TryGetPlayerBaseImage(alivePlayer, PlayerBaseJacketNames);
-                if (jacketImage is null || jacketImage.Pointer == IntPtr.Zero)
+                if (jacketImage == null || jacketImage.Pointer == IntPtr.Zero)
                 {
                     MelonLogger.Warning("[CustomBga] PlayerBase.jacket 이미지를 찾지 못해 BGA를 건너뜁니다.");
                     return;
@@ -67,16 +69,16 @@ namespace STARGAZER_custom_chart
 
                 RectTransform? jacketRect = jacketImage.rectTransform;
                 Transform? parent = jacketImage.transform.parent;
-                if (jacketRect is null || jacketRect.Pointer == IntPtr.Zero || parent is null || parent.Pointer == IntPtr.Zero)
+                if (jacketRect == null || jacketRect.Pointer == IntPtr.Zero || parent == null || parent.Pointer == IntPtr.Zero)
                 {
                     MelonLogger.Warning("[CustomBga] jacket 부모 Transform을 찾지 못해 BGA를 건너뜁니다.");
                     return;
                 }
 
                 Transform? existing = parent.Find(CustomBgaObjectName);
-                if (existing is not null && existing.Pointer != IntPtr.Zero)
+                if (existing != null && existing.Pointer != IntPtr.Zero)
                 {
-                    UnityEngine.Object.Destroy(existing.gameObject);
+                    SafeDestroyUnityObject(existing.gameObject);
                 }
 
                 string fullPath = Path.GetFullPath(bgaPath);
@@ -84,10 +86,18 @@ namespace STARGAZER_custom_chart
                 int rtHeight = Screen.width >= 1920 ? 1080 : 720;
 
                 var renderTexture = new RenderTexture(rtWidth, rtHeight, 0, RenderTextureFormat.ARGB32);
+                // 부분 초기화 중 예외가 나도 CleanupCustomBga가 GPU/씬 리소스를 회수할 수 있게 생성 직후 정적 필드에 연결한다.
+                _customBgaRenderTexture = renderTexture;
                 renderTexture.name = "HwaCustomBgaRT";
-                renderTexture.Create();
+                if (!renderTexture.IsCreated() && !renderTexture.Create())
+                {
+                    CleanupCustomBga();
+                    MelonLogger.Warning("[CustomBga] RenderTexture 생성에 실패해 BGA를 건너뜁니다.");
+                    return;
+                }
 
                 var overlayGo = new GameObject(CustomBgaObjectName);
+                _customBgaObject = overlayGo;
                 overlayGo.layer = jacketImage.gameObject.layer;
 
                 RectTransform containerRect = overlayGo.AddComponent<RectTransform>();
@@ -107,7 +117,7 @@ namespace STARGAZER_custom_chart
                 // (기어/노트/판정은 이보다 뒤쪽 레이어라 위에 그대로 그려진다.)
                 Image? darkFilterImage = TryGetPlayerBaseImage(alivePlayer, PlayerBaseDarkFilterNames);
                 int targetIndex = jacketImage.transform.GetSiblingIndex() + 1;
-                if (darkFilterImage is not null && darkFilterImage.Pointer != IntPtr.Zero && darkFilterImage.transform.parent == parent)
+                if (darkFilterImage != null && darkFilterImage.Pointer != IntPtr.Zero && darkFilterImage.transform.parent == parent)
                 {
                     int darkIndex = darkFilterImage.transform.GetSiblingIndex();
                     if (darkIndex >= jacketImage.transform.GetSiblingIndex())
@@ -139,6 +149,7 @@ namespace STARGAZER_custom_chart
                     initialAspect);
 
                 VideoPlayer videoPlayer = overlayGo.AddComponent<VideoPlayer>();
+                _customBgaVideoPlayer = videoPlayer;
                 videoPlayer.playOnAwake = false;
                 videoPlayer.waitForFirstFrame = true;
                 videoPlayer.isLooping = false;
@@ -162,6 +173,8 @@ namespace STARGAZER_custom_chart
                 _customBgaPrepared = false;
                 _customBgaStarted = false;
                 _customBgaPausedByTimeScale = false;
+                _customBgaSourceTimeoutWarned = false;
+                _customBgaPreparedAtUnscaled = 0f;
                 _customBgaNextSourceSearchTime = 0f;
                 _customBgaNextDriftCheckTime = 0f;
                 _customBgaNextResyncTime = 0f;
@@ -220,7 +233,7 @@ namespace STARGAZER_custom_chart
             try
             {
                 VideoPlayer? videoPlayer = _customBgaVideoPlayer;
-                if (videoPlayer is null || videoPlayer.Pointer == IntPtr.Zero)
+                if (videoPlayer == null || videoPlayer.Pointer == IntPtr.Zero)
                 {
                     CleanupCustomBga();
                     return;
@@ -238,17 +251,18 @@ namespace STARGAZER_custom_chart
                     if (vw > 0 && vh > 0)
                     {
                         float actualAspect = (float)vw / vh;
-                        if (_customBgaBgFitter is not null && _customBgaBgFitter.Pointer != IntPtr.Zero)
+                        if (_customBgaBgFitter != null && _customBgaBgFitter.Pointer != IntPtr.Zero)
                         {
                             _customBgaBgFitter.aspectRatio = actualAspect;
                         }
-                        if (_customBgaFgFitter is not null && _customBgaFgFitter.Pointer != IntPtr.Zero)
+                        if (_customBgaFgFitter != null && _customBgaFgFitter.Pointer != IntPtr.Zero)
                         {
                             _customBgaFgFitter.aspectRatio = actualAspect;
                         }
                     }
 
                     _customBgaPrepared = true;
+                    _customBgaPreparedAtUnscaled = Time.unscaledTime;
                     MelonLogger.Msg($"[CustomBga] BGA 준비 완료 (length={videoPlayer.length:F2}s, {vw}x{vh}), 음원 시작 대기 중");
                 }
 
@@ -262,18 +276,24 @@ namespace STARGAZER_custom_chart
                         return;
                     }
 
-                    _customBgaNextSourceSearchTime = nowUnscaled + 0.05f;
-                    AudioSource? musicSource = FindPlayingMusicAudioSource(videoPlayer.length);
-                    if (musicSource is null)
+                    bool slowSearch = _customBgaPreparedAtUnscaled > 0f && (nowUnscaled - _customBgaPreparedAtUnscaled) >= 10f;
+                    _customBgaNextSourceSearchTime = nowUnscaled + (slowSearch ? 0.5f : 0.05f);
+                    AudioSource? musicSource = FindPlayingMusicAudioSource(videoPlayer.length, out float matchedClipLength);
+                    if (musicSource == null)
                     {
+                        if (slowSearch && !_customBgaSourceTimeoutWarned)
+                        {
+                            _customBgaSourceTimeoutWarned = true;
+                            MelonLogger.Warning($"[CustomBga] 영상 길이({videoPlayer.length:F2}s)와 일치하는 BGM AudioSource(20s 이상, ±10s)를 10초 동안 찾지 못해 탐색 주기를 0.5초로 낮춥니다.");
+                        }
                         return;
                     }
 
-                    if (_customBgaBgImage is not null && _customBgaBgImage.Pointer != IntPtr.Zero)
+                    if (_customBgaBgImage != null && _customBgaBgImage.Pointer != IntPtr.Zero)
                     {
                         _customBgaBgImage.enabled = true;
                     }
-                    if (_customBgaFgImage is not null && _customBgaFgImage.Pointer != IntPtr.Zero)
+                    if (_customBgaFgImage != null && _customBgaFgImage.Pointer != IntPtr.Zero)
                     {
                         _customBgaFgImage.enabled = true;
                     }
@@ -289,17 +309,17 @@ namespace STARGAZER_custom_chart
                     _customBgaStarted = true;
                     _customBgaNextDriftCheckTime = nowUnscaled + 1.0f;
                     _customBgaNextResyncTime = nowUnscaled + 1.5f;
-                    MelonLogger.Msg($"[CustomBga] BGA 재생 시작 (musicTime={startTime:F3}s, clipLength={musicSource.clip.length:F2}s)");
+                    MelonLogger.Msg($"[CustomBga] BGA 재생 시작 (musicTime={startTime:F3}s, clipLength={matchedClipLength:F2}s)");
                     return;
                 }
 
                 AudioSource? activeMusicSource = _customBgaMusicSource;
                 AudioClip? activeClip = null;
                 bool musicAlive = false;
-                if (activeMusicSource is not null && activeMusicSource.Pointer != IntPtr.Zero)
+                if (activeMusicSource != null && activeMusicSource.Pointer != IntPtr.Zero)
                 {
                     activeClip = activeMusicSource.clip;
-                    musicAlive = activeClip is not null && activeClip.Pointer != IntPtr.Zero;
+                    musicAlive = activeClip != null && activeClip.Pointer != IntPtr.Zero;
                 }
 
                 bool pausedByMusic = false;
@@ -369,6 +389,8 @@ namespace STARGAZER_custom_chart
             _customBgaPrepared = false;
             _customBgaStarted = false;
             _customBgaPausedByTimeScale = false;
+            _customBgaSourceTimeoutWarned = false;
+            _customBgaPreparedAtUnscaled = 0f;
             _customBgaNextSourceSearchTime = 0f;
             _customBgaNextDriftCheckTime = 0f;
             _customBgaNextResyncTime = 0f;
@@ -381,7 +403,7 @@ namespace STARGAZER_custom_chart
             _customBgaBgFitter = null;
             _customBgaFgFitter = null;
 
-            if (videoPlayer is not null && videoPlayer.Pointer != IntPtr.Zero)
+            if (videoPlayer != null && videoPlayer.Pointer != IntPtr.Zero)
             {
                 try
                 {
@@ -395,7 +417,7 @@ namespace STARGAZER_custom_chart
 
             GameObject? overlayGo = _customBgaObject;
             _customBgaObject = null;
-            if (overlayGo is not null && overlayGo.Pointer != IntPtr.Zero)
+            if (overlayGo != null && overlayGo.Pointer != IntPtr.Zero)
             {
                 try
                 {
@@ -408,7 +430,7 @@ namespace STARGAZER_custom_chart
 
             RenderTexture? rt = _customBgaRenderTexture;
             _customBgaRenderTexture = null;
-            if (rt is not null && rt.Pointer != IntPtr.Zero)
+            if (rt != null && rt.Pointer != IntPtr.Zero)
             {
                 try
                 {
@@ -421,8 +443,9 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        private static AudioSource? FindPlayingMusicAudioSource(double videoLength)
+        private static AudioSource? FindPlayingMusicAudioSource(double videoLength, out float bestClipLength)
         {
+            bestClipLength = 0f;
             var sources = UnityEngine.Object.FindObjectsOfType<AudioSource>();
             if (sources is null || sources.Length == 0)
             {
@@ -434,13 +457,13 @@ namespace STARGAZER_custom_chart
             for (int i = 0; i < sources.Length; i++)
             {
                 AudioSource src = sources[i];
-                if (src is null || src.Pointer == IntPtr.Zero || !src.isPlaying)
+                if (src == null || src.Pointer == IntPtr.Zero || !src.isPlaying)
                 {
                     continue;
                 }
 
                 AudioClip? clip = src.clip;
-                if (clip is null || clip.Pointer == IntPtr.Zero)
+                if (clip == null || clip.Pointer == IntPtr.Zero)
                 {
                     continue;
                 }
@@ -461,6 +484,7 @@ namespace STARGAZER_custom_chart
                 {
                     bestDiff = diff;
                     best = src;
+                    bestClipLength = clipLen;
                 }
             }
 
@@ -493,7 +517,7 @@ namespace STARGAZER_custom_chart
             if (raw is Il2CppObjectBase il2CppObj && il2CppObj.Pointer != IntPtr.Zero)
             {
                 Image? casted = il2CppObj.TryCast<Image>();
-                if (casted is not null && casted.Pointer != IntPtr.Zero)
+                if (casted != null && casted.Pointer != IntPtr.Zero)
                 {
                     return casted;
                 }
