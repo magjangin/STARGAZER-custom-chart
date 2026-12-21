@@ -147,8 +147,7 @@ namespace STARGAZER_custom_chart
 
         private const int MaxConcurrentBgmPreloads = 2;
 
-        // 앨범마다 전용 프리뷰 파일만 미리 디코딩해 둔다. 본 음원은 플레이 진입 시 지연 로딩하여
-        // 커스텀 곡이 많아져도 시작 시간과 메모리 사용량이 급증하지 않게 한다.
+        // 곡 목록 커서 이동 시 프레임 드랍을 막기 위해 앨범의 프리뷰 경로(전용 프리뷰가 없으면 본 음원)를 미리 디코딩해 둔다.
         // BgmCacheMaxEntries 상한까지 최대 MaxConcurrentBgmPreloads개씩 순차 디코딩해 기동 직후 I/O 경합을 줄인다.
         private static void StartCustomBgmPreload()
         {
@@ -163,10 +162,10 @@ namespace STARGAZER_custom_chart
                     break;
                 }
 
-                if (album.PreviewPath is not null
-                    && !string.Equals(album.PreviewPath, album.MusicPath, StringComparison.OrdinalIgnoreCase))
+                string? previewPath = album.PreviewPath ?? album.MusicPath;
+                if (previewPath is not null)
                 {
-                    string servePath = ToServePath(album.PreviewPath);
+                    string servePath = ToServePath(previewPath);
                     if (queuedPaths.Add(servePath))
                     {
                         preloadPaths.Add(servePath);
@@ -191,6 +190,11 @@ namespace STARGAZER_custom_chart
 
         private static IEnumerator PreloadBgmQueueCoroutine(List<string> paths)
         {
+            // MelonLoader 0.7.3의 SM_Component.ProcessCoroutineQueue가 Awake에서 큐를 순회하는 도중
+            // 중첩 MelonCoroutines.Start가 호출되면 Collection was modified 예외로 프리로드 큐가 통째로 죽는다.
+            // 한 프레임 양보한 뒤에 자식 디코딩 코루틴을 시작한다.
+            yield return null;
+
             var activePaths = new List<string>(MaxConcurrentBgmPreloads);
             for (int i = 0; i < paths.Count; i++)
             {
@@ -216,6 +220,8 @@ namespace STARGAZER_custom_chart
                     activePaths.Add(path);
                 }
             }
+
+            MelonLogger.Msg($"[CustomBgm] 프리로드 큐 등록 완료: {paths.Count}개");
         }
 
         private static void ResetPlaySessionState()

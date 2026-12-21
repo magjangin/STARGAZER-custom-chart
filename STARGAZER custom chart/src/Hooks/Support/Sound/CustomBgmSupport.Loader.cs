@@ -170,7 +170,10 @@ namespace STARGAZER_custom_chart
                 try
                 {
                     string uri = FileStampPathLogic.ToFileUri(filePath);
-                    MelonLogger.Msg($"[CustomBgm] Starting load from uri: {uri} (audioType={audioType})");
+                    if (CustomConfig.RuntimeProbeLogging)
+                    {
+                        MelonLogger.Msg($"[CustomBgm] Starting load from uri: {uri} (audioType={audioType})");
+                    }
                     www = UnityWebRequestMultimedia.GetAudioClip(uri, audioType);
                     www.disposeDownloadHandlerOnDispose = false;
                     downloadHandler = www.downloadHandler?.TryCast<DownloadHandlerAudioClip>();
@@ -216,7 +219,10 @@ namespace STARGAZER_custom_chart
                                 CustomBgmDownloadHandlerCache[filePath] = downloadHandler;
                                 cachedHandler = true;
                             }
-                            MelonLogger.Msg($"[CustomBgm] Cached custom BGM: {filePath} clip={DescribeAudioClip(clip)}");
+                            if (CustomConfig.RuntimeProbeLogging)
+                            {
+                                MelonLogger.Msg($"[CustomBgm] Cached custom BGM: {filePath} clip={DescribeAudioClip(clip)}");
+                            }
                         }
                         else
                         {

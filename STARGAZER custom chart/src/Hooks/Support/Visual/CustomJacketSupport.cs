@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -42,6 +43,67 @@ namespace STARGAZER_custom_chart
             new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static readonly List<string> RecentServedJacketPaths = new List<string>(RecentServedJacketKeepCount);
         private static long _jacketAccessSeq;
+
+        private static void StartCustomJacketPreload()
+        {
+            int maxEntries = CustomConfig.JacketCacheMaxEntries;
+            var preloadPaths = new List<string>();
+            var queuedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (CustomAlbum album in CustomAlbumRegistry.GetAlbums())
+            {
+                if (maxEntries > 0 && preloadPaths.Count >= maxEntries)
+                {
+                    break;
+                }
+
+                if (album.JacketPath is not null)
+                {
+                    string servePath = ToServePath(album.JacketPath);
+                    if (queuedPaths.Add(servePath))
+                    {
+                        preloadPaths.Add(servePath);
+                    }
+                }
+            }
+
+            if (preloadPaths.Count == 0)
+            {
+                return;
+            }
+
+            try
+            {
+                MelonCoroutines.Start(PreloadJacketsCoroutine(preloadPaths));
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[CustomJacket] 프리로드 큐 코루틴 시작 실패: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        private static IEnumerator PreloadJacketsCoroutine(List<string> paths)
+        {
+            // 타이틀 등 대기 프레임에 1장씩 분산 디코딩해 곡 목록 커서 이동 시 동기 PNG 디코딩 스파이크를 없앤다.
+            int loaded = 0;
+            for (int i = 0; i < paths.Count; i++)
+            {
+                yield return null;
+                try
+                {
+                    if (LoadCustomJacketSprite(paths[i], isNormalizedPath: true) is not null)
+                    {
+                        loaded++;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[CustomJacket] 프리로드 실패: {paths[i]}: {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+
+            MelonLogger.Msg($"[CustomJacket] 프리로드 완료: {loaded}/{paths.Count}개");
+        }
 
         private static void RecordRecentServedJacket(string fullPath)
         {
@@ -277,7 +339,10 @@ namespace STARGAZER_custom_chart
                 EnforceJacketCacheLimit(fullPath);
                 CustomJacketFailedCache.Remove(fullPath);
                 CustomJacketCache[fullPath] = new JacketCacheEntry(sprite, texture, lastWriteUtc, ++_jacketAccessSeq);
-                MelonLogger.Msg($"[CustomJacket] Cached custom jacket: {fullPath} ({texture.width}x{texture.height})");
+                if (CustomConfig.RuntimeProbeLogging)
+                {
+                    MelonLogger.Msg($"[CustomJacket] Cached custom jacket: {fullPath} ({texture.width}x{texture.height})");
+                }
                 return sprite;
             }
             catch (Exception ex)

@@ -45,6 +45,7 @@ namespace STARGAZER_custom_chart
             RunStep("HookTable", ValidateInvocationHookTable);
             RunStep("BgmDebug", LogBgmDebugFileInfo);
             RunStep("BgmPreload", StartCustomBgmPreload);
+            RunStep("JacketPreload", StartCustomJacketPreload);
             ApplyDeferredPatches();
         }
 

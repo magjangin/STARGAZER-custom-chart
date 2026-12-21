@@ -2,6 +2,16 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.6.2] - 2026-12-21
+
+**곡 목록 커서 이동 시 발생하던 프레임 드랍과 결과 화면 BGA 예외(`SEHException`), 기동 로그 스팸을 해결했습니다.**
+- **BGM 프리로드 확장(`CustomBgmSupport.cs`):** 전용 프리뷰 파일이 없는 곡도 `BgmCacheMaxEntries`(기본 24) 한도 안에서 기동 시 백그라운드 큐(동시 최대 2개)로 미리 디코딩해, 커서 이동 시 389ms급 `music.ogg` 지연 디코딩 스파이크를 제거. (`MelonLoader 0.7.3`의 `SM_Component.ProcessCoroutineQueue` 순회 중 중첩 `MelonCoroutines.Start` 예외를 피하기 위해 큐 시작 시 첫 프레임 `yield return null;` 추가.)
+- **자켓 프레임 분산 프리로드(`CustomJacketSupport.cs`, `ModEntry.cs`):** `JacketCacheMaxEntries`(기본 32) 한도 안에서 대기 프레임마다 1장씩 PNG를 미리 디코딩해 곡 목록 동기 디코딩 스파이크를 제거.
+- **`FocusedTrackViewer` 메타데이터 캐싱(`LevelSelectorDisplaySupport.cs`):** 같은 뷰어 인스턴스의 `levelUnitPtr -> (EnumText, UnitObjectName)`을 캐시해 커서 이동마다 반복되던 `ELevels`/`name` 리플렉션과 문자열 할당을 제거.
+- **결과 화면 BGA 선(先) 정리(`HookInvocationSupport.cs`):** `PlayInfoViewerShowPlayInfo`에서 `CleanupCustomBga()`를 호출해 씬 전환 중 발생하던 `SEHException`을 차단.
+- **로그 스팸 완화:** 곡별 BGM/자켓 프리로드 성공·시작 로그는 `RuntimeProbeLogging`, 곡별 메타데이터 수정 로그는 `TrackSelectorVerboseLogging`이 켜졌을 때만 출력하고 기본 모드에서는 요약 1줄만 출력.
+- **검증:** Release 빌드 경고 0 / 오류 0, 단위 테스트 306건 통과, `tools/bodycheck`·`scripts/check_text_hygiene.py` 통과, **실기 프리로드(타이틀 진입 1.5s 내 BGM 4곡·자켓 4장 완료, 곡 목록 즉시 캐시 적중) 확인 완료**.
+
 ## [1.6.1] - 2026-12-21
 
 **일시정지 메뉴(`PausePopup`) 호출 시 커스텀 BGA(시네마 배경 영상)가 계속 재생되던 버그를 수정했습니다.**

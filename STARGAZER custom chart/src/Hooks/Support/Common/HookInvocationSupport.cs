@@ -169,6 +169,7 @@ namespace STARGAZER_custom_chart
                         break;
 
                     case HookKind.PlayInfoViewerShowPlayInfo:
+                        CleanupCustomBga();
                         MelonLogger.Msg("[PlayScene] 결과 화면 진입");
                         HandleResultPlayInfoLevelDisplay(__instance, args);
                         break;

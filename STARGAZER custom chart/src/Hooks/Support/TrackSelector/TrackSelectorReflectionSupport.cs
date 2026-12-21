@@ -82,7 +82,7 @@ namespace STARGAZER_custom_chart
                                            ?? TryGetMemberValue(metaObj, metaObj.GetType(), "DisplayName")?.ToString()
                                            ?? "<unreadable>";
 
-                if (displayNameChanged || displayNameEnChanged || composerChanged)
+                if (CustomConfig.TrackSelectorVerboseLogging && (displayNameChanged || displayNameEnChanged || composerChanged))
                 {
                     MelonLogger.Msg($"[TrackSelector.Set] startingpoint 메타데이터 수정: requested={displayName}, actual={actualDisplayName}, displayChanged={displayNameChanged}, composerChanged={composerChanged}");
                 }

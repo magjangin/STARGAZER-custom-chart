@@ -43,12 +43,15 @@ namespace STARGAZER_custom_chart
         private static IntPtr _lastFocusedViewerPtr;
         private static IntPtr _lastFocusedTrackPtr;
         private static int _lastFocusedViewerFrame = -1;
+        private static readonly Dictionary<IntPtr, (string? EnumText, string? UnitObjectName)> FocusedLevelUnitMetaCache =
+            new Dictionary<IntPtr, (string?, string?)>(8);
 
         private static void ResetFocusedViewerDebounce()
         {
             _lastFocusedViewerPtr = IntPtr.Zero;
             _lastFocusedTrackPtr = IntPtr.Zero;
             _lastFocusedViewerFrame = -1;
+            FocusedLevelUnitMetaCache.Clear();
         }
 
         private static void HandleLevelSelectorRefresh(object? instance)
@@ -204,6 +207,11 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
+                if (viewerPtr != IntPtr.Zero && viewerPtr != _lastFocusedViewerPtr)
+                {
+                    FocusedLevelUnitMetaCache.Clear();
+                }
+
                 _lastFocusedViewerPtr = viewerPtr;
                 _lastFocusedTrackPtr = trackPtr;
                 _lastFocusedViewerFrame = frame;
@@ -226,8 +234,23 @@ namespace STARGAZER_custom_chart
                         continue;
                     }
 
-                    string? enumText = TryGetMemberByType(levelUnit, "ELevels", LevelUnitTargetLevelNames)?.ToString();
-                    string? unitObjectName = TryGetMemberValue(levelUnit, levelUnit.GetType(), "name")?.ToString();
+                    IntPtr levelUnitPtr = TryGetIl2CppPointer(levelUnit);
+                    string? enumText;
+                    string? unitObjectName;
+                    if (levelUnitPtr != IntPtr.Zero && FocusedLevelUnitMetaCache.TryGetValue(levelUnitPtr, out var cachedMeta))
+                    {
+                        enumText = cachedMeta.EnumText;
+                        unitObjectName = cachedMeta.UnitObjectName;
+                    }
+                    else
+                    {
+                        enumText = TryGetMemberByType(levelUnit, "ELevels", LevelUnitTargetLevelNames)?.ToString();
+                        unitObjectName = TryGetMemberValue(levelUnit, levelUnit.GetType(), "name")?.ToString();
+                        if (levelUnitPtr != IntPtr.Zero)
+                        {
+                            FocusedLevelUnitMetaCache[levelUnitPtr] = (enumText, unitObjectName);
+                        }
+                    }
                     string? levelKey = LevelKeyResolutionLogic.ResolveLevelKey(
                         enumText,
                         unitObjectName,
