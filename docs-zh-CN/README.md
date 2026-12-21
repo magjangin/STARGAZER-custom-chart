@@ -37,7 +37,7 @@
 - [game-environment.md](../docs/handover/game-environment.md) — 目标游戏版本、Steam ACF/Goldberg 保存环境、IL2CPP 运行时后端与静态分析资产
 - [hooking-targets.md](../docs/handover/hooking-targets.md) — 12 阶段核心 Hook 目标类、方法与补丁类型映射表
 - [rationale.md](../docs/handover/rationale.md) — 核心设计意图、Save Guard、双重包装器、缓存与多语言设计
-- [dead-ends.md](../docs/handover/dead-ends.md) — 失败方案（Dead Ends 1~26）记录
+- [dead-ends.md](../docs/handover/dead-ends.md) — 失败方案（Dead Ends 1~30）记录
 - [build-and-deploy.md](../docs/handover/build-and-deploy.md) — 构建·测试·部署、游戏更新应对清单、实机冒烟测试、快速排障映射
 - [CHANGELOG.md](../CHANGELOG.md) — 各版本变更历史
 

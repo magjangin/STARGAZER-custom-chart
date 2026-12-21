@@ -37,7 +37,7 @@ Instead, current facts are kept in `GUIDE`/`REFERENCE`, and any overturned concl
 - [game-environment.md](../docs/handover/game-environment.md) — Target game version, Steam ACF/Goldberg preservation setup, IL2CPP runtime backend & static analysis assets
 - [hooking-targets.md](../docs/handover/hooking-targets.md) — 12-stage core hooking target classes, methods, and patch-type mapping table
 - [rationale.md](../docs/handover/rationale.md) — Core design rationale, Save Guard, Dual-Wrapper, caching & multilingual design
-- [dead-ends.md](../docs/handover/dead-ends.md) — Record of failed approaches (Dead Ends 1–26)
+- [dead-ends.md](../docs/handover/dead-ends.md) — Record of failed approaches (Dead Ends 1–30)
 - [build-and-deploy.md](../docs/handover/build-and-deploy.md) — Build/test/deploy, game update response checklist, live smoke tests, quick troubleshooting map
 - [CHANGELOG.md](../CHANGELOG.md) — Version-by-version changelog
 

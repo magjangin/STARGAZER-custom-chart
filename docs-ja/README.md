@@ -37,7 +37,7 @@
 - [game-environment.md](../docs/handover/game-environment.md) — 対象ゲームバージョン、Steam ACF/Goldberg 保存環境、IL2CPP ランタイムバックエンド・静的解析資産
 - [hooking-targets.md](../docs/handover/hooking-targets.md) — 12 段階の主要フック対象クラス・メソッド・パッチ種別マッピング表
 - [rationale.md](../docs/handover/rationale.md) — コア設計意図、Save Guard、二重ラッパー、キャッシュ・多言語設計
-- [dead-ends.md](../docs/handover/dead-ends.md) — 失敗したアプローチ (Dead Ends 1~26) の記録
+- [dead-ends.md](../docs/handover/dead-ends.md) — 失敗したアプローチ (Dead Ends 1~30) の記録
 - [build-and-deploy.md](../docs/handover/build-and-deploy.md) — ビルド・テスト・配置、ゲームアップデート対応チェックリスト、実機スモークテスト、クイックトラブルシューティングマップ
 - [CHANGELOG.md](../CHANGELOG.md) — バージョン別変更履歴
 
