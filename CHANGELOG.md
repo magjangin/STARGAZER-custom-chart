@@ -2,9 +2,13 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
-## 2026-12-22 (작업 기록, 릴리즈 없음)
+## [1.6.4] - 2026-12-23
 
+**영상 길이가 음원과 다른 커스텀 BGA가 재생되지 않던 문제와, 끝난 영상이 일시정지 해제 뒤 처음부터 다시 나오던 문제를 고쳤습니다.**
+- **BGA 음원 짝짓기(`CustomBgaSupport.cs`, `BgaSyncLogic.cs`):** 영상과 음원 길이가 10초 넘게 다르면 짝이 되는 BGM을 찾지 못해 BGA가 끝까지 나오지 않았음. 이제 모드가 직접 공급한 이 곡의 음원 클립을 IL2CPP 포인터로 먼저 알아보고, 알아보지 못할 때만 예전 길이 규칙(20초 이상, ±10초)을 씀. 20초보다 짧은 커스텀 곡도 BGA가 나옴.
+- **일시정지 해제(`CustomBgaSupport.cs`):** 영상이 음악보다 먼저 끝난 뒤 일시정지했다가 풀면 `VideoPlayer.Play()`가 영상을 처음부터 다시 재생했음. 음악이 영상 끝을 지났으면 마지막 화면을 그대로 둠.
 - **판정 열거형 이름 정정(`JudgeAllPerfectPatch.cs`):** `EJudgements`를 옛 이름 `Il2CppStargazer.Play.EJudgements`로 찾아 부팅마다 `[HookPatch][resolve]` 대체 해석 경고가 한 줄 나오던 것을 실제 네임스페이스 `Il2CppStargazer.Travel.EJudgements`로 고침. 짧은 이름 폴백은 그대로라 올 퍼펙트 동작은 같음.
+- **검증:** Release 빌드 경고 0 / 오류 0, 단위 테스트 319건 통과, `tools/bodycheck`·`scripts/check_text_hygiene.py` 통과. 실기 부팅 확인(2026-12-23, `[Health]` 정상·`EJudgements` 경고 사라짐·BGM/자켓 4곡 프리로드). BGA 재생과 일시정지는 플레이로 확인하지 않음.
 
 ## [1.6.3] - 2026-12-21
 

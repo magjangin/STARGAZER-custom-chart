@@ -284,7 +284,7 @@ namespace STARGAZER_custom_chart
                         if (slowSearch && !_customBgaSourceTimeoutWarned)
                         {
                             _customBgaSourceTimeoutWarned = true;
-                            MelonLogger.Warning($"[CustomBga] 영상 길이({videoPlayer.length:F2}s)와 일치하는 BGM AudioSource(20s 이상, ±10s)를 10초 동안 찾지 못해 탐색 주기를 0.5초로 낮춥니다.");
+                            MelonLogger.Warning($"[CustomBga] 이 곡의 커스텀 음원 또는 영상 길이({videoPlayer.length:F2}s)와 비슷한(±10s) BGM AudioSource를 10초 동안 찾지 못해 탐색 주기를 0.5초로 낮춥니다.");
                         }
                         return;
                     }
@@ -348,6 +348,13 @@ namespace STARGAZER_custom_chart
                     if (musicAlive && activeMusicSource is not null && activeMusicSource.isPlaying)
                     {
                         double resumeTime = Math.Max(0.0, activeMusicSource.time);
+                        if (BgaSyncLogic.IsPastVideoEnd(resumeTime, videoPlayer.length))
+                        {
+                            // 영상이 음악보다 먼저 끝난 뒤의 일시정지 해제: 마지막 화면을 그대로 둔다.
+                            _customBgaPausedByTimeScale = false;
+                            _customBgaNextDriftCheckTime = Time.unscaledTime + 0.5f;
+                            return;
+                        }
                         if (videoPlayer.length > 0.1 && resumeTime < videoPlayer.length - 0.1)
                         {
                             videoPlayer.time = resumeTime;
@@ -452,6 +459,7 @@ namespace STARGAZER_custom_chart
                 return null;
             }
 
+            IntPtr customClipPtr = GetCurrentCustomBgmClipPointer();
             AudioSource? best = null;
             double bestDiff = double.MaxValue;
             for (int i = 0; i < sources.Length; i++)
@@ -469,26 +477,36 @@ namespace STARGAZER_custom_chart
                 }
 
                 float clipLen = clip.length;
-                if (clipLen < 20f)
+                bool isCurrentCustomClip = customClipPtr != IntPtr.Zero && clip.Pointer == customClipPtr;
+                double? score = BgaSyncLogic.ScoreMusicCandidate(isCurrentCustomClip, clipLen, videoLength);
+                if (score is null)
                 {
                     continue;
                 }
 
-                double diff = videoLength > 0.1 ? Math.Abs(clipLen - videoLength) : 0.0;
-                if (videoLength > 0.1 && diff > 10.0)
+                if (score.Value < bestDiff)
                 {
-                    continue;
-                }
-
-                if (diff < bestDiff)
-                {
-                    bestDiff = diff;
+                    bestDiff = score.Value;
                     best = src;
                     bestClipLength = clipLen;
                 }
             }
 
             return best;
+        }
+
+        // 지금 곡에 공급한 커스텀 음원 클립의 IL2CPP 포인터. 캐시를 읽기만 한다(플레이 중 핫리로드 무효화를 일으키지 않도록 TryGetCachedCustomBgm을 쓰지 않는다).
+        private static IntPtr GetCurrentCustomBgmClipPointer()
+        {
+            string? musicPath = CurrentPlayAlbum?.MusicPath;
+            if (string.IsNullOrEmpty(musicPath)
+                || !CustomBgmClipCache.TryGetValue(ToServePath(musicPath), out BgmCacheEntry? entry)
+                || entry.Clip == null)
+            {
+                return IntPtr.Zero;
+            }
+
+            return entry.Clip.Pointer;
         }
 
         private static Image? TryGetPlayerBaseImage(object playerBase, string[] candidateNames)
