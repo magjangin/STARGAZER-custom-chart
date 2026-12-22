@@ -2,6 +2,10 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## 2026-12-22 (작업 기록, 릴리즈 없음)
+
+- **판정 열거형 이름 정정(`JudgeAllPerfectPatch.cs`):** `EJudgements`를 옛 이름 `Il2CppStargazer.Play.EJudgements`로 찾아 부팅마다 `[HookPatch][resolve]` 대체 해석 경고가 한 줄 나오던 것을 실제 네임스페이스 `Il2CppStargazer.Travel.EJudgements`로 고침. 짧은 이름 폴백은 그대로라 올 퍼펙트 동작은 같음.
+
 ## [1.6.3] - 2026-12-21
 
 **커스텀 BGA 리소스 안전성·Unity 생존 가드·탐색 백오프 및 진단 로그를 보강했습니다.**
@@ -9,7 +13,7 @@
 - **Unity 파괴 객체 생존 가드 통일(`CustomBgaSupport.cs`, `CustomJacketSupport.cs`):** `CustomBgaSupport.cs`의 모든 `UnityEngine.Object` 검사를 `!= null` / `== null` + `Pointer != IntPtr.Zero`로 통일하고, 기존 오버레이 제거 및 자켓 `LoadImage` 실패 정리를 `SafeDestroyUnityObject`로 일원화. (일시정지 감지·재개 싱크 및 결과 화면 `CleanupCustomBga()` 로직은 무변경 보존.)
 - **BGA 음원 탐색 백오프 & 안전 로그(`CustomBgaSupport.cs`):** `FindPlayingMusicAudioSource`가 일치 `clipLength`를 함께 반환해 `Play()` 직후 `musicSource.clip.length` 이중 접근을 제거. 준비 완료 후 10초 안에 일치 음원(20s+, ±10s)을 찾지 못하면 `FindObjectsOfType<AudioSource>()` 주기를 `0.05s` → `0.5s`로 완화하고 경고 1회를 남김.
 - **업데이트 내성·캐시 상한·진단 로그(`CustomBgaSupport.cs`, `LevelSelectorDisplaySupport.cs`, `CustomConfig.cs`):** `PlayerBase` `jacket`/`darkFilter` 후보에 PascalCase(`Jacket`/`DarkFilter`) 폴백 추가, `FocusedLevelUnitMetaCache` 상한(32) 추가, 기동 `[Config]` 요약 로그에 `BgaEnabled`·`BgmCacheMaxEntries`·`JacketCacheMaxEntries` 출력 추가.
-- **검증:** Release 빌드(SkipDeploy) 경고 0 / 오류 0, 단위 테스트 306건 통과, `tools/bodycheck`(게임 인터롭 포함)·`scripts/check_text_hygiene.py` 통과. 실기(게임 실행) 검증은 이번 패치 범위 밖.
+- **검증:** Release 빌드(SkipDeploy) 경고 0 / 오류 0, 단위 테스트 306건 통과, `tools/bodycheck`(게임 인터롭 포함)·`scripts/check_text_hygiene.py` 통과. 실기 부팅 확인(2026-12-22, `[Health]` 전 항목 정상·BGM/자켓 4곡 프리로드), 플레이는 미확인.
 
 ## [1.6.2] - 2026-12-21
 

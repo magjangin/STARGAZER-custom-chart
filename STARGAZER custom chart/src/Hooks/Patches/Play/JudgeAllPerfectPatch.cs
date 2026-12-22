@@ -282,7 +282,7 @@ namespace STARGAZER_custom_chart
                 return _judgementEnumMatches;
             }
 
-            Type? resolvedEnum = StargazerCustomChartMod.ResolveGameType("Il2CppStargazer.Play.EJudgements");
+            Type? resolvedEnum = StargazerCustomChartMod.ResolveGameType("Il2CppStargazer.Travel.EJudgements");
             if (resolvedEnum is null || !resolvedEnum.IsEnum)
             {
                 return true;
