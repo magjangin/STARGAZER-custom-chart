@@ -18,7 +18,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check Python script syntax
         run: python3 -m py_compile scripts/strip_bodies.py scripts/check_text_hygiene.py
       # heredoc 편집으로 BEL(0x07) 같은 보이지 않는 제어 문자가 문서에 들어간 적이 있다(v1.2.26 수정).
@@ -43,7 +43,7 @@ jobs:
           }
           Write-Host "Version sync OK: $ver"
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '8.0.x'
       - name: Run unit tests
