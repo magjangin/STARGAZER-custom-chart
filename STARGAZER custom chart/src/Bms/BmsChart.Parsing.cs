@@ -293,11 +293,21 @@ namespace STARGAZER_custom_chart
                 if (channel == 2)
                 {
                     ReadOnlySpan<char> dataSpan = line.Slice(7);
+                    // 극대 배율(#00102:1e308)은 totalMeasureBeats가 Infinity가 되어 마디 중간 변속 시 노트가 첫 구간으로 뭉친다.
+                    // GRC2·sxtg2-update와 동일하게 1000(4/4 마디 1000개) 이하만 허용한다.
+                    const double MaxMeasureLengthRatio = 1000.0;
                     if (double.TryParse(dataSpan.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double ratio)
                         && double.IsFinite(ratio)
                         && ratio > 0)
                     {
-                        measureLengthRatios[measureIndex] = ratio;
+                        if (ratio <= MaxMeasureLengthRatio)
+                        {
+                            measureLengthRatios[measureIndex] = ratio;
+                        }
+                        else
+                        {
+                            chart.Warnings.Add($"마디 {measureIndex:D3}의 길이 배율({ratio})이 상한({MaxMeasureLengthRatio})을 넘어 무시했습니다(기본값 1.0 사용).");
+                        }
                     }
                     continue;
                 }

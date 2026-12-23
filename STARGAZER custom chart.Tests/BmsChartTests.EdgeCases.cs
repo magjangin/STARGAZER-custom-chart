@@ -393,5 +393,26 @@ namespace STARGAZER_custom_chart.Tests
             Assert.NotNull(chart);
             Assert.Contains(chart!.Warnings, w => w.Contains("#RANDOM/#IF"));
         }
+
+        [Fact]
+        public void TryParse_ExtremeMeasureLengthRatio_IsIgnoredWithWarning()
+        {
+            string path = WriteBms("extreme_measure_ratio.bms", string.Join("\n",
+                "#BPM 120",
+                "#WAV01 a.wav",
+                "#00002:1e308",
+                "#00003:00F0",
+                "#00016:0101"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Equal(2, chart!.Measures.Count);
+            Assert.Equal(0.5d, chart.Measures[0].LengthRatio, 6);
+            Assert.Equal(0.5d, chart.Measures[1].LengthRatio, 6);
+            Assert.Single(chart.Measures[0].Notes);
+            Assert.Single(chart.Measures[1].Notes);
+            Assert.Contains(chart.Warnings, w => w.Contains("길이 배율"));
+        }
     }
 }

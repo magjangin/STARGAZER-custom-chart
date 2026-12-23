@@ -2,6 +2,12 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.6.6] - 2026-12-23
+
+**극단적인 마디 길이 배율(채널 02)로 인해 변속 구간 노트가 뭉치던 경계값 결함을 고쳤습니다.**
+- **BMS 파서(`BmsChart.Parsing.cs`):** `#00102:1e308` 같은 초대형 배율은 `double.IsFinite`를 통과한 뒤 `PopulateTimelineMeasures`의 `totalMeasureBeats = MeasureBeats * ratio`에서 `Infinity`가 되어, 마디 중간 변속 시 모든 노트가 첫 서브 마디로 배정될 수 있었습니다. `GRC2`·`sxtg2-update`와 동일하게 상한 `1000.0`을 두고 초과 값은 경고와 함께 기본값 `1.0`으로 처리합니다.
+- **검증:** Release 빌드 경고 0 / 오류 0, 단위 테스트 321건 통과, `tools/bodycheck`·`scripts/check_text_hygiene.py` 통과. 실기 미확인.
+
 ## [1.6.5] - 2026-12-23
 
 **데이터 줄의 콜론 뒤에 빈칸이 있으면 그 줄의 노트가 전부 빠지던 문제를 고쳤습니다.**
