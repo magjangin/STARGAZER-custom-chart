@@ -81,6 +81,23 @@ namespace STARGAZER_custom_chart.Tests
         }
 
         [Fact]
+        public void TryParse_SpaceAfterColon_KeepsNotesAndBpmChanges()
+        {
+            // "#00111: 0101"처럼 콜론 뒤에 빈칸이 있으면 길이가 홀수가 되어 그 줄의 노트가 전부 빠졌다.
+            string body = "#BPM 120\n#WAV01 tap.wav\n#BPM01 180\n#00003:{0}00F0\n#00108:{0}0100\n#00111:{0}01000100\n#00212:{0}0001";
+            BmsChart? plain = BmsChart.TryParse(WriteBms("colon_plain.bms", string.Format(body, "")));
+            BmsChart? spaced = BmsChart.TryParse(WriteBms("colon_space.bms", string.Format(body, " ")));
+
+            Assert.NotNull(plain);
+            Assert.NotNull(spaced);
+            Assert.Equal(3, plain!.Measures.Sum(m => m.Notes.Count));
+            Assert.Empty(spaced!.Warnings);
+            Assert.Equal(
+                plain.Measures.Select(m => (m.Bpm, m.LengthRatio, string.Join(",", m.Notes.Select(n => (n.BeatNumerator, n.BeatDenominator))))),
+                spaced.Measures.Select(m => (m.Bpm, m.LengthRatio, string.Join(",", m.Notes.Select(n => (n.BeatNumerator, n.BeatDenominator))))));
+        }
+
+        [Fact]
         public void TryParse_BgaOnlyChart_ReturnsNoMeasures()
         {
             string path = WriteBms("bga_only.bms", string.Join("\n",

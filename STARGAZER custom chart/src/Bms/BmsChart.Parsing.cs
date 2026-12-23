@@ -309,7 +309,7 @@ namespace STARGAZER_custom_chart
 
                 if (channel == 3)
                 {
-                    ReadOnlySpan<char> dataSpan = line.Slice(7);
+                    ReadOnlySpan<char> dataSpan = line.Slice(7).Trim();
                     if (!dataSpan.IsEmpty && dataSpan.Length % 2 == 0)
                     {
                         int slots = dataSpan.Length / 2;
@@ -336,7 +336,7 @@ namespace STARGAZER_custom_chart
 
                 if (channel == 8)
                 {
-                    ReadOnlySpan<char> dataSpan = line.Slice(7);
+                    ReadOnlySpan<char> dataSpan = line.Slice(7).Trim();
                     int ch08Width = 0;
                     if (!dataSpan.IsEmpty)
                     {
@@ -410,7 +410,8 @@ namespace STARGAZER_custom_chart
             foreach ((int lineIdx, int measureIndex, int channel) in noteDataLines)
             {
                 ReadOnlySpan<char> line = rawLines[lineIdx].AsSpan().Trim();
-                ReadOnlySpan<char> dataSpan = line.Slice(7);
+                // "#00111: 0101"처럼 콜론 뒤에 빈칸이 있으면 길이가 홀수가 되어 줄 전체(노트 전부)가 빠졌다.
+                ReadOnlySpan<char> dataSpan = line.Slice(7).Trim();
                 if (dataSpan.IsEmpty)
                 {
                     continue;
