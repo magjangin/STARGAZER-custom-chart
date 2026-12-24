@@ -5,7 +5,7 @@ using System.IO;
 namespace STARGAZER_custom_chart
 {
     // BMS 텍스트 파서. 게임/Harmony/Unity 객체는 건드리지 않는다.
-    // 범위: 기본/변속 BPM(#BPM 헤더, 채널 03/08, #BPM<id>), 마디 길이 변경(채널 02, 기본 4/4),
+    // 범위: 기본/변속 BPM(#BPM 헤더, 채널 03/08, #BPM<id>), 마디 길이 변경(채널 02, 기본 4/4), 정지(채널 09, #STOP<id>),
     // 롱노트(#WAV 키워드, #LNOBJ, 채널 51~59 / 61~69), 7K/9K/2P 채널 정규화.
     internal enum BmsNoteKind
     {

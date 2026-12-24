@@ -67,7 +67,7 @@ Notes on unmapped channels are skipped, logging `skippedByChannel=N(channels=...
 | 01 | Auto BGM playback | Ignored (song audio uses `music.ogg`) |
 | 02 | Measure length change | **Supported** — reads `#mmm02:<ratio>` and scales `Area.length` and intra-measure note `BeatInfo` proportionally |
 | 03, 08 | BPM change | **Supported** — sorts channel `03` (hex BPM) and channel `08` (`#BPM<id>` reference, including 3-digit extended `#BPM001`) by beat slot and applies to per-measure `Area.AreaBPM` (multiple BPM changes within one measure approximate to the last BPM with a warning) |
-| 09 | STOP | **Unsupported** (logs a warning when detected) |
+| 09 | STOP | **Supported** (v1.7.0) — time stops for `#STOP<id> <value>` (value/192 of a 4/4 measure). The measure is split and an `Area` of that length is inserted, measured with the BPM after a change at the same position; notes at the stop are hit before it. Scrolling does not pause |
 
 Charts containing STOP do not convert accurately yet.
 
@@ -140,5 +140,5 @@ Not yet verified in-game:
 
 - Live creation of long notes (`#WAV` keywords / `#LNOBJ` / channels `51~59`·`61~69` — parser & unit tests complete)
 - Holds spanning across measures
-- In-game verification of per-measure BPM changes via channels `03`/`08` (parser & unit tests complete; `STOP` channel `09` unsupported)
+- In-game verification of per-measure BPM changes via channels `03`/`08` and channel `09` stops (parser & unit tests complete)
 - In-game verification of measure length changes via channel 02 (parser & unit tests complete)

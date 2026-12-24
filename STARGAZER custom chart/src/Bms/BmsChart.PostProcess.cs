@@ -51,6 +51,41 @@ namespace STARGAZER_custom_chart
             return id.ToString();
         }
 
+        // 정의(#BPMxx / #STOPxx)의 ID가 전부 두 글자인가. iBMSC 계열 편집기는 #WAV001 차트에서도 채널 08/09를 두 글자로 저장한다.
+        private static bool HasOnlyTwoCharIds(List<(string RawId, double Value)> definitions)
+        {
+            foreach ((string rawId, double _) in definitions)
+            {
+                if (rawId.Length != 2)
+                {
+                    return false;
+                }
+            }
+
+            return definitions.Count > 0;
+        }
+
+        // 채널 08/09 줄의 값 하나가 몇 글자인가. 나눠떨어지지 않으면 0(줄을 무시).
+        private static int ReferenceTokenWidth(int dataLength, int chunkWidth, bool preferTwoDigits)
+        {
+            if (dataLength == 0)
+            {
+                return 0;
+            }
+
+            if (preferTwoDigits && dataLength % 2 == 0)
+            {
+                return 2;
+            }
+
+            if (dataLength % chunkWidth == 0)
+            {
+                return chunkWidth;
+            }
+
+            return dataLength % 2 == 0 ? 2 : 0;
+        }
+
         private static bool IsPlayableBmsChannel(int channel)
         {
             return (channel is (>= 11 and <= 16) or 18 or 19)
@@ -219,6 +254,7 @@ namespace STARGAZER_custom_chart
             Dictionary<int, BmsMeasure> measuresByIndex,
             Dictionary<int, double> measureLengthRatios,
             Dictionary<int, List<(double BeatPosition, int Order, double Bpm)>> measureBpmChanges,
+            Dictionary<int, List<(double BeatPosition, int Order, double Units)>> measureStops,
             double initialBpm)
         {
             // 중간에 비어있는 마디(노트가 없는 마디)가 누락되면 타임라인 영역(Area) 순서가 당겨져
@@ -245,7 +281,13 @@ namespace STARGAZER_custom_chart
                     ratio = measure.LengthRatio;
                 }
 
-                if (!measureBpmChanges.TryGetValue(i, out var bpms) || bpms.Count == 0)
+                bool hasStops = measureStops.TryGetValue(i, out var stops) && stops.Count > 0;
+                if (!measureBpmChanges.TryGetValue(i, out var bpms))
+                {
+                    bpms = new List<(double BeatPosition, int Order, double Bpm)>();
+                }
+
+                if (bpms.Count == 0 && !hasStops)
                 {
                     // 비변속 마디: 기존 1마디 = 1 Area 공식 그대로 유지
                     if (measure is not null)
@@ -282,7 +324,8 @@ namespace STARGAZER_custom_chart
                 }
 
                 // 변속 지점별로 실제 BPM이 바뀌는 구간(StartFrac, EndFrac, Bpm)을 분할 구성
-                var segments = new List<(double StartFrac, double EndFrac, double Bpm)>(collapsed.Count + 1);
+                // StopUnits > 0이면 정지 구간: 마디 안 길이는 0이고 StopUnits/192마디만큼 시간만 흐른다.
+                var segments = new List<(double StartFrac, double EndFrac, double Bpm, double StopUnits)>(collapsed.Count + 1);
                 double segStart = 0.0;
                 double segBpm = currentBpm;
                 double? trailingBpm = null;
@@ -313,12 +356,16 @@ namespace STARGAZER_custom_chart
                         continue;
                     }
 
-                    segments.Add((segStart, pos, segBpm));
+                    segments.Add((segStart, pos, segBpm, 0.0));
                     segStart = pos;
                     segBpm = nextBpm;
                 }
-                segments.Add((segStart, 1.0, segBpm));
+                segments.Add((segStart, 1.0, segBpm, 0.0));
                 currentBpm = trailingBpm ?? segBpm;
+                if (hasStops)
+                {
+                    InsertStopSegments(segments, stops!);
+                }
 
                 // 마디 중간/다중 변속이 없으면(마디 시작 단일 변속 또는 동일 BPM 반복) 기존 단일 마디 그대로 유지
                 if (segments.Count == 1)
@@ -341,8 +388,9 @@ namespace STARGAZER_custom_chart
                 var subMeasures = new BmsMeasure[segments.Count];
                 for (int s = 0; s < segments.Count; s++)
                 {
-                    var (segStartFrac, segEndFrac, segmentBpm) = segments[s];
-                    subMeasures[s] = new BmsMeasure(i, ratio * (segEndFrac - segStartFrac), segmentBpm);
+                    var (segStartFrac, segEndFrac, segmentBpm, stopUnits) = segments[s];
+                    double segmentRatio = stopUnits > 0 ? stopUnits / 192.0 : ratio * (segEndFrac - segStartFrac);
+                    subMeasures[s] = new BmsMeasure(i, segmentRatio, segmentBpm);
                 }
 
                 if (measure is not null && measure.Notes.Count > 0)
@@ -357,7 +405,8 @@ namespace STARGAZER_custom_chart
                         for (int s = 0; s < lastSegIndex; s++)
                         {
                             double segEndBeat = segments[s].EndFrac * totalMeasureBeats;
-                            if (noteBeat < segEndBeat - 1e-9)
+                            // 정지 자리의 노트는 멈추기 전에 친다: 정지 구간의 맨 앞에 둔다.
+                            if (segments[s].StopUnits > 0 ? noteBeat <= segEndBeat + 1e-9 : noteBeat < segEndBeat - 1e-9)
                             {
                                 targetSeg = s;
                                 break;
@@ -368,7 +417,7 @@ namespace STARGAZER_custom_chart
                         double localBeat = Math.Max(0.0, noteBeat - segStartBeat);
                         (int localNum, int localDenom) = localBeat < 1e-9
                             ? (0, 1)
-                            : ToFraction(localBeat, 192);
+                            : ToPreciseFraction(localBeat);
                         subMeasures[targetSeg].Notes.Add(new BmsNoteEvent(
                             note.Channel,
                             localNum,
@@ -382,6 +431,45 @@ namespace STARGAZER_custom_chart
                 for (int s = 0; s < subMeasures.Length; s++)
                 {
                     chart.Measures.Add(subMeasures[s]);
+                }
+            }
+        }
+
+        // 정지(채널 09)를 구간 목록에 끼워 넣는다. 같은 자리의 변속은 이미 구간에 반영돼 있으므로 정지 길이는 바뀐 BPM으로 잰다.
+        private static void InsertStopSegments(
+            List<(double StartFrac, double EndFrac, double Bpm, double StopUnits)> segments,
+            List<(double BeatPosition, int Order, double Units)> stops)
+        {
+            stops.Sort(static (a, b) =>
+            {
+                int cmp = a.BeatPosition.CompareTo(b.BeatPosition);
+                return cmp != 0 ? cmp : a.Order.CompareTo(b.Order);
+            });
+
+            for (int k = 0; k < stops.Count; k++)
+            {
+                double pos = stops[k].BeatPosition;
+                if (k + 1 < stops.Count && stops[k + 1].BeatPosition - pos < 1e-9)
+                {
+                    continue; // 같은 자리에 겹쳐 적으면 뒤엣것
+                }
+
+                for (int s = segments.Count - 1; s >= 0; s--)
+                {
+                    var (start, end, bpm, stopUnits) = segments[s];
+                    if (stopUnits > 0 || pos < start - 1e-9)
+                    {
+                        continue;
+                    }
+
+                    segments.RemoveAt(s);
+                    if (pos > start + 1e-9)
+                    {
+                        segments.Insert(s++, (start, pos, bpm, 0.0));
+                    }
+                    segments.Insert(s++, (pos, pos, bpm, stops[k].Units));
+                    segments.Insert(s, (pos, end, bpm, 0.0));
+                    break;
                 }
             }
         }
@@ -457,6 +545,46 @@ namespace STARGAZER_custom_chart
             }
         }
 
+        /// <summary>
+        /// 마디 길이·마디 안 위치용 분수. 분모 192 이하로 맞으면 <see cref="ToFraction"/>과 같은 값이고, 안 맞으면(짧은 변박 마디를
+        /// 변속으로 다시 나눈 구간 등) 연분수로 더 정확한 값을 찾는다. 구간마다 조금씩 반올림하면 그 오차가 곡 끝까지 쌓인다.
+        /// 게임은 BeatInfo를 실수로 나눠 쓰므로(BeatValue·GetTiming) 분모가 커도 된다.
+        /// </summary>
+        internal static (int Numerator, int Denominator) ToPreciseFraction(double value)
+        {
+            (int num, int denom) = ToFraction(value);
+            const double MaxRatio = 10000.0;
+            if (!double.IsFinite(value) || value <= 0 || value >= MaxRatio
+                || Math.Abs(value - (double)num / denom) < 1e-7)
+            {
+                return (num, denom);
+            }
+
+            const int MaxDenominator = 50000;
+            long prevNum = 1, prevDenom = 0;
+            long curNum = (long)Math.Floor(value), curDenom = 1;
+            double rest = value - curNum;
+            while (rest > 1e-12)
+            {
+                double inverted = 1.0 / rest;
+                double whole = Math.Floor(inverted);
+                if (whole * curDenom + prevDenom > MaxDenominator)
+                {
+                    break;
+                }
+
+                long step = (long)whole;
+                (prevNum, curNum) = (curNum, step * curNum + prevNum);
+                (prevDenom, curDenom) = (curDenom, step * curDenom + prevDenom);
+                rest = inverted - whole;
+            }
+
+            // 5만분의 1보다 짧은 값 등 연분수가 더 낫지 않으면 원래 값을 쓴다(0은 돌려주지 않는다).
+            return curNum > 0 && Math.Abs(value - (double)curNum / curDenom) < Math.Abs(value - (double)num / denom)
+                ? ((int)curNum, (int)curDenom)
+                : (num, denom);
+        }
+
         internal static (int Numerator, int Denominator) ToFraction(double value, int maxDenominator = 192)
         {
             if (!double.IsFinite(value) || value <= 0)
@@ -481,8 +609,9 @@ namespace STARGAZER_custom_chart
             }
 
             double minThreshold = 0.5 / maxDenominator;
-            if (value < minThreshold)
+            if (value <= minThreshold)
             {
+                // 경계값(0.5/분모)도 여기서 끝낸다. 아래 반올림은 0.5를 0으로 만들어 후보가 하나도 없게 되고, 그러면 (1, 1)이 되어 버린다.
                 return (1, maxDenominator);
             }
 

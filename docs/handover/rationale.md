@@ -107,7 +107,9 @@
   - 채널 `51~59`(`LNTYPE 1` 1P LN) 및 `61~69`(2P LN): 롱노트 채널을 일반 채널로 매핑하고 시작/끝 교대 토글.
   - 1P 7키/9키 확장 건반(`14, 15, 18, 19`) 및 2P 전 채널(`21~29`)을 게임의 4방향 트랙 레인으로 자동 순환 정규화(`NormalizeToCoreChannel`).
 - **마디별 BPM 변경 지원 (채널 03 / 08 / #BPM<id>)**:
-  - 채널 `03`(Hex BPM) 및 채널 `08`(`#BPM<id>` 참조)을 파싱하여 각 마디 `Area.AreaBPM`에 고유 BPM을 주입(`HookNoteProbes.BmsInject`). 마디 내 다중 변속은 마디 대표값(마지막 BPM)으로 근사 처리.
+  - 채널 `03`(Hex BPM) 및 채널 `08`(`#BPM<id>` 참조)을 파싱하여 각 마디 `Area.AreaBPM`에 고유 BPM을 주입(`HookNoteProbes.BmsInject`). 마디 안에서 바뀌면 그 자리에서 마디를 나눠 `Area`를 여러 개 만듦.
+  - 채널 `09`(`#STOP<id>`)도 같은 방식으로, 정지 길이만큼의 `Area`를 그 자리에 끼워 넣음(v1.7.0). 게임에는 정지 개념이 없어 스크롤은 계속 흐름.
+  - 구간 길이는 `ToPreciseFraction`으로 분수화함. 분모 192로 반올림하면 오차가 쌓이고, 1/384마디는 0이 되어 한 마디로 바뀌었음(v1.7.0에서 수정). 게임 실행 코드는 `BeatInfo`를 실수로 나눠 쓰고(`BeatValue`·`GetTiming`), 정수 곱을 하는 `op_Addition`은 편집기 함수(`Layer.Pack/Unpack`, `Note.MoveOffset`)에서만 불리므로 분모가 커도 됨.
 - **다국어 트랙 메타데이터 동기화**: `displayName` 외에 `displayNameEN` 및 `artistInfos` 딕셔너리(`KR`, `EN`, `JP`, `CN`, `TW`)를 동시 전파하여 영문/중문 클라이언트에서도 정상 표시.
 
 ### 커스텀 BGA(시네마) 재생 설계 (`src/Hooks/Support/Visual/CustomBgaSupport.cs`, v1.6.0)

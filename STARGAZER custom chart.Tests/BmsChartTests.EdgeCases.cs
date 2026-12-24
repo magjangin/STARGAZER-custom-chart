@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Xunit;
@@ -59,6 +61,85 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal((1, 1), BmsChart.ToFraction(double.PositiveInfinity));
             Assert.Equal((1, 1), BmsChart.ToFraction(-1.0));
         }
+
+        // 게임이 Area를 이어 붙여 재는 방식 그대로 노트 시각(ms)을 구한다.
+        private static double[] NoteTimes(BmsChart chart)
+        {
+            var times = new List<double>();
+            double start = 0;
+            foreach (BmsMeasure measure in chart.Measures)
+            {
+                foreach (BmsNoteEvent note in measure.Notes)
+                {
+                    times.Add(Math.Round(start + (double)note.BeatNumerator / note.BeatDenominator * 60000.0 / measure.Bpm, 3));
+                }
+
+                (int num, int denom) = BmsInjectionMath.ComputeMeasureLengthFraction(measure.LengthRatio);
+                start += (double)num / denom * 60000.0 / measure.Bpm;
+            }
+
+            times.Sort();
+            return times.ToArray();
+        }
+
+        [Fact]
+        public void TryParse_Stops_DelayLaterNotesOnly()
+        {
+            string path = WriteBms("stops.bms", string.Join("\n",
+                "#BPM 120", "#WAV01 tap.wav", "#STOP01 48", "#STOP02 192", "#BPM01 240",
+                "#00009:00010000",   // 1박에서 48/192마디 = 500ms
+                "#00016:01010001",
+                "#00108:01",
+                "#00109:01",         // 같은 자리 변속(240) 뒤의 BPM으로 잰다 = 250ms
+                "#00116:0101",
+                "#00209:01",
+                "#00209:02",         // 겹쳐 적으면 뒤엣것: 192 = 1000ms
+                "#00209:0009",       // 정의 없음 → 경고
+                "#00216:0001"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Equal(new[] { 0.0, 500.0, 2000.0, 2500.0, 3250.0, 5250.0 }, NoteTimes(chart!));
+            Assert.Contains(chart!.Warnings, w => w.Contains("채널 09") && w.Contains("1개"));
+        }
+
+        [Theory]
+        [InlineData("#STOP01 192", "#00009:010000")]
+        [InlineData("#STOP001 192", "#00009:001000")]
+        public void TryParse_Stops_InThreeCharCharts(string definition, string stopLine)
+        {
+            string path = WriteBms("stops_3char.bms", string.Join("\n", "#BPM 120", "#WAV001 tap.wav", definition, stopLine, "#00016:001001"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Equal(new[] { 0.0, 3000.0 }, NoteTimes(chart!));
+        }
+
+        [Fact]
+        public void TryParse_TinyBpmSegment_KeepsLaterNotesInTime()
+        {
+            // 반 마디짜리 마디의 1/192 자리 변속 = 1/384마디 구간. 예전에는 반올림이 0이 되어 한 마디(2초)로 늘어났다.
+            string slots = string.Concat(Enumerable.Repeat("00", 190));
+            string path = WriteBms("tiny_segment.bms", string.Join("\n",
+                "#BPM 120", "#WAV01 tap.wav", "#BPM01 60", "#00002:0.5", "#00008:0001" + slots, "#00116:01"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            double expected = 2000.0 / 384 + 4000.0 * (0.5 - 1.0 / 384);
+            Assert.Equal(Math.Round(expected, 3), NoteTimes(chart!)[0], 2);
+        }
+
+        [Theory]
+        [InlineData(0.75, 3, 4)]
+        [InlineData(1.0 / 384, 1, 384)]
+        [InlineData(0.001, 1, 1000)]
+        [InlineData(0.6666667, 2, 3)]
+        [InlineData(3.0, 3, 1)]
+        public void ToPreciseFraction_FindsExactValue(double value, int num, int denom)
+            => Assert.Equal((num, denom), BmsChart.ToPreciseFraction(value));
 
         [Fact]
         public void TryParse_IgnoresWavCmdPrefixAndNonPlayableChannels()

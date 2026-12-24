@@ -44,7 +44,7 @@ namespace STARGAZER_custom_chart
                 return (baseBeats, baseSplit);
             }
 
-            (int ratioNum, int ratioDenom) = BmsChart.ToFraction(lengthRatio);
+            (int ratioNum, int ratioDenom) = BmsChart.ToPreciseFraction(lengthRatio);
             long rawNum = (long)baseBeats * ratioNum;
             long rawDenom = (long)baseSplit * ratioDenom;
             long gcd = Gcd(rawNum, rawDenom);

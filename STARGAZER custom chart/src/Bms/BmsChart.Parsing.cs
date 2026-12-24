@@ -89,6 +89,7 @@ namespace STARGAZER_custom_chart
             var dataLineIndices = new List<int>(rawLines.Length);
             var wavDefinitions = new List<(string RawId, string FileName)>();
             var rawBpmDefinitions = new List<(string RawId, double Bpm)>();
+            var rawStopDefinitions = new List<(string RawId, double Units)>();
             var lnObjRawIds = new List<string>();
             var warnings = new List<string>();
             double bpm = 120;
@@ -194,6 +195,24 @@ namespace STARGAZER_custom_chart
                     continue;
                 }
 
+                // 정지 정의(#STOP01 48 / #STOP001 48). 채널 09가 참조하며 1 = 4/4 마디의 1/192이다.
+                if (line.Length > 7
+                    && line.Slice(0, 5).Equals("#STOP".AsSpan(), StringComparison.OrdinalIgnoreCase)
+                    && !char.IsWhiteSpace(line[5]))
+                {
+                    ReadOnlySpan<char> afterStop = line.Slice(5);
+                    int spaceIndex = afterStop.IndexOfAny(' ', '\t');
+                    if (spaceIndex is 2 or 3
+                        && IsAsciiAlphaNumeric(afterStop.Slice(0, spaceIndex))
+                        && double.TryParse(afterStop.Slice(spaceIndex + 1).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double stopUnits)
+                        && double.IsFinite(stopUnits)
+                        && stopUnits > 0)
+                    {
+                        rawStopDefinitions.Add((afterStop.Slice(0, spaceIndex).ToString(), stopUnits));
+                    }
+                    continue;
+                }
+
                 // "#mmmcc:data" 최소 길이: # + 3자리 마디 + 2자리 채널 + ':' = 7글자
                 if (line.Length >= 7 && line[6] == ':')
                 {
@@ -227,32 +246,20 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            bool has3CharBpmDef = false;
-            bool has2CharBpmDef = false;
-            for (int i = 0; i < rawBpmDefinitions.Count; i++)
-            {
-                int rawLen = rawBpmDefinitions[i].RawId.Length;
-                if (rawLen == 3)
-                {
-                    has3CharBpmDef = true;
-                }
-                else if (rawLen == 2)
-                {
-                    has2CharBpmDef = true;
-                }
-
-                if (has3CharBpmDef && has2CharBpmDef)
-                {
-                    break;
-                }
-            }
-            bool prefer2DigitCh08 = extended && !has3CharBpmDef && has2CharBpmDef;
+            bool prefer2DigitCh08 = extended && HasOnlyTwoCharIds(rawBpmDefinitions);
+            bool prefer2DigitCh09 = extended && HasOnlyTwoCharIds(rawStopDefinitions);
 
             var bpmDefinitions = new Dictionary<string, double>(rawBpmDefinitions.Count, StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < rawBpmDefinitions.Count; i++)
             {
                 (string rawBpmId, double indexedBpm) = rawBpmDefinitions[i];
                 bpmDefinitions[NormalizeSoundId(rawBpmId.AsSpan(), extended)] = indexedBpm;
+            }
+
+            var stopDefinitions = new Dictionary<string, double>(rawStopDefinitions.Count, StringComparer.OrdinalIgnoreCase);
+            foreach ((string rawStopId, double stopUnits) in rawStopDefinitions)
+            {
+                stopDefinitions[NormalizeSoundId(rawStopId.AsSpan(), extended)] = stopUnits;
             }
 
             // 사운드 ID -> 노트 종류. 롱노트 여부는 ID 번호가 아니라 #WAV 파일명으로 판단한다
@@ -272,8 +279,10 @@ namespace STARGAZER_custom_chart
             var measureLengthRatios = new Dictionary<int, double>();
             var measureBpmChanges = new Dictionary<int, List<(double BeatPosition, int Order, double Bpm)>>();
             int bpmChangeOrder = 0;
+            var measureStops = new Dictionary<int, List<(double BeatPosition, int Order, double Units)>>();
+            int stopOrder = 0;
+            int undefinedStops = 0;
             var noteDataLines = new List<(int LineIdx, int MeasureIndex, int Channel)>(dataLineIndices.Count);
-            bool hasStop = false;
 
             // 1차 스캔: 마디/채널 번호를 한 번만 파싱해 채널 02(마디 길이 배율), 채널 03/08(BPM 변경)과 미지원 채널을 먼저 분류하고,
             // 노트 데이터 줄만 추려 둔다(중복 Trim/int.TryParse 제거).
@@ -347,22 +356,7 @@ namespace STARGAZER_custom_chart
                 if (channel == 8)
                 {
                     ReadOnlySpan<char> dataSpan = line.Slice(7).Trim();
-                    int ch08Width = 0;
-                    if (!dataSpan.IsEmpty)
-                    {
-                        if (prefer2DigitCh08 && dataSpan.Length % 2 == 0)
-                        {
-                            ch08Width = 2;
-                        }
-                        else if (dataSpan.Length % chunkWidth == 0)
-                        {
-                            ch08Width = chunkWidth;
-                        }
-                        else if (extended && dataSpan.Length % 2 == 0)
-                        {
-                            ch08Width = 2;
-                        }
-                    }
+                    int ch08Width = ReferenceTokenWidth(dataSpan.Length, chunkWidth, prefer2DigitCh08);
                     if (ch08Width > 0)
                     {
                         int slots = dataSpan.Length / ch08Width;
@@ -390,7 +384,30 @@ namespace STARGAZER_custom_chart
 
                 if (channel == 9)
                 {
-                    hasStop = true;
+                    ReadOnlySpan<char> dataSpan = line.Slice(7).Trim();
+                    int ch09Width = ReferenceTokenWidth(dataSpan.Length, chunkWidth, prefer2DigitCh09);
+                    int slots = ch09Width > 0 ? dataSpan.Length / ch09Width : 0;
+                    for (int s = 0; s < slots; s++)
+                    {
+                        ReadOnlySpan<char> refSpan = dataSpan.Slice(s * ch09Width, ch09Width);
+                        if (IsZeroSoundChunk(refSpan))
+                        {
+                            continue;
+                        }
+
+                        if (!stopDefinitions.TryGetValue(NormalizeSoundId(refSpan, extended), out double units))
+                        {
+                            undefinedStops++;
+                            continue;
+                        }
+
+                        if (!measureStops.TryGetValue(measureIndex, out var stopList))
+                        {
+                            stopList = new List<(double, int, double)>();
+                            measureStops[measureIndex] = stopList;
+                        }
+                        stopList.Add(((double)s / slots, stopOrder++, units));
+                    }
                     continue;
                 }
 
@@ -406,7 +423,7 @@ namespace STARGAZER_custom_chart
             var measureRatioFractions = new Dictionary<int, (int Num, int Denom)>(measureLengthRatios.Count);
             foreach (KeyValuePair<int, double> pair in measureLengthRatios)
             {
-                measureRatioFractions[pair.Key] = ToFraction(pair.Value);
+                measureRatioFractions[pair.Key] = ToPreciseFraction(pair.Value);
             }
 
             // 채널 51~69 (LNTYPE 1 / 롱노트 채널) 노트는 원본 LN 채널별로 모아 마디·박자 순 정렬 후
@@ -506,9 +523,9 @@ namespace STARGAZER_custom_chart
                 ApplyLnObjConversion(measuresByIndex.Values, lnObjNormalizedIds);
             }
 
-            if (hasStop)
+            if (undefinedStops > 0)
             {
-                chart.Warnings.Add("STOP 기믹(채널 09)은 지원하지 않아 무시됩니다.");
+                chart.Warnings.Add($"#STOPxx 정의가 없는 정지(채널 09) {undefinedStops}개를 무시했습니다.");
             }
 
             // 노트가 하나도 없는 빈/주석 전용 파일은 Measures를 비워 둬서 주입부가 0노트 차트로 덮어쓰지 않게 한다.
@@ -517,7 +534,7 @@ namespace STARGAZER_custom_chart
                 return chart;
             }
 
-            PopulateTimelineMeasures(chart, measuresByIndex, measureLengthRatios, measureBpmChanges, bpm);
+            PopulateTimelineMeasures(chart, measuresByIndex, measureLengthRatios, measureBpmChanges, measureStops, bpm);
             return chart;
         }
     }
