@@ -351,7 +351,7 @@ namespace STARGAZER_custom_chart
             var writableFields = new List<(FieldInfo Member, string Normalized)>(fields.Length);
             foreach (FieldInfo field in fields)
             {
-                if (!field.IsInitOnly && (exact || !IsCompilerBackingMember(field.Name)))
+                if (!field.IsInitOnly && !field.IsLiteral && (exact || !IsCompilerBackingMember(field.Name)))
                 {
                     writableFields.Add((field, NormalizeMemberName(field.Name)));
                 }

@@ -94,7 +94,7 @@ namespace STARGAZER_custom_chart
                 {
                     // 값 타입(struct BeatInfo 등)은 Expression.Convert로 언박싱하면 임시 복사본만 수정되어
                     // 원본 boxed object 값이 0으로 남는다. FieldInfo/PropertyInfo.SetValue 폴백을 쓰도록 null을 반환한다.
-                    if (field is not null && !field.IsInitOnly && !field.IsStatic && IsNumericPrimitive(field.FieldType) && field.DeclaringType is { IsValueType: false })
+                    if (field is not null && !field.IsInitOnly && !field.IsLiteral && !field.IsStatic && IsNumericPrimitive(field.FieldType) && field.DeclaringType is { IsValueType: false })
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(int), "val");
@@ -144,7 +144,7 @@ namespace STARGAZER_custom_chart
                         return Expression.Lambda<Action<object, object?>>(call, inst, val).Compile();
                     }
 
-                    if (field is not null && !field.IsInitOnly && !field.IsStatic && field.DeclaringType is { IsValueType: false })
+                    if (field is not null && !field.IsInitOnly && !field.IsLiteral && !field.IsStatic && field.DeclaringType is { IsValueType: false })
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(object), "val");
@@ -173,7 +173,7 @@ namespace STARGAZER_custom_chart
                         return Expression.Lambda<Action<object, double>>(call, inst, val).Compile();
                     }
 
-                    if (field is not null && !field.IsInitOnly && !field.IsStatic && field.DeclaringType is { IsValueType: false })
+                    if (field is not null && !field.IsInitOnly && !field.IsLiteral && !field.IsStatic && field.DeclaringType is { IsValueType: false })
                     {
                         ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                         ParameterExpression val = Expression.Parameter(typeof(double), "val");
@@ -398,17 +398,17 @@ namespace STARGAZER_custom_chart
             public Action<object, int>? FastIndexSetter { get; init; }
 
             public bool CanWriteDirect =>
-                ((BeatSplitField is not null && !BeatSplitField.IsInitOnly) || (BeatSplitProp is not null && BeatSplitProp.CanWrite))
-                && ((BeatIndexField is not null && !BeatIndexField.IsInitOnly) || (BeatIndexProp is not null && BeatIndexProp.CanWrite));
+                ((BeatSplitField is not null && !BeatSplitField.IsInitOnly && !BeatSplitField.IsLiteral) || (BeatSplitProp is not null && BeatSplitProp.CanWrite))
+                && ((BeatIndexField is not null && !BeatIndexField.IsInitOnly && !BeatIndexField.IsLiteral) || (BeatIndexProp is not null && BeatIndexProp.CanWrite));
 
             public void WriteDirect(object beatInfo, int split, int index)
             {
                 if (FastSplitSetter is not null) FastSplitSetter(beatInfo, split);
-                else if (BeatSplitField is not null && !BeatSplitField.IsInitOnly) BeatSplitField.SetValue(beatInfo, CompiledMemberHelper.CoerceIntForMember(split, BeatSplitField.FieldType));
+                else if (BeatSplitField is not null && !BeatSplitField.IsInitOnly && !BeatSplitField.IsLiteral) BeatSplitField.SetValue(beatInfo, CompiledMemberHelper.CoerceIntForMember(split, BeatSplitField.FieldType));
                 else BeatSplitProp!.SetValue(beatInfo, CompiledMemberHelper.CoerceIntForMember(split, BeatSplitProp.PropertyType));
 
                 if (FastIndexSetter is not null) FastIndexSetter(beatInfo, index);
-                else if (BeatIndexField is not null && !BeatIndexField.IsInitOnly) BeatIndexField.SetValue(beatInfo, CompiledMemberHelper.CoerceIntForMember(index, BeatIndexField.FieldType));
+                else if (BeatIndexField is not null && !BeatIndexField.IsInitOnly && !BeatIndexField.IsLiteral) BeatIndexField.SetValue(beatInfo, CompiledMemberHelper.CoerceIntForMember(index, BeatIndexField.FieldType));
                 else BeatIndexProp!.SetValue(beatInfo, CompiledMemberHelper.CoerceIntForMember(index, BeatIndexProp.PropertyType));
             }
         }
@@ -423,7 +423,7 @@ namespace STARGAZER_custom_chart
 
             public bool CanSetProperty =>
                 (PropertyProp is not null && PropertyProp.CanWrite)
-                || (PropertyField is not null && !PropertyField.IsInitOnly);
+                || (PropertyField is not null && !PropertyField.IsInitOnly && !PropertyField.IsLiteral);
 
             public void SetProperty(object note, object propValue)
             {
@@ -453,12 +453,12 @@ namespace STARGAZER_custom_chart
                 {
                     if (FastExprSetter is not null) FastExprSetter(propObj, templateExprHolder);
                     else if (ExprProp is not null && ExprProp.CanWrite) ExprProp.SetValue(propObj, templateExprHolder);
-                    else if (ExprField is not null && !ExprField.IsInitOnly) ExprField.SetValue(propObj, templateExprHolder);
+                    else if (ExprField is not null && !ExprField.IsInitOnly && !ExprField.IsLiteral) ExprField.SetValue(propObj, templateExprHolder);
                 }
 
                 if (FastLinkedSetter is not null) FastLinkedSetter(propObj, linkedEnumVal);
                 else if (LinkedProp is not null && LinkedProp.CanWrite) LinkedProp.SetValue(propObj, linkedEnumVal);
-                else if (LinkedField is not null && !LinkedField.IsInitOnly) LinkedField.SetValue(propObj, linkedEnumVal);
+                else if (LinkedField is not null && !LinkedField.IsInitOnly && !LinkedField.IsLiteral) LinkedField.SetValue(propObj, linkedEnumVal);
             }
         }
 

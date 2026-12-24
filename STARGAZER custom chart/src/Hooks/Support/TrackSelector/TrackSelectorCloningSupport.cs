@@ -213,7 +213,7 @@ namespace STARGAZER_custom_chart
                 var nonMetaFields = new List<FieldInfo>();
                 foreach (FieldInfo field in PatchResolutionLogic.SafeGetFields(t, InstanceMemberFlags))
                 {
-                    if (field.IsInitOnly || IsIl2CppInternalMember(field))
+                    if (field.IsInitOnly || field.IsLiteral || IsIl2CppInternalMember(field))
                     {
                         continue;
                     }

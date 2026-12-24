@@ -69,7 +69,7 @@ namespace STARGAZER_custom_chart
                 try
                 {
                     FieldInfo? found = loaderType.GetField("onCompleted", Flags);
-                    if (found is not null && !found.IsInitOnly && IsPatternActionType(found.FieldType))
+                    if (found is not null && !found.IsInitOnly && !found.IsLiteral && IsPatternActionType(found.FieldType))
                     {
                         field = found;
                     }
@@ -141,7 +141,7 @@ namespace STARGAZER_custom_chart
             for (int i = 0; i < fields.Length; i++)
             {
                 FieldInfo f = fields[i];
-                if (f.IsInitOnly || IsCompilerBackingMember(f.Name) || !IsPatternActionType(f.FieldType))
+                if (f.IsInitOnly || f.IsLiteral || IsCompilerBackingMember(f.Name) || !IsPatternActionType(f.FieldType))
                 {
                     continue;
                 }

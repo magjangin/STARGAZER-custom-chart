@@ -25,6 +25,7 @@ namespace STARGAZER_custom_chart.Tests
         [InlineData(@"H:\hwa\song\music.ogg", "file:///H:/hwa/song/music.ogg")]
         [InlineData(@"H:\hwa\my song\music.ogg", "file:///H:/hwa/my%20song/music.ogg")]
         [InlineData(@"H:\hwa\a%41b\c#1?.ogg", "file:///H:/hwa/a%2541b/c%231%3F.ogg")]
+        [InlineData(@"H:\hwa\a+b\c%20d#1.ogg", "file:///H:/hwa/a%2Bb/c%2520d%231.ogg")]
         [InlineData(@"H:\hwa\곡\music.ogg", "file:///H:/hwa/%EA%B3%A1/music.ogg")]
         [InlineData(@"\\server\share\hwa\music.ogg", "file://server/share/hwa/music.ogg")]
         [InlineData("/home/user/hwa/music.ogg", "file:///home/user/hwa/music.ogg")]

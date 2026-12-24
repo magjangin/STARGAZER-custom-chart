@@ -53,6 +53,8 @@ namespace STARGAZER_custom_chart
     {
         // 기본 마디 길이(4/4 = 4비트). 채널 02(#mmm02)가 있는 마디는 LengthRatio 배율로 스케일한다.
         private const int MeasureBeats = 4;
+        // 극대 마디 배율/정지 길이 상한(4/4 마디 1000개).
+        private const double MaxMeasureLengthRatio = 1000.0;
 
         // BMS 채널을 게임의 4개 레인(16=위, 12=아래, 13=왼쪽, 11=오른쪽; HookNoteProbes.BmsInject 참고)에 매핑하기 위한 정규화.
         // 1P 7키/9키 및 2P 채널(21~29)을 1P 기본 4레인 채널(11, 12, 13, 16)로 순환 정규화한다.

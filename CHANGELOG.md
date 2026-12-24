@@ -2,6 +2,14 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.7.1] - 2026-12-24
+
+**10회차 풀코스 감사 — `#STOP` 극대값 상한 가드, 채널 09 사운드 ID 인터닝, 리플렉션 `IsLiteral` 상수 필드 제외를 보강했습니다.**
+- **BMS 파서(`BmsChart.cs`, `BmsChart.Parsing.cs`):** 채널 02의 `MaxMeasureLengthRatio`(`1000.0`)를 공유해 `#STOPxx`에도 `MaxStopUnits`(`192 * 1000 = 192000`) 상한을 두고 초과 시 경고와 함께 무시하도록 보강했습니다(`#STOP01 1e308` 등 극대 정지 구간 방지). 채널 09 정지 참조 키 조회는 채널 08·노트 줄과 동일하게 `GetOrInternSoundId`를 재사용해 불필요한 문자열 할당을 줄였습니다.
+- **업데이트 내성(`HookInvocationSupport.DualWrapper.cs`, `ReflectionSupport.TypeAndSetter.cs`, `TrackSelectorCloningSupport.cs`, `TrackSelectorReflectionSupport.cs`, `HookNoteProbes.BmsInject.Meta.cs`, `HookNoteProbes.BmsInject.Metadata.cs`):** 쓰기 가능 필드 탐색·복사·Expression 세터 전 구간에서 `!field.IsInitOnly`와 함께 `!field.IsLiteral`을 명시적으로 확인해 상수 필드가 쓰기 대상으로 선택되지 않도록 방어했습니다.
+- **감사 결과 보존(무변경):** `ToPreciseFraction` 분수 계산, `CompiledMemberHelper` 값 타입(`struct BeatInfo`) 가드(Dead End 27), `FileStampPathLogic.ToFileUri` 세그먼트 인코딩(Dead End 23), `CustomBgaSupport` 일시정지/재개 싱크·원본 `fullPath` URL·결과 화면 선 정리(Dead Ends 28~29), 기동 코루틴 첫 프레임 양보(Dead End 30), `SaveGuard` fail-closed 및 `System.Linq` 무사용 불변 규칙 모두 이상 없이 보존했습니다.
+- **테스트·검증:** `#STOP` 극대/음수/비유한 거부 테스트 및 `ToFileUri` `+`/`%20` 조합 테스트를 추가했습니다. Release 빌드(SkipDeploy) 경고 0 / 오류 0, 단위 테스트 332건 통과, `tools/bodycheck`(게임 인터롭 포함)·`scripts/check_text_hygiene.py` 통과. 실기 미확인.
+
 ## [1.7.0] - 2026-12-24
 
 **BMS 정지(`#STOPxx` + 채널 09)를 지원하고, 짧은 변박 마디의 길이가 크게 틀리던 문제를 고쳤습니다.**

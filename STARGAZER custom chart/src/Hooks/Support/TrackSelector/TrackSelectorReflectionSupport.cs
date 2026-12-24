@@ -167,7 +167,7 @@ namespace STARGAZER_custom_chart
                 var fieldMatches = new List<FieldInfo>();
                 foreach (FieldInfo field in PatchResolutionLogic.SafeGetFields(type, InstanceMemberFlags))
                 {
-                    if (field.IsInitOnly || IsCompilerBackingMember(field.Name))
+                    if (field.IsInitOnly || field.IsLiteral || IsCompilerBackingMember(field.Name))
                     {
                         continue;
                     }

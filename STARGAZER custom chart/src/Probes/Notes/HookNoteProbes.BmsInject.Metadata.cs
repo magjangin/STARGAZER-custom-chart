@@ -207,7 +207,7 @@ namespace STARGAZER_custom_chart
             for (int i = 0; i < fields.Length; i++)
             {
                 FieldInfo f = fields[i];
-                if (f.IsInitOnly || IsCompilerBackingMember(f.Name) || !memberTypePredicate(f.FieldType))
+                if (f.IsInitOnly || f.IsLiteral || IsCompilerBackingMember(f.Name) || !memberTypePredicate(f.FieldType))
                 {
                     continue;
                 }

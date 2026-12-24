@@ -196,6 +196,7 @@ namespace STARGAZER_custom_chart
                 }
 
                 // 정지 정의(#STOP01 48 / #STOP001 48). 채널 09가 참조하며 1 = 4/4 마디의 1/192이다.
+                // 채널 02의 MaxMeasureLengthRatio(1000)와 동일하게 상한을 두어 극대 값(#STOP01 1e308 등)으로 인한 비정상 정지 구간을 막는다.
                 if (line.Length > 7
                     && line.Slice(0, 5).Equals("#STOP".AsSpan(), StringComparison.OrdinalIgnoreCase)
                     && !char.IsWhiteSpace(line[5]))
@@ -208,7 +209,15 @@ namespace STARGAZER_custom_chart
                         && double.IsFinite(stopUnits)
                         && stopUnits > 0)
                     {
-                        rawStopDefinitions.Add((afterStop.Slice(0, spaceIndex).ToString(), stopUnits));
+                        const double MaxStopUnits = 192.0 * MaxMeasureLengthRatio;
+                        if (stopUnits <= MaxStopUnits)
+                        {
+                            rawStopDefinitions.Add((afterStop.Slice(0, spaceIndex).ToString(), stopUnits));
+                        }
+                        else
+                        {
+                            warnings.Add($"#STOP{afterStop.Slice(0, spaceIndex).ToString()} 값({stopUnits})이 상한({MaxStopUnits})을 넘어 무시했습니다.");
+                        }
                     }
                     continue;
                 }
@@ -304,7 +313,6 @@ namespace STARGAZER_custom_chart
                     ReadOnlySpan<char> dataSpan = line.Slice(7);
                     // 극대 배율(#00102:1e308)은 totalMeasureBeats가 Infinity가 되어 마디 중간 변속 시 노트가 첫 구간으로 뭉친다.
                     // GRC2·sxtg2-update와 동일하게 1000(4/4 마디 1000개) 이하만 허용한다.
-                    const double MaxMeasureLengthRatio = 1000.0;
                     if (double.TryParse(dataSpan.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double ratio)
                         && double.IsFinite(ratio)
                         && ratio > 0)
@@ -395,7 +403,8 @@ namespace STARGAZER_custom_chart
                             continue;
                         }
 
-                        if (!stopDefinitions.TryGetValue(NormalizeSoundId(refSpan, extended), out double units))
+                        string stopKey = GetOrInternSoundId(refSpan, extended, soundIdPool);
+                        if (!stopDefinitions.TryGetValue(stopKey, out double units))
                         {
                             undefinedStops++;
                             continue;

@@ -495,5 +495,33 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Single(chart.Measures[1].Notes);
             Assert.Contains(chart.Warnings, w => w.Contains("길이 배율"));
         }
+
+        [Fact]
+        public void TryParse_ExtremeAndInvalidStopDefinitions_AreIgnoredWithWarning()
+        {
+            string path = WriteBms("extreme_stop.bms", string.Join("\n",
+                "#BPM 120",
+                "#WAV01 a.wav",
+                "#STOP01 1e308",
+                "#STOP02 192001",
+                "#STOP03 -48",
+                "#STOP04 NaN",
+                "#STOP05 Infinity",
+                "#STOP06 48",
+                "#00009:010203040506",
+                "#00016:01",
+                "#00116:01"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Contains(chart!.Warnings, w => w.Contains("#STOP01") && w.Contains("상한"));
+            Assert.Contains(chart.Warnings, w => w.Contains("#STOP02") && w.Contains("상한"));
+            Assert.Contains(chart.Warnings, w => w.Contains("채널 09") && w.Contains("5개"));
+            Assert.Equal(2, chart.Measures.Sum(m => m.Notes.Count));
+            // 06 정지(48/192 = 0.25마디 = 500ms)만 정상 적용되고 앞의 극대/음수/비유한 정지는 무시된다.
+            double[] times = NoteTimes(chart);
+            Assert.Equal(new[] { 0.0, 2500.0 }, times);
+        }
     }
 }
