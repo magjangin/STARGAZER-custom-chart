@@ -31,6 +31,7 @@
 - **로그 확인**:
   - `H:\steam\steamapps\common\Sixtar Gate STARGAZER\MelonLoader\Latest.log`
   - 게임 업데이트 후 첫 확인 순서: `[Health][CRITICAL]`/`[HookPatch][table]`(Error) → `[HookPatch][attr] target not found` → `[HookPatch][resolve]`(대체 해석 발생) → `[DualWrapper]` → `[FocusedTrackViewerProbe]` → `[Health]`.
+  - 실기 자동 점검: `python tools/playtest/run.py` — `Driver.cs`(배포하지 않는 자동 진행 모드)가 타이틀 → 곡 선택 → 자동 연주 → 결과 화면을 게임 함수로 넘기고, `run.py`가 노트 시각을 따로 계산한 값과 비교한다(2026-12-24, v1.7.0: 183개 오차 0.013ms 이내).
   - 실기 스모크 테스트(에이전트용): 게임 exe를 직접 실행 → `Latest.log`에 `Registered mono type MelonLoader.Support`가 찍힌 뒤 몇 초 기다려 `[Health]` 요약을 읽고 프로세스 종료. 골드버그라 Steam 클라이언트를 거치지 않는다.
     - 창 없이 부팅만 확인하려면 `-batchmode -nographics --melonloader.hideconsole`로 띄운다(2026-12-22 확인: 훅·`[Health]`·프리로드까지 그대로 진행됨). 소리는 나므로 볼륨 믹서에서 그 프로세스를 음소거할 것.
     - ⚠️ `Latest.log`는 실행마다 같은 이름으로 덮어써지고 Windows 파일 터널링 때문에 `CreationTime`도 이전 값이 유지된다. 실행 직후 폴링하면 **지난 실행의 로그**에서 `Registered mono type`을 찾아 너무 일찍 종료할 수 있다(2026-11-26 실측). 실행 전에 `Latest.log`를 지우거나 이름을 바꾸고, 새 파일에 `[Health] 훅 상태 요약`이 나올 때까지 기다릴 것. `MelonLoader\Logs\`에 실행별 사본도 남는다.
