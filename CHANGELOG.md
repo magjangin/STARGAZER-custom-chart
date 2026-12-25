@@ -4,6 +4,8 @@
 
 ## [1.7.1] - 2026-12-24
 
+> **게임에서 확인 (2026-12-25):** `tools/playtest`로 시험 곡(연음·변박·변속·정지)을 자동 연주해 노트 183개의 시각이 모두 맞음(최대 오차 0.013ms). 손으로 친 판정은 확인하지 않음.
+
 **10회차 풀코스 감사 — `#STOP` 극대값 상한 가드, 채널 09 사운드 ID 인터닝, 리플렉션 `IsLiteral` 상수 필드 제외를 보강했습니다.**
 - **BMS 파서(`BmsChart.cs`, `BmsChart.Parsing.cs`):** 채널 02의 `MaxMeasureLengthRatio`(`1000.0`)를 공유해 `#STOPxx`에도 `MaxStopUnits`(`192 * 1000 = 192000`) 상한을 두고 초과 시 경고와 함께 무시하도록 보강했습니다(`#STOP01 1e308` 등 극대 정지 구간 방지). 채널 09 정지 참조 키 조회는 채널 08·노트 줄과 동일하게 `GetOrInternSoundId`를 재사용해 불필요한 문자열 할당을 줄였습니다.
 - **업데이트 내성(`HookInvocationSupport.DualWrapper.cs`, `ReflectionSupport.TypeAndSetter.cs`, `TrackSelectorCloningSupport.cs`, `TrackSelectorReflectionSupport.cs`, `HookNoteProbes.BmsInject.Meta.cs`, `HookNoteProbes.BmsInject.Metadata.cs`):** 쓰기 가능 필드 탐색·복사·Expression 세터 전 구간에서 `!field.IsInitOnly`와 함께 `!field.IsLiteral`을 명시적으로 확인해 상수 필드가 쓰기 대상으로 선택되지 않도록 방어했습니다.
