@@ -547,7 +547,7 @@ namespace STARGAZER_custom_chart
             for (int i = 0; i < sortedFiles.Length; i++)
             {
                 string f = sortedFiles[i];
-                if (!IsImageExtension(Path.GetExtension(f)))
+                if (!IsImageExtension(Path.GetExtension(f)) || !IsNonEmptyFile(f))
                 {
                     continue;
                 }

@@ -300,6 +300,19 @@ namespace STARGAZER_custom_chart
                         return;
                     }
 
+                    float rawStartTime = musicSource.time;
+                    double startTime = double.IsFinite(rawStartTime) ? Math.Max(0.0, rawStartTime) : 0.0;
+                    if (BgaSyncLogic.IsPastVideoEnd(startTime, videoPlayer.length))
+                    {
+                        // 준비 지연 또는 짧은 BGA로 음원이 이미 영상 끝을 지난 경우 Play()가 0초부터 재생되지 않게 건너뛴다.
+                        _customBgaMusicSource = musicSource;
+                        _customBgaStarted = true;
+                        _customBgaNextDriftCheckTime = nowUnscaled + 1.0f;
+                        _customBgaNextResyncTime = nowUnscaled + 1.5f;
+                        MelonLogger.Msg($"[CustomBga] 음원 위치({startTime:F3}s)가 이미 영상 끝({videoPlayer.length:F2}s)을 지나 BGA 재생을 건너뜁니다.");
+                        return;
+                    }
+
                     if (_customBgaBgImage != null && _customBgaBgImage.Pointer != IntPtr.Zero)
                     {
                         _customBgaBgImage.enabled = true;
@@ -309,7 +322,6 @@ namespace STARGAZER_custom_chart
                         _customBgaFgImage.enabled = true;
                     }
 
-                    double startTime = Math.Max(0.0, musicSource.time);
                     if (startTime > 0.01 && videoPlayer.length > 0.1 && startTime < videoPlayer.length - 0.1)
                     {
                         videoPlayer.time = startTime;
@@ -358,7 +370,8 @@ namespace STARGAZER_custom_chart
                 {
                     if (musicAlive && activeMusicSource is not null && activeMusicSource.isPlaying)
                     {
-                        double resumeTime = Math.Max(0.0, activeMusicSource.time);
+                        float rawResumeTime = activeMusicSource.time;
+                        double resumeTime = double.IsFinite(rawResumeTime) ? Math.Max(0.0, rawResumeTime) : 0.0;
                         if (BgaSyncLogic.IsPastVideoEnd(resumeTime, videoPlayer.length))
                         {
                             // 영상이 음악보다 먼저 끝난 뒤의 일시정지 해제: 마지막 화면을 그대로 둔다.

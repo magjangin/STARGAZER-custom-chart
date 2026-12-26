@@ -2,6 +2,16 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.8.2] - 2026-12-26
+
+**10회차 심층 풀코스 — 극대 BPM 상한 가드·폴백 0바이트 자켓 제외·BGA 시작/재개 경계값 가드·오토플레이 필드 폴백 보호·SaveGuard 설정 캡처 안전성을 보강했습니다.**
+- **BMS 극대 BPM 차단(`BmsChart.Parsing.cs`):** `IsValidBpm` 헬퍼로 `#BPM` / `#BPMxx` / 채널 08 참조 BPM을 일원 검증하고 상한(`MaxValidBpm = 1e12`) 및 `beatMs > 0` 조건을 추가해, `1e308` 같은 극대 BPM이 `60000.0 / bpm` 언더플로(0 수렴) 및 float 변환 오버플로를 일으키는 위험을 차단했습니다.
+- **0바이트 폴백 자켓 제외(`CustomAlbum.cs`):** `FindJacket`의 폴백 이미지 스캔에도 `IsNonEmptyFile`을 적용해, 이름 후보와 `info.txt bga=` 처리와 동일하게 빈 이미지 파일을 건너뛰고 정상 이미지를 선택하도록 일관화했습니다.
+- **BGA 최초 재생·재개 경계값 가드(`CustomBgaSupport.cs`):** 최초 재생 시작 시 `musicSource.time`에 `double.IsFinite` 가드와 `BgaSyncLogic.IsPastVideoEnd` 검사를 추가해, 짧은 BGA나 준비 지연으로 음원이 이미 영상 끝을 지난 경우 `Play()`가 0초부터 틀린 싱크로 재생되지 않도록 보강했습니다. 일시정지 해제 경로의 `resumeTime`에도 `double.IsFinite` 가드를 추가했습니다.
+- **업데이트 내성 필드 폴백 보호(`HookInvocationSupport.cs`):** `TryEnablePlayerBaseAutoPlay`의 필드 폴백에도 `!candidate.IsInitOnly && !candidate.IsLiteral` 조건을 추가해 읽기전용/상수 필드가 쓰기 대상으로 선택되지 않도록 `v1.7.1` 가드와 일관화했습니다.
+- **SaveGuard 설정 캡처 안전성(`TrackRecordSaveGuardPatch.cs`):** `Prefix` 진입부에서 `AllPerfect` / `AllPerfectCustomOnly` / `AutoPlay`를 지역 변수에 한 번만 읽어 `try`와 `catch`에서 공유해 중복 읽기를 줄이고 `catch` 내 설정 재조회 예외로 인한 fail-open 위험을 차단했습니다.
+- **테스트·검증:** `TryParse_ExtremeHugeBpm_IsIgnored`, `TryLoad_SkipsZeroByteFallbackJacketImage` 회귀 테스트 2건 추가(총 339건 통과). Release 빌드(SkipDeploy)·`tools/bodycheck`(인터롭 포함)·텍스트 위생 검사 통과. 실기 미확인.
+
 ## [1.8.1] - 2026-12-26
 
 **10회차 심층 풀코스 — 정지 세그먼트 끝 경계값 가드·0바이트 명시 BGA 필터·지문 원자적 쓰기·`OnUpdate`/생성자 조회 예외 격리를 보강했습니다.**

@@ -52,6 +52,21 @@ namespace STARGAZER_custom_chart
 
         private static bool IsAsciiDigit(char c) => (uint)(c - '0') <= 9u;
 
+        // 극대 BPM(1e308 등)은 double 나눗셈 60000.0 / bpm이 0에 수렴해 노트가 t=0에 뭉치고 float 변환 시 Infinity가 된다.
+        // 순간 변속 기믹을 허용할 만큼 넉넉한 상한(1e12)을 둔다.
+        private const double MaxValidBpm = 1e12;
+
+        private static bool IsValidBpm(double bpm)
+        {
+            if (!double.IsFinite(bpm) || bpm <= 0 || bpm > MaxValidBpm)
+            {
+                return false;
+            }
+
+            double beatMs = 60000.0 / bpm;
+            return double.IsFinite(beatMs) && beatMs > 0;
+        }
+
         private static bool TryReadHeaderValue(ReadOnlySpan<char> line, string key, out string? value)
         {
             value = null;
@@ -159,9 +174,7 @@ namespace STARGAZER_custom_chart
                     {
                         ReadOnlySpan<char> valueSpan = line.Slice(4).Trim();
                         if (double.TryParse(valueSpan, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedBpm)
-                            && double.IsFinite(parsedBpm)
-                            && parsedBpm > 0
-                            && double.IsFinite(60000.0 / parsedBpm))
+                            && IsValidBpm(parsedBpm))
                         {
                             bpm = parsedBpm;
                         }
@@ -177,9 +190,7 @@ namespace STARGAZER_custom_chart
                         {
                             ReadOnlySpan<char> bpmValSpan = afterBpm.Slice(spaceIndex + 1).Trim();
                             if (double.TryParse(bpmValSpan, NumberStyles.Float, CultureInfo.InvariantCulture, out double indexedBpm)
-                                && double.IsFinite(indexedBpm)
-                                && indexedBpm > 0
-                                && double.IsFinite(60000.0 / indexedBpm))
+                                && IsValidBpm(indexedBpm))
                             {
                                 rawBpmDefinitions.Add((bpmIdSpan.ToString(), indexedBpm));
                             }
@@ -378,7 +389,7 @@ namespace STARGAZER_custom_chart
                                 continue;
                             }
                             string refKey = GetOrInternSoundId(refSpan, extended, soundIdPool);
-                            if (bpmDefinitions.TryGetValue(refKey, out double refBpm) && double.IsFinite(refBpm) && refBpm > 0)
+                            if (bpmDefinitions.TryGetValue(refKey, out double refBpm) && IsValidBpm(refBpm))
                             {
                                 if (!measureBpmChanges.TryGetValue(measureIndex, out var bpmList))
                                 {

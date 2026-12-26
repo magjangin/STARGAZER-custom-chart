@@ -560,5 +560,22 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(0.0, segments[0].StopUnits);
             Assert.Equal(48.0, segments[1].StopUnits);
         }
+
+        [Fact]
+        public void TryParse_ExtremeHugeBpm_IsIgnored()
+        {
+            string path = WriteBms("huge_bpm.bms", string.Join("\n",
+                "#BPM 1e308",
+                "#BPM01 1e308",
+                "#WAV01 a.wav",
+                "#00008:01",
+                "#00016:01"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Equal(120.0, chart!.Bpm);
+            Assert.Equal(120.0, chart.Measures[0].Bpm);
+        }
     }
 }

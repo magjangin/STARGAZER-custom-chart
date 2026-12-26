@@ -36,8 +36,14 @@ namespace STARGAZER_custom_chart
                 CustomAlbum? activeAlbum = CurrentPlayAlbum;
                 bool isCustomPlayActive = IsCustomChartPlayActive;
                 string activeAlbumName = activeAlbum?.Name ?? "<unknown>";
+                bool allPerfectEnabled = false;
+                bool allPerfectCustomOnly = true;
+                bool autoPlayEnabled = false;
                 try
                 {
+                    allPerfectEnabled = CustomConfig.AllPerfect;
+                    allPerfectCustomOnly = CustomConfig.AllPerfectCustomOnly;
+                    autoPlayEnabled = CustomConfig.AutoPlay;
                     object? result = UnwrapAliveIl2Cpp(__args is { Length: > 0 } ? __args[0] : null);
                     object? playData = UnwrapAliveIl2Cpp(result is null
                         ? null
@@ -54,9 +60,9 @@ namespace STARGAZER_custom_chart
                         hasPlayTrack: playTrack is not null,
                         isCustomTrack: album is not null,
                         isCustomPlayActive: isCustomPlayActive,
-                        allPerfectEnabled: CustomConfig.AllPerfect,
-                        allPerfectCustomOnly: CustomConfig.AllPerfectCustomOnly,
-                        autoPlayEnabled: CustomConfig.AutoPlay);
+                        allPerfectEnabled: allPerfectEnabled,
+                        allPerfectCustomOnly: allPerfectCustomOnly,
+                        autoPlayEnabled: autoPlayEnabled);
 
                     switch (decision)
                     {
@@ -95,9 +101,9 @@ namespace STARGAZER_custom_chart
                         hasPlayTrack: false,
                         isCustomTrack: false,
                         isCustomPlayActive: isCustomPlayActive,
-                        allPerfectEnabled: CustomConfig.AllPerfect,
-                        allPerfectCustomOnly: CustomConfig.AllPerfectCustomOnly,
-                        autoPlayEnabled: CustomConfig.AutoPlay);
+                        allPerfectEnabled: allPerfectEnabled,
+                        allPerfectCustomOnly: allPerfectCustomOnly,
+                        autoPlayEnabled: autoPlayEnabled);
 
                     if (fallbackDecision != SaveGuardDecision.Allow)
                     {

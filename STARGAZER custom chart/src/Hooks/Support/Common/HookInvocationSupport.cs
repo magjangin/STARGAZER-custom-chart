@@ -250,7 +250,7 @@ namespace STARGAZER_custom_chart
                         FieldInfo? candidate = ResolveFieldWithHierarchy(type, "IsAutoPlay")
                             ?? ResolveFieldWithHierarchy(type, "isAutoPlay")
                             ?? ResolveFieldWithHierarchy(type, "autoPlay");
-                        if (candidate is not null && candidate.FieldType == typeof(bool))
+                        if (candidate is not null && candidate.FieldType == typeof(bool) && !candidate.IsInitOnly && !candidate.IsLiteral)
                         {
                             field = candidate;
                         }
