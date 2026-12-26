@@ -257,5 +257,19 @@ namespace STARGAZER_custom_chart.Tests
             Assert.EndsWith("music.mp3", album!.MusicPath);
             Assert.EndsWith("cover.jpg", album.JacketPath);
         }
+
+        [Fact]
+        public void TryLoad_SkipsZeroByteInfoBga_AndFallsBackToNonEmptyCandidate()
+        {
+            File.WriteAllBytes(Path.Combine(_tempDir, "empty.mp4"), Array.Empty<byte>());
+            File.WriteAllText(Path.Combine(_tempDir, "bga.mp4"), "valid-mp4");
+            File.WriteAllText(Path.Combine(_tempDir, "info.txt"), "title = Test\nbga = empty.mp4\n");
+            File.WriteAllText(Path.Combine(_tempDir, "chart.bms"), "#BPM 120");
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.EndsWith("bga.mp4", album!.BgaPath);
+        }
     }
 }

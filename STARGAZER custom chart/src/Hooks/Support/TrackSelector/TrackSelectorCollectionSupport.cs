@@ -207,7 +207,14 @@ namespace STARGAZER_custom_chart
                 {
                 }
 
-                ConstructorInfo? intPtrCtor = key.Target.GetConstructor(new[] { typeof(IntPtr) });
+                ConstructorInfo? intPtrCtor = null;
+                try
+                {
+                    intPtrCtor = key.Target.GetConstructor(new[] { typeof(IntPtr) });
+                }
+                catch
+                {
+                }
                 return (false, closedTryCast, intPtrCtor);
             });
 

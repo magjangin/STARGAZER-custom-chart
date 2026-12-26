@@ -53,7 +53,7 @@ namespace STARGAZER_custom_chart
         {
             return BeatInfoMetaCache.GetOrAdd(beatInfoType, type =>
             {
-                ConstructorInfo? defaultCtor = type.GetConstructor(InstanceMemberFlags, null, Type.EmptyTypes, null);
+                ConstructorInfo? defaultCtor = SafeGetDefaultConstructor(type);
                 FieldInfo? splitField = ResolveFieldWithHierarchy(type, "BeatSplit") ?? ResolveFieldWithHierarchy(type, "beatSplit");
                 PropertyInfo? splitProp = ResolveWritableProperty(type, "BeatSplit") ?? ResolveWritableProperty(type, "beatSplit");
                 FieldInfo? indexField = ResolveFieldWithHierarchy(type, "BeatIndex") ?? ResolveFieldWithHierarchy(type, "beatIndex");
@@ -231,11 +231,23 @@ namespace STARGAZER_custom_chart
             }
         }
 
+        private static ConstructorInfo? SafeGetDefaultConstructor(Type type)
+        {
+            try
+            {
+                return type.GetConstructor(InstanceMemberFlags, null, Type.EmptyTypes, null);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         private static NotePropertyInjectorMetadata GetOrBuildNotePropertyMeta(Type propType)
         {
             return NotePropertyMetaCache.GetOrAdd(propType, type =>
             {
-                ConstructorInfo? defaultCtor = type.GetConstructor(InstanceMemberFlags, null, Type.EmptyTypes, null);
+                ConstructorInfo? defaultCtor = SafeGetDefaultConstructor(type);
                 PropertyInfo? exprProp = ResolveWritableProperty(type, "expressionHolder")
                     ?? ResolveWritableProperty(type, "ExpressionHolder");
                 FieldInfo? exprField = exprProp is null

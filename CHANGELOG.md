@@ -2,6 +2,15 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.8.1] - 2026-12-26
+
+**10회차 심층 풀코스 — 정지 세그먼트 끝 경계값 가드·0바이트 명시 BGA 필터·지문 원자적 쓰기·`OnUpdate`/생성자 조회 예외 격리를 보강했습니다.**
+- **BMS 정지 세그먼트 경계값(`BmsChart.PostProcess.cs`):** `InsertStopSegments`에서 정지 위치(`pos`)가 구간 끝(`end`)과 `1e-9` 이내일 때 길이 0(또는 극소) 뒷 세그먼트를 무조건 삽입하지 않도록 `end > pos + 1e-9` 가드를 추가해, `ToPreciseFraction`이 존재하지 않는 `1/192` 마디를 만드는 회귀 위험을 차단했습니다.
+- **0바이트 명시 BGA 파일 무시(`CustomAlbum.cs`):** `ResolveBgaPath`에서 `info.txt`의 `bga=` 상대 경로가 가리키는 파일도 `IsNonEmptyFile`로 검사해, 후보 파일 탐색과 동일하게 빈 영상 파일을 건너뛰고 유효한 후보로 폴백하도록 일관화했습니다.
+- **원자적 지문 쓰기 & 프레임 훅 격리(`HookHealth.cs`, `ModEntry.cs`):** `CheckBinaryFingerprint`가 `.game-fingerprint`를 `.tmp`에 쓴 뒤 `File.Move(..., overwrite: true)`로 원자적 교체하고 실패 시 `.tmp`를 정리하도록 보강했습니다. `OnUpdate`에서 `CacheNoteMotionFrame()` 예외가 같은 프레임의 `UpdateCustomBga()`까지 건너뛰지 않도록 `try/catch`로 격리했습니다.
+- **업데이트 내성 리플렉션 격리(`TrackSelectorCollectionSupport.cs`, `HookNoteProbes.BmsInject.Metadata.cs`):** `CastToType`의 `IntPtr` 생성자 조회와 `GetOrBuildBeatInfoMeta`/`GetOrBuildNotePropertyMeta`의 기본 생성자 조회(`SafeGetDefaultConstructor`)를 `try/catch`로 감싸 깨진 인터롭 타입 예외가 캐시 등록·폴백 경로를 중단시키지 않도록 방어했습니다.
+- **테스트·검증:** `InsertStopSegments_NearEndOfSegment_DoesNotEmitZeroLengthTail`, `TryLoad_SkipsZeroByteInfoBga_AndFallsBackToNonEmptyCandidate` 회귀 테스트 2건 추가. Release 빌드(SkipDeploy)·단위 테스트·`tools/bodycheck`(인터롭 포함)·텍스트 위생 검사 통과. 실기 미확인.
+
 ## [1.8.0] - 2026-12-26
 
 **마이크로 인터랙션·진단 피드백·극단값 방어를 보강했습니다(10회차 풀코스).**

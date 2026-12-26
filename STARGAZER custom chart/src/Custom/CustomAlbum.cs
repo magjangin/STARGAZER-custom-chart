@@ -208,7 +208,7 @@ namespace STARGAZER_custom_chart
                     {
                         string combined = Path.GetFullPath(Path.Combine(directoryPath, candidate));
                         string dirPrefix = Path.TrimEndingDirectorySeparator(directoryPath) + Path.DirectorySeparatorChar;
-                        if (combined.StartsWith(dirPrefix, StringComparison.OrdinalIgnoreCase) && File.Exists(combined))
+                        if (combined.StartsWith(dirPrefix, StringComparison.OrdinalIgnoreCase) && IsNonEmptyFile(combined))
                         {
                             return combined;
                         }

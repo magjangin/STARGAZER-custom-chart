@@ -540,5 +540,25 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(120.0, chart!.Bpm);
             Assert.Equal(120.0, chart.Measures[0].Bpm);
         }
+
+        [Fact]
+        public void InsertStopSegments_NearEndOfSegment_DoesNotEmitZeroLengthTail()
+        {
+            var segments = new List<(double StartFrac, double EndFrac, double Bpm, double StopUnits)>
+            {
+                (0.0, 1.0, 120.0, 0.0),
+            };
+            var stops = new List<(double BeatPosition, int Order, double Units)>
+            {
+                (1.0 - 1e-10, 0, 48.0),
+            };
+
+            BmsChart.InsertStopSegments(segments, stops);
+
+            Assert.Equal(2, segments.Count);
+            Assert.Equal(0.0, segments[0].StartFrac);
+            Assert.Equal(0.0, segments[0].StopUnits);
+            Assert.Equal(48.0, segments[1].StopUnits);
+        }
     }
 }

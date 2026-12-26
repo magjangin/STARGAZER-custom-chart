@@ -68,7 +68,14 @@ namespace STARGAZER_custom_chart
         // 연출이 꺼져 있으면 아무것도 하지 않는다.
         public override void OnUpdate()
         {
-            CacheNoteMotionFrame();
+            try
+            {
+                CacheNoteMotionFrame();
+            }
+            catch (Exception ex)
+            {
+                WarnNoteMotionOnce("frame", ex);
+            }
             UpdateCustomBga();
         }
 

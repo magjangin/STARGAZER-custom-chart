@@ -436,7 +436,7 @@ namespace STARGAZER_custom_chart
         }
 
         // 정지(채널 09)를 구간 목록에 끼워 넣는다. 같은 자리의 변속은 이미 구간에 반영돼 있으므로 정지 길이는 바뀐 BPM으로 잰다.
-        private static void InsertStopSegments(
+        internal static void InsertStopSegments(
             List<(double StartFrac, double EndFrac, double Bpm, double StopUnits)> segments,
             List<(double BeatPosition, int Order, double Units)> stops)
         {
@@ -468,7 +468,10 @@ namespace STARGAZER_custom_chart
                         segments.Insert(s++, (start, pos, bpm, 0.0));
                     }
                     segments.Insert(s++, (pos, pos, bpm, stops[k].Units));
-                    segments.Insert(s, (pos, end, bpm, 0.0));
+                    if (end > pos + 1e-9)
+                    {
+                        segments.Insert(s, (pos, end, bpm, 0.0));
+                    }
                     break;
                 }
             }
