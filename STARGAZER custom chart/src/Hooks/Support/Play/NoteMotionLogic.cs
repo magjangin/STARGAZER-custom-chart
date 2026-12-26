@@ -9,6 +9,7 @@ namespace STARGAZER_custom_chart
         internal const float MaxElapsedSeconds = 0.25f;
         internal const float MinMeasuredSpeedPxPerSec = 1f;
         internal const float MaxMeasuredSpeedPxPerSec = 50000f;
+        internal const float MaxChaosOffsetPx = 100000f;
         internal const float VelocityFollowRate = 0.25f;
 
         internal static bool TryComputeVelocitySample(
@@ -54,7 +55,18 @@ namespace STARGAZER_custom_chart
 
         internal static float SmoothVelocity(float current, float sample)
         {
-            return current + ((sample - current) * VelocityFollowRate);
+            if (!float.IsFinite(sample))
+            {
+                return float.IsFinite(current) ? current : 0f;
+            }
+
+            if (!float.IsFinite(current))
+            {
+                return sample;
+            }
+
+            float smoothed = current + ((sample - current) * VelocityFollowRate);
+            return float.IsFinite(smoothed) ? smoothed : sample;
         }
 
         internal static bool ShouldSwayOnX(float velocityX, float velocityY)
@@ -78,7 +90,18 @@ namespace STARGAZER_custom_chart
             }
 
             float scale = deltatime * (chaosFactor - 1f);
-            return (velocityX * scale, velocityY * scale);
+            float ox = velocityX * scale;
+            float oy = velocityY * scale;
+            if (!float.IsFinite(scale) || !float.IsFinite(ox) || !float.IsFinite(oy))
+            {
+                return (0f, 0f);
+            }
+
+            if (ox > MaxChaosOffsetPx) ox = MaxChaosOffsetPx;
+            else if (ox < -MaxChaosOffsetPx) ox = -MaxChaosOffsetPx;
+            if (oy > MaxChaosOffsetPx) oy = MaxChaosOffsetPx;
+            else if (oy < -MaxChaosOffsetPx) oy = -MaxChaosOffsetPx;
+            return (ox, oy);
         }
 
         internal static float ComputeSwayOffset(

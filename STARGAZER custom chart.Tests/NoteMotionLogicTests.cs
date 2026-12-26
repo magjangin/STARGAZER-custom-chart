@@ -77,5 +77,24 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(0f, NoteMotionLogic.ComputeSwayOffset(0.25f, float.NaN, 0f, 20f, true, 0.4f, 0.5f));
             Assert.Equal(0f, NoteMotionLogic.ComputeSwayOffset(0.25f, 1f, float.PositiveInfinity, 20f, true, 0.4f, 0.5f));
         }
+
+        [Fact]
+        public void ComputeChaosOffset_GuardsOverflowAndClampsExtremeDeltatime()
+        {
+            Assert.Equal((0f, 0f), NoteMotionLogic.ComputeChaosOffset(50000f, 50000f, 1e36f, 2f));
+
+            (float ox, float oy) = NoteMotionLogic.ComputeChaosOffset(50000f, -50000f, 100f, 2f);
+            Assert.Equal(NoteMotionLogic.MaxChaosOffsetPx, ox);
+            Assert.Equal(-NoteMotionLogic.MaxChaosOffsetPx, oy);
+        }
+
+        [Fact]
+        public void SmoothVelocity_IgnoresNonFiniteSamples()
+        {
+            Assert.Equal(100f, NoteMotionLogic.SmoothVelocity(100f, float.NaN));
+            Assert.Equal(100f, NoteMotionLogic.SmoothVelocity(100f, float.PositiveInfinity));
+            Assert.Equal(0f, NoteMotionLogic.SmoothVelocity(float.NaN, float.NaN));
+            Assert.Equal(50f, NoteMotionLogic.SmoothVelocity(float.NaN, 50f));
+        }
     }
 }

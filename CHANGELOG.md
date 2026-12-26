@@ -2,6 +2,15 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.8.0] - 2026-12-26
+
+**마이크로 인터랙션·진단 피드백·극단값 방어를 보강했습니다(10회차 풀코스).**
+- **커브/난이도 표시 전환 일관성(`LevelSelectorDisplaySupport.cs`):** `FocusedTrackViewer`에서 공식 곡이나 레벨 정보가 없는 커스텀 곡으로 전환할 때 동일 프레임 디바운스 키(`_lastFocusedTrackPtr`, `_lastFocusedViewerFrame`)를 초기화해, 같은 프레임 안에서 커스텀 → 공식 → 커스텀 재방문 시 난이도 표시 덮어쓰기가 생략되지 않도록 수정했습니다.
+- **BGA 준비 지연 진단 피드백 & 드리프트 가드(`CustomBgaSupport.cs`):** `VideoPlayer.Prepare`가 15초 이상 완료되지 않으면 코덱/파일 손상 확인 안내 경고를 1회 남기도록 보강했습니다. 드리프트 보정 경로도 `double.IsFinite` 가드 및 `BgaSyncLogic.IsPastVideoEnd` 재사용으로 일관화했습니다.
+- **노트 모션 극단값 가드(`NoteMotionLogic.cs`):** `ComputeChaosOffset`에 곱셈 오버플로(`Infinity`/`NaN`) 방지와 최대 오프셋 상한(`MaxChaosOffsetPx = 100000f`) 클램프를 추가하고, `SmoothVelocity`가 비유한(`NaN`/`Infinity`) 샘플·상태를 전파하지 않도록 방어했습니다.
+- **BMS 극단 저속 BPM 방어(`BmsChart.Parsing.cs`):** `#BPM` / `#BPMxx`에 `double.IsFinite(60000.0 / bpm)` 검사를 추가해 `1e-308` 같은 극소 값이 `60000.0 / bpm`에서 `Infinity`로 넘치지 않도록 차단했습니다.
+- **테스트·검증:** `NoteMotionLogicTests` 2건, `BmsChartTests.EdgeCases` 1건 추가(총 335건 통과). Release 빌드(`-p:SkipDeploy=true`) 경고 0 / 오류 0, `tools/bodycheck`(게임 인터롭 포함)·`scripts/check_text_hygiene.py` 통과. 실기 미확인.
+
 ## [1.7.1] - 2026-12-24
 
 > **게임에서 확인 (2026-12-25):** `tools/playtest`로 시험 곡(연음·변박·변속·정지)을 자동 연주해 노트 183개의 시각이 모두 맞음(최대 오차 0.013ms). 손으로 친 판정은 확인하지 않음.

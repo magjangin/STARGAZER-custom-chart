@@ -160,7 +160,8 @@ namespace STARGAZER_custom_chart
                         ReadOnlySpan<char> valueSpan = line.Slice(4).Trim();
                         if (double.TryParse(valueSpan, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedBpm)
                             && double.IsFinite(parsedBpm)
-                            && parsedBpm > 0)
+                            && parsedBpm > 0
+                            && double.IsFinite(60000.0 / parsedBpm))
                         {
                             bpm = parsedBpm;
                         }
@@ -177,7 +178,8 @@ namespace STARGAZER_custom_chart
                             ReadOnlySpan<char> bpmValSpan = afterBpm.Slice(spaceIndex + 1).Trim();
                             if (double.TryParse(bpmValSpan, NumberStyles.Float, CultureInfo.InvariantCulture, out double indexedBpm)
                                 && double.IsFinite(indexedBpm)
-                                && indexedBpm > 0)
+                                && indexedBpm > 0
+                                && double.IsFinite(60000.0 / indexedBpm))
                             {
                                 rawBpmDefinitions.Add((bpmIdSpan.ToString(), indexedBpm));
                             }

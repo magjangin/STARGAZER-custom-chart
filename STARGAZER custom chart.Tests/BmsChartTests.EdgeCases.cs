@@ -523,5 +523,22 @@ namespace STARGAZER_custom_chart.Tests
             double[] times = NoteTimes(chart);
             Assert.Equal(new[] { 0.0, 2500.0 }, times);
         }
+
+        [Fact]
+        public void TryParse_SubnormalOverflowBpm_IsIgnored()
+        {
+            string path = WriteBms("subnormal_bpm.bms", string.Join("\n",
+                "#BPM 1e-308",
+                "#BPM01 1e-308",
+                "#WAV01 a.wav",
+                "#00008:01",
+                "#00016:01"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Equal(120.0, chart!.Bpm);
+            Assert.Equal(120.0, chart.Measures[0].Bpm);
+        }
     }
 }

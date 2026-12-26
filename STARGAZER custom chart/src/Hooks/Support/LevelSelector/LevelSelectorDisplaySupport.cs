@@ -190,6 +190,10 @@ namespace STARGAZER_custom_chart
                 CustomTrackInfo? info = album?.Info;
                 if (info is null || info.Levels.Count == 0)
                 {
+                    // 공식 곡이나 레벨 정보 없는 커스텀 곡으로 전환했을 때 동일 프레임 내
+                    // 커스텀 → 공식 → 커스텀 재방문 시 캐시된 디바운스로 덮어쓰기가 생략되지 않게 무효화한다.
+                    _lastFocusedTrackPtr = IntPtr.Zero;
+                    _lastFocusedViewerFrame = -1;
                     return;
                 }
 

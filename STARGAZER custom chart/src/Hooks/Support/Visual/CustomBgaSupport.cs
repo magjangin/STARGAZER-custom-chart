@@ -22,7 +22,9 @@ namespace STARGAZER_custom_chart
         private static bool _customBgaPrepared;
         private static bool _customBgaStarted;
         private static bool _customBgaPausedByTimeScale;
+        private static bool _customBgaPrepareTimeoutWarned;
         private static bool _customBgaSourceTimeoutWarned;
+        private static float _customBgaPrepareStartedAtUnscaled;
         private static float _customBgaPreparedAtUnscaled;
         private static float _customBgaNextSourceSearchTime;
         private static float _customBgaNextDriftCheckTime;
@@ -173,7 +175,9 @@ namespace STARGAZER_custom_chart
                 _customBgaPrepared = false;
                 _customBgaStarted = false;
                 _customBgaPausedByTimeScale = false;
+                _customBgaPrepareTimeoutWarned = false;
                 _customBgaSourceTimeoutWarned = false;
+                _customBgaPrepareStartedAtUnscaled = Time.unscaledTime;
                 _customBgaPreparedAtUnscaled = 0f;
                 _customBgaNextSourceSearchTime = 0f;
                 _customBgaNextDriftCheckTime = 0f;
@@ -243,6 +247,13 @@ namespace STARGAZER_custom_chart
                 {
                     if (!videoPlayer.isPrepared)
                     {
+                        if (!_customBgaPrepareTimeoutWarned
+                            && _customBgaPrepareStartedAtUnscaled > 0f
+                            && (Time.unscaledTime - _customBgaPrepareStartedAtUnscaled) >= 15f)
+                        {
+                            _customBgaPrepareTimeoutWarned = true;
+                            MelonLogger.Warning("[CustomBga] 영상 준비(VideoPlayer.Prepare)가 15초 넘게 완료되지 않았습니다. 코덱 또는 파일 손상을 확인하세요.");
+                        }
                         return;
                     }
 
@@ -374,7 +385,11 @@ namespace STARGAZER_custom_chart
                         double musicTime = activeMusicSource.time;
                         double videoTime = videoPlayer.time;
                         double drift = videoTime - musicTime;
-                        if (Math.Abs(drift) > 0.25 && Time.unscaledTime >= _customBgaNextResyncTime && musicTime < videoPlayer.length - 0.1)
+                        if (double.IsFinite(musicTime)
+                            && double.IsFinite(videoTime)
+                            && Math.Abs(drift) > 0.25
+                            && Time.unscaledTime >= _customBgaNextResyncTime
+                            && !BgaSyncLogic.IsPastVideoEnd(musicTime, videoPlayer.length))
                         {
                             videoPlayer.time = Math.Max(0.0, musicTime);
                             _customBgaNextResyncTime = Time.unscaledTime + 1.5f;
@@ -396,7 +411,9 @@ namespace STARGAZER_custom_chart
             _customBgaPrepared = false;
             _customBgaStarted = false;
             _customBgaPausedByTimeScale = false;
+            _customBgaPrepareTimeoutWarned = false;
             _customBgaSourceTimeoutWarned = false;
+            _customBgaPrepareStartedAtUnscaled = 0f;
             _customBgaPreparedAtUnscaled = 0f;
             _customBgaNextSourceSearchTime = 0f;
             _customBgaNextDriftCheckTime = 0f;
