@@ -342,20 +342,9 @@ namespace STARGAZER_custom_chart
             return values.TryGetValue(key, out string? text) ? ParseInt(text, key, fallback) : fallback;
         }
 
-        // 한글 IME 전각 입력("３２", "０．６")은 NFKC로 ASCII 숫자·기호로 바꾼다. 예전에는 숫자로 못 읽어 기본값으로 떨어졌다.
-        internal static string NormalizeNumberText(string text)
-        {
-            string trimmed = text.Trim();
-            try
-            {
-                return trimmed.Normalize(NormalizationForm.FormKC).Trim();
-            }
-            catch (ArgumentException)
-            {
-                // 잘못된 서로게이트 등 정규화할 수 없는 문자열은 그대로 둔다(파싱 실패로 기본값 경고가 남는다).
-                return trimmed;
-            }
-        }
+        // 한글 IME 전각 입력("３２", "０．６")을 ASCII 숫자·기호로 바꾼다. v1.8.3까지는 string.Normalize(FormKC)를 썼는데,
+        // 게임 안의 .NET(Invariant)에서는 아무것도 바꾸지 않아 테스트만 통과하고 실제로는 기본값으로 떨어졌다.
+        internal static string NormalizeNumberText(string text) => TextNormalizer.ToHalfWidth(text).Trim();
 
         // 소수점 대신 쉼표를 쓰는 로캘 표기("0,6")를 받아 준다. 점이 없고 쉼표가 정확히 하나일 때만 바꾼다
         // ("1,000"처럼 천 단위 구분으로 쓴 경우도 1.000이 되므로 바꿨다는 경고를 남긴다).

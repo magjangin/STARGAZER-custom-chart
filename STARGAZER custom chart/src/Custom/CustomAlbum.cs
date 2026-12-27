@@ -105,7 +105,7 @@ namespace STARGAZER_custom_chart
         public string DisplayName =>
             !string.IsNullOrEmpty(Info?.Title) ? Info!.Title!
             : !string.IsNullOrEmpty(BmsTitle) ? BmsTitle!
-            : Name;
+            : TextNormalizer.Compose(Name); // 맥에서 압축한 폴더는 이름의 한글이 자모로 풀려 있다. 식별자(Name)는 바꾸지 않는다.
 
         // 아티스트 우선순위: info.txt → BMS #ARTIST → 기본값.
         public string Artist =>
@@ -151,7 +151,10 @@ namespace STARGAZER_custom_chart
             string[] files;
             try
             {
-                files = Directory.GetFiles(directoryPath);
+                // macOS가 USB(exFAT)·네트워크 폴더에 복사할 때 만드는 부속 파일(._이름)은 확장자가 진짜와 같고 이름순 맨 앞이라,
+                // ._cosmic.bms 같은 파일이 진짜 차트·자켓·음원 대신 골라졌다.
+                files = Array.FindAll(Directory.GetFiles(directoryPath),
+                    static f => !Path.GetFileName(f.AsSpan()).StartsWith("._", StringComparison.Ordinal));
                 Array.Sort(files, StringComparer.OrdinalIgnoreCase);
             }
             catch
