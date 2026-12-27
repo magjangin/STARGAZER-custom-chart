@@ -39,7 +39,7 @@ namespace STARGAZER_custom_chart.Tests
             {
                 Assert.NotNull(path);
                 Assert.Equal(Path.GetFullPath(path!), path);
-                Assert.DoesNotContain("..", path!);
+                Assert.DoesNotContain("..", path!, StringComparison.Ordinal);
             }
         }
 
