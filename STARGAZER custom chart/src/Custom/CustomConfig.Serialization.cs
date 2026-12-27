@@ -253,7 +253,7 @@ namespace STARGAZER_custom_chart
             foreach (string rawLine in SafeTextReader.EnumerateLines(path))
             {
                 string line = rawLine.Trim();
-                if (line.Length == 0 || line[0] == '#')
+                if (line.Length == 0 || line[0] == '#' || line.StartsWith("//", StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -273,6 +273,13 @@ namespace STARGAZER_custom_chart
                 presentKeys.Add(key);
                 string rawValue = sepIndex >= line.Length - 1 ? string.Empty : line.Substring(sepIndex + 1);
                 int inlineCommentIndex = rawValue.IndexOf('#');
+                if (inlineCommentIndex >= 0)
+                {
+                    rawValue = rawValue.Substring(0, inlineCommentIndex);
+                }
+
+                // 다른 모드의 config.txt처럼 "1 // 메모"도 주석으로 본다. 값에 "//"가 들어가는 설정은 없다.
+                inlineCommentIndex = rawValue.IndexOf("//", StringComparison.Ordinal);
                 if (inlineCommentIndex >= 0)
                 {
                     rawValue = rawValue.Substring(0, inlineCommentIndex);
@@ -399,42 +406,32 @@ namespace STARGAZER_custom_chart
             return values.TryGetValue(key, out string? text) ? ParseFloat(text, key, fallback) : fallback;
         }
 
+        /// <summary>커스텀 모드들이 같은 뜻으로 읽는 낱말. 한 모드의 config.txt에서 되던 낱말이 다른 모드에서 "알 수 없는 값"이 되지 않게 목록을 맞춘다.</summary>
+        private static readonly HashSet<string> TrueWords = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "1", "true", "t", "on", "yes", "y", "enable", "enabled", "켜기", "켜짐", "켬", "사용", "활성", "활성화", "참", "트루", "예", "是", "开", "开启", "启用", "对", "オン", "有効"
+        };
+
+        private static readonly HashSet<string> FalseWords = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "0", "false", "f", "off", "no", "n", "disable", "disabled", "끄기", "꺼짐", "끔", "미사용", "사용안함", "사용 안함", "사용 안 함", "비활성", "비활성화", "거짓", "폴스", "아니오", "아니요", "否", "关", "关闭", "禁用", "错", "オフ", "無効"
+        };
+
         private static bool ParseBool(string text, string key, bool fallback)
         {
-            switch (NormalizeNumberText(text).ToLowerInvariant())
+            string word = NormalizeNumberText(text);
+            if (TrueWords.Contains(word))
             {
-                case "true":
-                case "on":
-                case "yes":
-                case "1":
-                case "켜기":
-                case "사용":
-                case "켜짐":
-                case "예":
-                case "是":
-                case "开":
-                case "开启":
-                case "启用":
-                case "对":
-                    return true;
-                case "false":
-                case "off":
-                case "no":
-                case "0":
-                case "끄기":
-                case "꺼짐":
-                case "아니오":
-                case "사용안함":
-                case "否":
-                case "关":
-                case "关闭":
-                case "禁用":
-                case "错":
-                    return false;
-                default:
-                    LogWarning($"[Config] {key} 값을 해석하지 못해 기본값({fallback})을 씁니다: {text}");
-                    return fallback;
+                return true;
             }
+
+            if (!FalseWords.Contains(word))
+            {
+                LogWarning($"[Config] {key} 값을 해석하지 못해 기본값({fallback})을 씁니다: {text}");
+                return fallback;
+            }
+
+            return false;
         }
 
         // 사용자가 어느 지역 설정을 쓰든 "0.8"이 그대로 읽히도록 InvariantCulture로 고정한다.

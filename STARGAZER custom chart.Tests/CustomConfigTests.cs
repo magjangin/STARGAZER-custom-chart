@@ -38,6 +38,35 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(32, settings.JacketCacheMaxEntries);
         }
 
+        // 다른 커스텀 모드의 config.txt에서 되던 표기가 여기서도 돼야 한다.
+        [Theory]
+        [InlineData("켬", true)]
+        [InlineData("사용", true)]
+        [InlineData("활성", true)]
+        [InlineData("예", true)]
+        [InlineData("开", true)]
+        [InlineData("启用", true)]
+        [InlineData("有効", true)]
+        [InlineData("t", true)]
+        [InlineData("끔", false)]
+        [InlineData("사용안함", false)]
+        [InlineData("사용 안 함", false)]
+        [InlineData("미사용", false)]
+        [InlineData("아니오", false)]
+        [InlineData("关", false)]
+        [InlineData("禁用", false)]
+        [InlineData("無効", false)]
+        [InlineData("f", false)]
+        public void LoadFromFolder_AcceptsWordsAndCommentsTheOtherModsAccept(string raw, bool expected)
+        {
+            File.WriteAllText(Path.Combine(_tempDir, "config.txt"), $"// AutoPlay = {(expected ? 0 : 1)}\nAutoPlay = {raw} // 메모\nUnlockAll = {raw}  # 메모");
+
+            CustomConfig.Settings settings = CustomConfig.LoadFromFolder(_tempDir);
+
+            Assert.Equal(expected, settings.AutoPlay);
+            Assert.Equal(expected, settings.UnlockAll);
+        }
+
         [Fact]
         public void LoadFromFolder_ParsesJacketCacheMaxEntries()
         {
