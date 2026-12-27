@@ -7,6 +7,8 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- 게임 안의 .NET(MelonLoader.runtimeconfig.json)과 같은 모드. 보통 모드에서는 게임 안에서만 안 되는 string.Normalize·문화권 코드가 통과한다. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
@@ -33,6 +35,7 @@
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\RepeatedLogLogic.cs" Link="Source\RepeatedLogLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.cs" Link="Source\SafeTextReader.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.EncodingDetection.cs" Link="Source\SafeTextReader.EncodingDetection.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\TextNormalizer.cs" Link="Source\TextNormalizer.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\LevelSelector\LevelKeyResolutionLogic.cs" Link="Source\LevelKeyResolutionLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Play\NoteMotionLogic.cs" Link="Source\NoteMotionLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Sound\AudioFormatLogic.cs" Link="Source\AudioFormatLogic.cs" />

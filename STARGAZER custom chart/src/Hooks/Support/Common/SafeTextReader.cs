@@ -141,7 +141,7 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            return content.TrimStart('\uFEFF');
+            return TextNormalizer.Compose(content.TrimStart('\uFEFF')); // 맥에서 만든 파일의 자모 분리
         }
 
         /// <summary>
@@ -428,7 +428,7 @@ namespace STARGAZER_custom_chart
                         line = line.TrimStart('\uFEFF');
                     }
 
-                    yield return line;
+                    yield return TextNormalizer.Compose(line);
                 }
             }
         }

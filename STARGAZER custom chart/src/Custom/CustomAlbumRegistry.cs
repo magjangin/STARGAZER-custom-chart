@@ -63,6 +63,12 @@ namespace STARGAZER_custom_chart
             Array.Sort(directories, StringComparer.OrdinalIgnoreCase);
             foreach (string dir in directories)
             {
+                // 맥에서 만든 zip을 풀면 생기는 부속 폴더(곡 없음)
+                if (Path.GetFileName(dir).Equals("__MACOSX", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 CustomAlbum? album = TryLoadAlbum(dir);
                 if (album is null)
                 {

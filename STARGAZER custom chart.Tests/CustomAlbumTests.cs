@@ -43,6 +43,25 @@ namespace STARGAZER_custom_chart.Tests
             }
         }
 
+        // 맥에서 USB로 옮긴 곡 폴더에는 파일마다 "._이름"이 붙는다. 이름순 맨 앞이라 진짜 대신 골라졌다(v1.8.4).
+        [Fact]
+        public void TryLoad_IgnoresMacSidecarFiles()
+        {
+            foreach (string name in new[] { "a_cosmic.bms", "track.ogg", "art.png", "readme2.txt" })
+            {
+                File.WriteAllText(Path.Combine(_tempDir, name), name.EndsWith(".txt", StringComparison.Ordinal) ? "제목 : 진짜" : "x");
+                File.WriteAllBytes(Path.Combine(_tempDir, "._" + name), new byte[4096]);
+            }
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.Equal("a_cosmic.bms", Path.GetFileName(album!.GetBmsPath("cosmic")));
+            Assert.Equal("track.ogg", Path.GetFileName(album.MusicPath));
+            Assert.Equal("art.png", Path.GetFileName(album.JacketPath));
+            Assert.Equal("진짜", album.Info?.Title);
+        }
+
         [Fact]
         public void TryLoad_WithoutMusicCandidate_PicksLargestOggOverKeysounds()
         {
