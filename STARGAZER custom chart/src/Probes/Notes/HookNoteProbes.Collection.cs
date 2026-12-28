@@ -157,7 +157,7 @@ namespace STARGAZER_custom_chart
             if (collectionValue is System.Collections.IEnumerable enumerable)
             {
                 int count = 0;
-                System.Collections.IEnumerator? enumerator = null;
+                System.Collections.IEnumerator? enumerator;
                 try
                 {
                     enumerator = enumerable.GetEnumerator();

@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\STARGAZER custom chart\src\Bms\BmsControlFlow.cs" Link="Source\BmsControlFlow.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Bms\BmsChart.cs" Link="Source\BmsChart.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Bms\BmsChart.Parsing.cs" Link="Source\BmsChart.Parsing.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Bms\BmsChart.PostProcess.cs" Link="Source\BmsChart.PostProcess.cs" />
