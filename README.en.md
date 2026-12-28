@@ -26,6 +26,7 @@ This project is a modding solution that analyzes the behavior of the gameplay en
 * When you play a custom song, the entire chart is replaced with the contents of the folder's `.bms` right after the pattern is loaded.
 * If you provide `cosmic.bms`, `stellar.bms`, and `void.bms` (or `*_cosmic.bms` and so on), a different chart can be used for each difficulty; otherwise it falls back to the default `.bms`. Charts with the `.bme`/`.bml` extensions are recognized by the same rules (`.bms` takes priority when they serve the same role).
 * Each BMS measure maps directly to one `Area` in the game, and positions within a measure map to `BeatInfo` fractions. (Supports per-measure BPM changes (channels 03/08), measure length changes (channel 02), standard long notes (`#LNOBJ`/channels 51–59, 61–69), and 7K/2P lane mapping)
+* For BMS charts with `#RANDOM`/`#IF` or `#SWITCH` branches, only branch 1 is read (branch n for `#SETRANDOM n`/`#SETSWITCH n`), so the chart is the same every time.
 
 ### 🎯 All-Perfect Mode
 * On every key press, it forces the highest judgment, BLUE (BLUESTAR), regardless of timing error, reflects it 100% in the result/score/combo, and locks the visual effects accordingly.

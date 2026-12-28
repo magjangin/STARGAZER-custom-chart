@@ -342,7 +342,7 @@ namespace STARGAZER_custom_chart
             for (int i = 0; i < candidates.Count; i++)
             {
                 string candidate = candidates[i];
-                MethodInfo? found = null;
+                MethodInfo? found;
                 try
                 {
                     found = type.GetMethod(candidate, flags, null, SingleStringParamTypes, null);

@@ -95,7 +95,8 @@ namespace STARGAZER_custom_chart
                 return null;
             }
 
-            string[] rawLines = SafeTextReader.ReadAllLines(filePath);
+            // #RANDOM/#IF 갈래를 풀지 않으면 모든 갈래의 노트가 겹쳐 들어간다(v1.8.6).
+            string[] rawLines = BmsControlFlow.Apply(SafeTextReader.ReadAllLines(filePath), out BmsControlFlow.Report branches);
             if (rawLines.Length == 0)
             {
                 return new BmsChart();
@@ -109,7 +110,6 @@ namespace STARGAZER_custom_chart
             var warnings = new List<string>();
             double bpm = 120;
             bool warnedNoSpaceBpm = false;
-            bool hasRandomFlowControl = false;
 
             for (int lineIdx = 0; lineIdx < rawLines.Length; lineIdx++)
             {
@@ -156,12 +156,6 @@ namespace STARGAZER_custom_chart
                     {
                         lnObjRawIds.Add(rest.ToString());
                     }
-                    continue;
-                }
-
-                if (!hasRandomFlowControl && IsFlowControlDirective(line))
-                {
-                    hasRandomFlowControl = true;
                     continue;
                 }
 
@@ -242,9 +236,9 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            if (hasRandomFlowControl)
+            if (branches.HasControlFlow)
             {
-                warnings.Add("#RANDOM/#IF 흐름 제어는 지원하지 않아 모든 분기가 병합됩니다.");
+                warnings.Add(branches.Describe() + ".");
             }
 
             // 사용자 규칙: #WAV 헤더의 ID 부분이 3글자면 확장(3자리) 사운드ID 포맷으로 판단한다.

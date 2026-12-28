@@ -456,6 +456,38 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(2, chart.Measures[0].Notes.Count);
         }
 
+        [Fact]
+        public void TryParse_BranchedChart_ReadsOnlyOneBranch()
+        {
+            // 예전에는 경고만 남기고 모든 갈래의 노트를 겹쳐 넣었다(v1.8.6).
+            string path = WriteBms("branches.bms", string.Join("\n",
+                "#BPM 120",
+                "#WAV01 a.wav",
+                "#RANDOM 2",
+                "#IF 1",
+                "#00016:01",
+                "#ENDIF",
+                "#IF 2",
+                "#00011:01",
+                "#ENDIF",
+                "#ENDRANDOM",
+                "#SWITCH 2",
+                "#CASE 2",
+                "#00011:01",
+                "#SKIP",
+                "#CASE 1",
+                "#00012:01",
+                "#SKIP",
+                "#DEF",
+                "#00011:01",
+                "#ENDSW"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Equal(new[] { 12, 16 }, chart!.Measures[0].Notes.Select(n => (int)n.Channel).OrderBy(c => c).ToArray());
+        }
+
         [Theory]
         [InlineData("#SETRANDOM 1")]
         [InlineData("#SWITCH 2")]

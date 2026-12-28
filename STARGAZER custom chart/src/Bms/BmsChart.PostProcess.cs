@@ -184,26 +184,6 @@ namespace STARGAZER_custom_chart
                 || HasDirectivePrefix(line, "#BPMINFO");
         }
 
-        private static readonly string[] FlowControlDirectives =
-        {
-            "#RANDOM", "#SETRANDOM", "#ENDRANDOM", "#IF", "#ELSEIF", "#ELSE", "#ENDIF",
-            "#SWITCH", "#SETSWITCH", "#CASE", "#SKIP", "#DEF", "#ENDSW",
-        };
-
-        private static bool IsFlowControlDirective(ReadOnlySpan<char> line)
-        {
-            // BMS 흐름 제어 지시어 전체(#RANDOM 계열 + #SWITCH 계열). 하나라도 있으면 모든 분기가 병합된다는 경고를 남긴다.
-            foreach (string directive in FlowControlDirectives)
-            {
-                if (HasDirectivePrefix(line, directive))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
         private static bool HasDirectivePrefix(ReadOnlySpan<char> line, string directive)
         {
             return line.Length >= directive.Length
