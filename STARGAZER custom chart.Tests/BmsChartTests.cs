@@ -68,6 +68,28 @@ namespace STARGAZER_custom_chart.Tests
         }
 
         [Fact]
+        public void TryParse_ReadsHoldNamesOfOtherMods()
+        {
+            // DEFLATE(hihat_1 홀드 시작)·PUMP IT UP RISE(홀드 시작) 차트의 표기
+            string path = WriteBms("othermods.bms", string.Join("\n",
+                "#BPM 120",
+                "#WAV001 홀드 시작.wav",
+                "#WAV002 홀드 끝.wav",
+                "#WAV003 hihat_1 홀드 시작.wav",
+                "#WAV004 hihat_1 홀드 끝.wav",
+                "#00012:001002",
+                "#00013:003004"));
+
+            BmsChart? chart = BmsChart.TryParse(path);
+
+            Assert.NotNull(chart);
+            Assert.Equal(BmsNoteKind.HoldStart, chart!.SoundKinds["01"]);
+            Assert.Equal(BmsNoteKind.HoldEnd, chart.SoundKinds["02"]);
+            Assert.Equal(BmsNoteKind.HoldStart, chart.SoundKinds["03"]);
+            Assert.Equal(BmsNoteKind.HoldEnd, chart.SoundKinds["04"]);
+        }
+
+        [Fact]
         public void TryParse_FillsEmptyMeasuresBetweenZeroAndMax()
         {
             string path = WriteBms("sparse.bms", string.Join("\n",
