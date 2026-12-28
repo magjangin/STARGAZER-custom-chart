@@ -129,11 +129,13 @@ namespace STARGAZER_custom_chart
 
         // 롱노트 마커는 #WAV 파일명으로 판단한다. 한국어/영어/중국어 키워드를 모두 지원:
         //   #WAV002 hold 시작.wav / #WAV003 hold 끝.wav / #WAV004 hold 开始.wav / #WAV005 hold 结束.wav
+        // "홀드 시작"은 DEFLATE·PLATiNA LAB·PUMP IT UP RISE 차트의 표기다. 차트를 옮겨 와도 롱노트로 읽는다.
         private static BmsNoteKind ClassifyNoteKind(string fileName)
         {
             if (fileName.IndexOf("hold", StringComparison.OrdinalIgnoreCase) < 0
                 && fileName.IndexOf("long", StringComparison.OrdinalIgnoreCase) < 0
                 && fileName.IndexOf("롱", StringComparison.Ordinal) < 0
+                && fileName.IndexOf("홀드", StringComparison.Ordinal) < 0
                 && fileName.IndexOf("长", StringComparison.Ordinal) < 0
                 && fileName.IndexOf("長", StringComparison.Ordinal) < 0)
             {
