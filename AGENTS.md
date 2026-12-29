@@ -19,7 +19,7 @@
 - **빌드**: `dotnet build -c Release` 또는 `.\build.bat Release`
 - **단위 테스트**: `dotnet test "STARGAZER custom chart.Tests/STARGAZER custom chart.Tests.csproj" -c Release`
 - **net6 검사 & 텍스트 위생**: `dotnet run --project tools/bodycheck -c Release` / `python scripts/check_text_hygiene.py`
-- **실기 자동 점검(약 2분, 무음)**: `python tools/playtest/run.py --dll "<시험할 DLL>"` — 연음·변박·변속·정지가 섞인 시험 곡을 게임 안에서 자동 연주해 노트 시각을 계산값과 대조하고, 끝나면 시험 곡·설정을 되돌린다(v1.8.6 2026-12-28 게시 전 PASS: 노트 183개, 시각 오차 최대 0.013ms. v1.8.5에서는 다른 모드의 이름 `홀드 시작`·`hihat_1 홀드 시작`으로 적은 롱노트 10개도 게임 안에서 `StargazerLongNote`로 나왔고 판정 수·길이가 `hold 시작`과 같음. v1.8.4 2026-12-27, 전각 설정값 `ｔｒｕｅ`와 맥 부속 파일 `._hwa2.bms`를 섞어 넣고 PASS: 183노트, 최대 오차 0.013ms). 해석기만 따로 대조: 무작위 채보 7,700개를 따로 만든 기준 계산과 비교해 차이 0.00ms, 공식 채보 168개(노트 55,406개) 왕복에서 빠진 노트 0개·최대 0.77ms
+- **실기 자동 점검(약 2분, 무음)**: `python tools/playtest/run.py --dll "<시험할 DLL>"` — 연음·변박·변속·정지가 섞인 시험 곡을 게임 안에서 자동 연주해 노트 시각을 계산값과 대조하고, 끝나면 시험 곡·설정을 되돌린다(v1.8.7 2026-12-29 게시 전 PASS: 노트 183개, 시각 오차 최대 0.013ms. v1.8.6 2026-12-28 게시 전 PASS: 노트 183개, 시각 오차 최대 0.013ms. v1.8.5에서는 다른 모드의 이름 `홀드 시작`·`hihat_1 홀드 시작`으로 적은 롱노트 10개도 게임 안에서 `StargazerLongNote`로 나왔고 판정 수·길이가 `hold 시작`과 같음. v1.8.4 2026-12-27, 전각 설정값 `ｔｒｕｅ`와 맥 부속 파일 `._hwa2.bms`를 섞어 넣고 PASS: 183노트, 최대 오차 0.013ms). 해석기만 따로 대조: 무작위 채보 7,700개를 따로 만든 기준 계산과 비교해 차이 0.00ms, 공식 채보 168개(노트 55,406개) 왕복에서 빠진 노트 0개·최대 0.77ms
 - **릴리스**: `.\tools\release.ps1` (태그·GitHub 릴리스 생성은 `-Publish`, `local` 백업 미러 리모트가 있으면 `main`·태그도 함께 푸시)
 - **배포 경로**: `H:\steam\steamapps\common\Sixtar Gate STARGAZER\Mods\STARGAZER custom chart.dll` (실기 로그: `MelonLoader\Latest.log`)
 
