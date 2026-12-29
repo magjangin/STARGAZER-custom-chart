@@ -57,35 +57,14 @@ namespace STARGAZER_custom_chart
 
         // 같은 기능이 지연 재시도로 여러 번 불려도 마지막 값이 이긴다(적용 수는 늘어나기만 한다).
         public static void Report(string feature, int applied, int expected, string? note = null)
-        {
-            if (string.IsNullOrWhiteSpace(feature))
-            {
-                return;
-            }
-
-            lock (Gate)
-            {
-                if (!Entries.TryGetValue(feature, out Entry? entry))
-                {
-                    entry = new Entry();
-                    Entries[feature] = entry;
-                    _dirty = true;
-                }
-
-                int nextApplied = Math.Max(entry.Applied, applied);
-                if (nextApplied != entry.Applied || entry.Expected != expected || !string.Equals(entry.Note, note, StringComparison.Ordinal))
-                {
-                    entry.Applied = nextApplied;
-                    entry.Expected = expected;
-                    entry.Note = note;
-                    _dirty = true;
-                }
-            }
-        }
+            => Update(feature, applied, expected, note, keepHighest: true);
 
         // 훅 적용 수와 달리 "지금 상태"를 나타내는 값(커스텀 곡 주입 수 등)용. Math.Max로 고정하지 않고 마지막 값으로 덮어쓴다
         // (Report를 쓰면 한 번 정상이었다가 나중에 줄어도 정상으로 남는다 — Dead End 21과 같은 함정).
         public static void ReportCurrent(string feature, int applied, int expected, string? note = null)
+            => Update(feature, applied, expected, note, keepHighest: false);
+
+        private static void Update(string feature, int applied, int expected, string? note, bool keepHighest)
         {
             if (string.IsNullOrWhiteSpace(feature))
             {
@@ -101,9 +80,10 @@ namespace STARGAZER_custom_chart
                     _dirty = true;
                 }
 
-                if (entry.Applied != applied || entry.Expected != expected || !string.Equals(entry.Note, note, StringComparison.Ordinal))
+                int nextApplied = keepHighest ? Math.Max(entry.Applied, applied) : applied;
+                if (nextApplied != entry.Applied || entry.Expected != expected || !string.Equals(entry.Note, note, StringComparison.Ordinal))
                 {
-                    entry.Applied = applied;
+                    entry.Applied = nextApplied;
                     entry.Expected = expected;
                     entry.Note = note;
                     _dirty = true;
