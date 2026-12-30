@@ -246,104 +246,29 @@ namespace STARGAZER_custom_chart
             int maxMeasureIndex = 0;
             foreach (int key in measuresByIndex.Keys)
             {
-                if (key > maxMeasureIndex)
-                {
-                    maxMeasureIndex = key;
-                }
+                maxMeasureIndex = Math.Max(maxMeasureIndex, key);
             }
 
             double currentBpm = initialBpm;
 
             for (int i = 0; i <= maxMeasureIndex; i++)
             {
-                double ratio = measureLengthRatios.TryGetValue(i, out double r) ? r : 1.0;
                 measuresByIndex.TryGetValue(i, out BmsMeasure? measure);
-                if (measure is not null)
-                {
-                    ratio = measure.LengthRatio;
-                }
+                double ratio = measure is not null ? measure.LengthRatio
+                    : measureLengthRatios.TryGetValue(i, out double r) ? r : 1.0;
+                measureBpmChanges.TryGetValue(i, out var bpms);
+                measureStops.TryGetValue(i, out var stops);
+                bool hasStops = stops is { Count: > 0 };
 
-                bool hasStops = measureStops.TryGetValue(i, out var stops) && stops.Count > 0;
-                if (!measureBpmChanges.TryGetValue(i, out var bpms))
+                // 변속도 정지도 없는 마디: 1마디 = 1 Area 공식 그대로
+                if (!hasStops && bpms is not { Count: > 0 })
                 {
-                    bpms = new List<(double BeatPosition, int Order, double Bpm)>();
-                }
-
-                if (bpms.Count == 0 && !hasStops)
-                {
-                    // 비변속 마디: 기존 1마디 = 1 Area 공식 그대로 유지
-                    if (measure is not null)
-                    {
-                        measure.Bpm = currentBpm;
-                        chart.Measures.Add(measure);
-                    }
-                    else
-                    {
-                        chart.Measures.Add(new BmsMeasure(i, ratio, currentBpm));
-                    }
+                    AddWholeMeasure(chart, measure, i, ratio, currentBpm);
                     continue;
                 }
 
-                // 마디 내 변속 이벤트를 박자 위치 → 파일 출현 순서로 안정 정렬하고 동일 위치는 마지막 값으로 병합
-                bpms.Sort(static (a, b) =>
-                {
-                    int cmp = a.BeatPosition.CompareTo(b.BeatPosition);
-                    return cmp != 0 ? cmp : a.Order.CompareTo(b.Order);
-                });
-
-                var collapsed = new List<(double BeatPosition, double Bpm)>(bpms.Count);
-                for (int k = 0; k < bpms.Count; k++)
-                {
-                    var item = bpms[k];
-                    if (collapsed.Count > 0 && Math.Abs(collapsed[collapsed.Count - 1].BeatPosition - item.BeatPosition) < 1e-9)
-                    {
-                        collapsed[collapsed.Count - 1] = (item.BeatPosition, item.Bpm);
-                    }
-                    else
-                    {
-                        collapsed.Add((item.BeatPosition, item.Bpm));
-                    }
-                }
-
-                // 변속 지점별로 실제 BPM이 바뀌는 구간(StartFrac, EndFrac, Bpm)을 분할 구성
-                // StopUnits > 0이면 정지 구간: 마디 안 길이는 0이고 StopUnits/192마디만큼 시간만 흐른다.
-                var segments = new List<(double StartFrac, double EndFrac, double Bpm, double StopUnits)>(collapsed.Count + 1);
-                double segStart = 0.0;
-                double segBpm = currentBpm;
-                double? trailingBpm = null;
-                int startIdx = 0;
-                if (collapsed.Count > 0 && collapsed[0].BeatPosition <= 1e-9)
-                {
-                    segBpm = collapsed[0].Bpm;
-                    startIdx = 1;
-                }
-
-                for (int k = startIdx; k < collapsed.Count; k++)
-                {
-                    double pos = collapsed[k].BeatPosition;
-                    double nextBpm = collapsed[k].Bpm;
-                    if (pos <= segStart + 1e-9)
-                    {
-                        segBpm = nextBpm;
-                        continue;
-                    }
-                    if (pos >= 1.0 - 1e-9)
-                    {
-                        // 마디 끝점(>= 1.0) 변속은 현재 구간 BPM을 덮어쓰지 않고 다음 마디 시작 BPM으로만 이월한다.
-                        trailingBpm = nextBpm;
-                        continue;
-                    }
-                    if (Math.Abs(nextBpm - segBpm) < 1e-9)
-                    {
-                        continue;
-                    }
-
-                    segments.Add((segStart, pos, segBpm, 0.0));
-                    segStart = pos;
-                    segBpm = nextBpm;
-                }
-                segments.Add((segStart, 1.0, segBpm, 0.0));
-                currentBpm = trailingBpm ?? segBpm;
+                var segments = BuildBpmSegments(MergeBpmChanges(bpms), ref currentBpm);
+                double firstBpm = segments[0].Bpm;
                 if (hasStops)
                 {
                     InsertStopSegments(segments, stops!);
@@ -352,69 +277,142 @@ namespace STARGAZER_custom_chart
                 // 마디 중간/다중 변속이 없으면(마디 시작 단일 변속 또는 동일 BPM 반복) 기존 단일 마디 그대로 유지
                 if (segments.Count == 1)
                 {
-                    if (measure is not null)
-                    {
-                        measure.Bpm = segBpm;
-                        chart.Measures.Add(measure);
-                    }
-                    else
-                    {
-                        chart.Measures.Add(new BmsMeasure(i, ratio, segBpm));
-                    }
+                    AddWholeMeasure(chart, measure, i, ratio, firstBpm);
                     continue;
                 }
 
-                // 변속곡(마디 중간/다중 변속) 감지 시: 변속 지점마다 서브 Area(BmsMeasure)로 유연하게 분할하고
-                // 각 노트는 단일 패스로 정확히 하나의 서브 마디에 배정한다(경계 중복/누락 방지).
-                double totalMeasureBeats = MeasureBeats * ratio;
-                var subMeasures = new BmsMeasure[segments.Count];
-                for (int s = 0; s < segments.Count; s++)
+                AddSplitMeasure(chart, measure, i, ratio, segments);
+            }
+        }
+
+        private static void AddWholeMeasure(BmsChart chart, BmsMeasure? measure, int index, double ratio, double bpm)
+        {
+            if (measure is null)
+            {
+                chart.Measures.Add(new BmsMeasure(index, ratio, bpm));
+                return;
+            }
+            measure.Bpm = bpm;
+            chart.Measures.Add(measure);
+        }
+
+        /// <summary>마디 내 변속을 박자 위치 → 파일 출현 순서로 안정 정렬하고, 같은 위치는 마지막 값 하나로 합친다.</summary>
+        private static List<(double BeatPosition, double Bpm)> MergeBpmChanges(List<(double BeatPosition, int Order, double Bpm)>? bpms)
+        {
+            var merged = new List<(double BeatPosition, double Bpm)>(bpms?.Count ?? 0);
+            if (bpms is null)
+            {
+                return merged;
+            }
+
+            bpms.Sort(static (a, b) =>
+            {
+                int cmp = a.BeatPosition.CompareTo(b.BeatPosition);
+                return cmp != 0 ? cmp : a.Order.CompareTo(b.Order);
+            });
+            foreach (var (position, _, bpm) in bpms)
+            {
+                if (merged.Count > 0 && Math.Abs(merged[^1].BeatPosition - position) < 1e-9)
                 {
-                    var (segStartFrac, segEndFrac, segmentBpm, stopUnits) = segments[s];
-                    double segmentRatio = stopUnits > 0 ? stopUnits / 192.0 : ratio * (segEndFrac - segStartFrac);
-                    subMeasures[s] = new BmsMeasure(i, segmentRatio, segmentBpm);
+                    merged[^1] = (position, bpm);
                 }
-
-                if (measure is not null && measure.Notes.Count > 0)
+                else
                 {
-                    int lastSegIndex = segments.Count - 1;
-                    for (int n = 0; n < measure.Notes.Count; n++)
-                    {
-                        BmsNoteEvent note = measure.Notes[n];
-                        double noteBeat = (double)note.BeatNumerator / Math.Max(1, note.BeatDenominator);
-
-                        int targetSeg = lastSegIndex;
-                        for (int s = 0; s < lastSegIndex; s++)
-                        {
-                            double segEndBeat = segments[s].EndFrac * totalMeasureBeats;
-                            // 정지 자리의 노트는 멈추기 전에 친다: 정지 구간의 맨 앞에 둔다.
-                            if (segments[s].StopUnits > 0 ? noteBeat <= segEndBeat + 1e-9 : noteBeat < segEndBeat - 1e-9)
-                            {
-                                targetSeg = s;
-                                break;
-                            }
-                        }
-
-                        double segStartBeat = segments[targetSeg].StartFrac * totalMeasureBeats;
-                        double localBeat = Math.Max(0.0, noteBeat - segStartBeat);
-                        (int localNum, int localDenom) = localBeat < 1e-9
-                            ? (0, 1)
-                            : ToPreciseFraction(localBeat);
-                        subMeasures[targetSeg].Notes.Add(new BmsNoteEvent(
-                            note.Channel,
-                            localNum,
-                            localDenom,
-                            note.SoundId,
-                            note.Kind,
-                            note.OriginalChannel));
-                    }
-                }
-
-                for (int s = 0; s < subMeasures.Length; s++)
-                {
-                    chart.Measures.Add(subMeasures[s]);
+                    merged.Add((position, bpm));
                 }
             }
+            return merged;
+        }
+
+        /// <summary>
+        /// 변속 지점마다 실제 BPM이 바뀌는 구간(StartFrac, EndFrac, Bpm)으로 나눈다. currentBpm은 다음 마디 시작 BPM으로 바뀐다.
+        /// StopUnits > 0이면 정지 구간: 마디 안 길이는 0이고 StopUnits/192마디만큼 시간만 흐른다(<see cref="InsertStopSegments"/>가 넣는다).
+        /// </summary>
+        private static List<(double StartFrac, double EndFrac, double Bpm, double StopUnits)> BuildBpmSegments(
+            List<(double BeatPosition, double Bpm)> changes, ref double currentBpm)
+        {
+            var segments = new List<(double StartFrac, double EndFrac, double Bpm, double StopUnits)>(changes.Count + 1);
+            double segStart = 0.0;
+            double segBpm = currentBpm;
+            double? trailingBpm = null;
+
+            foreach (var (pos, nextBpm) in changes)
+            {
+                if (pos <= segStart + 1e-9)
+                {
+                    segBpm = nextBpm;
+                }
+                else if (pos >= 1.0 - 1e-9)
+                {
+                    // 마디 끝점(>= 1.0) 변속은 현재 구간 BPM을 덮어쓰지 않고 다음 마디 시작 BPM으로만 이월한다.
+                    trailingBpm = nextBpm;
+                }
+                else if (Math.Abs(nextBpm - segBpm) >= 1e-9)
+                {
+                    segments.Add((segStart, pos, segBpm, 0.0));
+                    segStart = pos;
+                    segBpm = nextBpm;
+                }
+            }
+            segments.Add((segStart, 1.0, segBpm, 0.0));
+            currentBpm = trailingBpm ?? segBpm;
+            return segments;
+        }
+
+        /// <summary>변속·정지 지점마다 서브 Area(BmsMeasure)로 나누고, 각 노트를 정확히 하나의 서브 마디에 배정한다(경계 중복/누락 방지).</summary>
+        private static void AddSplitMeasure(
+            BmsChart chart,
+            BmsMeasure? measure,
+            int index,
+            double ratio,
+            List<(double StartFrac, double EndFrac, double Bpm, double StopUnits)> segments)
+        {
+            double totalMeasureBeats = MeasureBeats * ratio;
+            var subMeasures = new BmsMeasure[segments.Count];
+            for (int s = 0; s < segments.Count; s++)
+            {
+                var (startFrac, endFrac, bpm, stopUnits) = segments[s];
+                double segmentRatio = stopUnits > 0 ? stopUnits / 192.0 : ratio * (endFrac - startFrac);
+                subMeasures[s] = new BmsMeasure(index, segmentRatio, bpm);
+            }
+
+            if (measure is not null)
+            {
+                foreach (BmsNoteEvent note in measure.Notes)
+                {
+                    double noteBeat = (double)note.BeatNumerator / Math.Max(1, note.BeatDenominator);
+                    int target = FindSegment(segments, noteBeat, totalMeasureBeats);
+                    double localBeat = Math.Max(0.0, noteBeat - segments[target].StartFrac * totalMeasureBeats);
+                    (int localNum, int localDenom) = localBeat < 1e-9 ? (0, 1) : ToPreciseFraction(localBeat);
+                    subMeasures[target].Notes.Add(new BmsNoteEvent(
+                        note.Channel,
+                        localNum,
+                        localDenom,
+                        note.SoundId,
+                        note.Kind,
+                        note.OriginalChannel));
+                }
+            }
+
+            foreach (BmsMeasure sub in subMeasures)
+            {
+                chart.Measures.Add(sub);
+            }
+        }
+
+        private static int FindSegment(
+            List<(double StartFrac, double EndFrac, double Bpm, double StopUnits)> segments, double noteBeat, double totalMeasureBeats)
+        {
+            for (int s = 0; s < segments.Count - 1; s++)
+            {
+                double segEndBeat = segments[s].EndFrac * totalMeasureBeats;
+                // 정지 자리의 노트는 멈추기 전에 친다: 정지 구간의 맨 앞에 둔다.
+                if (segments[s].StopUnits > 0 ? noteBeat <= segEndBeat + 1e-9 : noteBeat < segEndBeat - 1e-9)
+                {
+                    return s;
+                }
+            }
+            return segments.Count - 1;
         }
 
         // 정지(채널 09)를 구간 목록에 끼워 넣는다. 같은 자리의 변속은 이미 구간에 반영돼 있으므로 정지 길이는 바뀐 BPM으로 잰다.
