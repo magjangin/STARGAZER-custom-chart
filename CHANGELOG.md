@@ -2,6 +2,21 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [Unreleased]
+
+### 리팩토링
+- **코어·로더·서빙·주입 긴 메서드 분리 (`HookHealth`·`GameVersionLogic`·`SafeTextReader`·`CustomJacketSupport`·`TrackSelectorHookSupport`·`HookInvocationSupport.DualWrapper`):** `TryBuildSummaryLocked`/`ClassifyEntryState`, `TryParseAcfKeyValueLine`, `TryDetectBomEncoding`, `ClearMissingJacketState`/`TryGetCachedJacket`, `CollectClonePointers`, `TryResolvePatternActionMemberByName`/`TryResolvePatternActionMemberByType` 헬퍼를 분리했습니다.
+- **중복 코드 제거 (`SafeTextReader`·`HookHealth`):** `ReadAllTextShared`를 공용화해 `HookHealth`의 지문·ACF 읽기 중복을 제거하고, `DecodeBytes`에서 `TryDetectBomEncoding`을, `ReadAllLines`에서 `ReadStreamChunk`를 재사용했습니다.
+
+### 감사 · 보강
+- **안정성·생존 가드·원자적 쓰기 (`SafeTextReader`·`CustomBgaSupport`·`CustomBgmSupport.Loader`):** `WriteAllTextAtomic`의 임시 파일명을 PID+GUID로 고유화하고 누락된 부모 폴더를 생성하며, `UpdateBgaPauseAndDrift`에 `VideoPlayer` 포인터 생존 가드와 `videoLength` 유한값 검증(1회 조회)을 추가하고, `CompletePendingCustomBgmCallbacks`에서 `AudioClip` 생존을 확인한 뒤 콜백을 호출합니다.
+- **업데이트 내성 (`PatchResolutionLogic.MethodMatching`·`ReflectionSupport.TypeAndSetter`):** `FilterMethodsByNameAndReturn`의 반환 타입 조회를 예외 격리하고, `ContainsOrdinal`이 `Ordinal` 비교자 `HashSet`만 고속 경로를 쓰도록 보장하며, `ResolveMemberSetter` 메서드 폴백에 `!method.IsGenericMethodDefinition` 가드를 추가했습니다.
+- **성능 (`SafeTextReader`·`HookHealth`):** `DetectStreamEncoding`의 8KB 프로브 버퍼를 `ArrayPool<byte>.Shared` 대여/반납으로 교체하고, `TryBuildSummaryLocked`의 정렬 델리게이트를 `static`으로 바꿨습니다.
+- **I/O·경로 방어 (`SafeTextReader`·`FileStampPathLogic`):** `ReadAllTextShared`에 `MaxTextFileBytes` 크기 상한을 추가하고, `IsWindowsReservedDeviceName`에 Microsoft 명세의 `COM0`/`LPT0` 및 위첨자 숫자(`¹²³`) 예약 장치명을 추가했습니다.
+
+### 테스트
+- 단위 테스트 7건 추가(총 412건 통과): `SafeTextReaderTests.WriteAllTextAtomic_CreatesMissingParentDir_AndLeavesNoTmpFiles`, `ReadAllTextShared_ReadsWithWriteHandleOpen_AndRejectsOversizedFile`, `FileStampPathLogicTests.IsWindowsReservedDeviceName_CoversZeroAndSuperscriptDigits` 및 기존 `COM0` 기대값 갱신(`true`).
+
 ## [1.8.10] - 2026-12-31
 
 2차 10회차 풀코스 감사·리팩토링(동작 유지, 구조·진단·성능·경로 방어·테스트 보강).
