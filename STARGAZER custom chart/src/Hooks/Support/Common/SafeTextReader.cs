@@ -52,7 +52,13 @@ namespace STARGAZER_custom_chart
         /// <summary>UTF-8(BOM 없음)로 임시 파일에 먼저 쓴 뒤 원자적으로 교체한다.</summary>
         internal static void WriteAllTextAtomic(string path, string contents)
         {
-            string tmpPath = path + ".tmp";
+            string? dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            string tmpPath = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
             try
             {
                 File.WriteAllText(tmpPath, contents, Utf8NoBom);

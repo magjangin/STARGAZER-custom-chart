@@ -308,12 +308,13 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
+            AudioClip? aliveClip = clip != null && clip.Pointer != IntPtr.Zero ? clip : null;
             foreach (object callback in callbacks)
             {
-                TryInvokeSingleArgCallback(callback, clip, "CustomBgm");
+                TryInvokeSingleArgCallback(callback, aliveClip, "CustomBgm");
             }
 
-            MelonLogger.Msg($"[CustomBgm] Completed pending callbacks: {path} count={callbacks.Count} clipReady={clip != null}");
+            MelonLogger.Msg($"[CustomBgm] Completed pending callbacks: {path} count={callbacks.Count} clipReady={aliveClip != null}");
         }
 
         [HarmonyPatch]
