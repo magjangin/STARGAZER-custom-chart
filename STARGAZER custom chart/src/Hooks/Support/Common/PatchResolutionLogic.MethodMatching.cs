@@ -232,12 +232,19 @@ namespace STARGAZER_custom_chart
             for (int i = 0; i < allMethods.Length; i++)
             {
                 MethodInfo candidate = allMethods[i];
-                if (!candidate.IsAbstract
-                    && !candidate.IsGenericMethod
-                    && string.Equals(candidate.Name, methodName, StringComparison.Ordinal)
-                    && candidate.ReturnType == expectedReturnType)
+                try
                 {
-                    matches.Add(candidate);
+                    if (!candidate.IsAbstract
+                        && !candidate.IsGenericMethod
+                        && string.Equals(candidate.Name, methodName, StringComparison.Ordinal)
+                        && candidate.ReturnType == expectedReturnType)
+                    {
+                        matches.Add(candidate);
+                    }
+                }
+                catch
+                {
+                    // 업데이트로 반환 형식이 깨진 인터롭 메서드 하나가 다른 정상 후보 탐색을 중단하지 않도록 건너뛴다.
                 }
             }
 
@@ -314,9 +321,9 @@ namespace STARGAZER_custom_chart
 
         private static bool ContainsOrdinal(IReadOnlyCollection<string> values, string target)
         {
-            if (values is ICollection<string> collection)
+            if (values is HashSet<string> set && ReferenceEquals(set.Comparer, StringComparer.Ordinal))
             {
-                return collection.Contains(target);
+                return set.Contains(target);
             }
 
             foreach (string value in values)
