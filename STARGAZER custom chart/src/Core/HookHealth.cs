@@ -153,7 +153,7 @@ namespace STARGAZER_custom_chart
 
             var builder = new StringBuilder();
             var sortedEntries = new List<KeyValuePair<string, Entry>>(Entries);
-            sortedEntries.Sort((a, b) => StringComparer.Ordinal.Compare(a.Key, b.Key));
+            sortedEntries.Sort(static (a, b) => StringComparer.Ordinal.Compare(a.Key, b.Key));
             for (int i = 0; i < sortedEntries.Count; i++)
             {
                 KeyValuePair<string, Entry> pair = sortedEntries[i];

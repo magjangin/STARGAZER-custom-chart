@@ -242,66 +242,73 @@ namespace STARGAZER_custom_chart
         private static Encoding DetectStreamEncoding(FileStream stream, out int bomLength)
         {
             int probeCapacity = (int)Math.Clamp(stream.Length, 1L, StreamProbeBytes + 64);
-            byte[] probe = new byte[probeCapacity];
-            int chunkTarget = Math.Min(StreamProbeBytes, probeCapacity);
-            int read = ReadStreamChunk(stream, probe, 0, chunkTarget);
-
-            if (TryDetectBomEncoding(probe, read, out bomLength, out Encoding bomEncoding))
+            byte[] probe = System.Buffers.ArrayPool<byte>.Shared.Rent(probeCapacity);
+            try
             {
-                return bomEncoding;
-            }
+                int chunkTarget = Math.Min(StreamProbeBytes, probeCapacity);
+                int read = ReadStreamChunk(stream, probe, 0, chunkTarget);
 
-            bomLength = 0;
-
-            while (read > 0)
-            {
-                int firstNonAscii = IndexOfNonAscii(probe, read);
-                if (firstNonAscii < 0)
+                if (TryDetectBomEncoding(probe, read, out bomLength, out Encoding bomEncoding))
                 {
-                    if (stream.Position >= stream.Length)
+                    return bomEncoding;
+                }
+
+                bomLength = 0;
+
+                while (read > 0)
+                {
+                    int firstNonAscii = IndexOfNonAscii(probe, read);
+                    if (firstNonAscii < 0)
                     {
-                        return Utf8NoBom;
+                        if (stream.Position >= stream.Length)
+                        {
+                            return Utf8NoBom;
+                        }
+
+                        read = ReadStreamChunk(stream, probe, 0, chunkTarget);
+                        continue;
                     }
 
-                    read = ReadStreamChunk(stream, probe, 0, chunkTarget);
-                    continue;
+                    bool hasMoreBytes = stream.Position < stream.Length;
+                    // 첫 비-ASCII 문자가 8KB 경계 끝자락에 걸렸을 때 멀티바이트 완성 + 후속 문맥 확보를 위해 최대 64바이트를 더 읽는다.
+                    if (hasMoreBytes && read - firstNonAscii < 32 && probeCapacity > read)
+                    {
+                        int extra = ReadStreamChunk(stream, probe, read, probeCapacity - read);
+                        read += extra;
+                        hasMoreBytes = stream.Position < stream.Length;
+                    }
+
+                    int validateLen = hasMoreBytes ? TrimIncompleteUtf8Tail(probe, read) : read;
+                    if (validateLen <= firstNonAscii && hasMoreBytes && probeCapacity > read)
+                    {
+                        int extra = ReadStreamChunk(stream, probe, read, probeCapacity - read);
+                        read += extra;
+                        hasMoreBytes = stream.Position < stream.Length;
+                        validateLen = hasMoreBytes ? TrimIncompleteUtf8Tail(probe, read) : read;
+                    }
+
+                    if (validateLen <= firstNonAscii)
+                    {
+                        return DetectLegacyEncoding(probe, 0, read, hasMoreBytes, out _);
+                    }
+
+                    try
+                    {
+                        Utf8Strict.GetCharCount(probe, 0, validateLen);
+                        return Utf8NoBom;
+                    }
+                    catch (DecoderFallbackException)
+                    {
+                        return DetectLegacyEncoding(probe, 0, read, hasMoreBytes, out _);
+                    }
                 }
 
-                bool hasMoreBytes = stream.Position < stream.Length;
-                // 첫 비-ASCII 문자가 8KB 경계 끝자락에 걸렸을 때 멀티바이트 완성 + 후속 문맥 확보를 위해 최대 64바이트를 더 읽는다.
-                if (hasMoreBytes && read - firstNonAscii < 32 && probe.Length > read)
-                {
-                    int extra = ReadStreamChunk(stream, probe, read, probe.Length - read);
-                    read += extra;
-                    hasMoreBytes = stream.Position < stream.Length;
-                }
-
-                int validateLen = hasMoreBytes ? TrimIncompleteUtf8Tail(probe, read) : read;
-                if (validateLen <= firstNonAscii && hasMoreBytes && probe.Length > read)
-                {
-                    int extra = ReadStreamChunk(stream, probe, read, probe.Length - read);
-                    read += extra;
-                    hasMoreBytes = stream.Position < stream.Length;
-                    validateLen = hasMoreBytes ? TrimIncompleteUtf8Tail(probe, read) : read;
-                }
-
-                if (validateLen <= firstNonAscii)
-                {
-                    return DetectLegacyEncoding(probe, 0, read, hasMoreBytes, out _);
-                }
-
-                try
-                {
-                    Utf8Strict.GetCharCount(probe, 0, validateLen);
-                    return Utf8NoBom;
-                }
-                catch (DecoderFallbackException)
-                {
-                    return DetectLegacyEncoding(probe, 0, read, hasMoreBytes, out _);
-                }
+                return Utf8NoBom;
             }
-
-            return Utf8NoBom;
+            finally
+            {
+                System.Buffers.ArrayPool<byte>.Shared.Return(probe);
+            }
         }
 
         private static bool TryDetectBomEncoding(byte[] probe, int read, out int bomLength, out Encoding encoding)
