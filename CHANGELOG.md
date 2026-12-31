@@ -2,7 +2,7 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
-## [Unreleased]
+## [1.8.11] - 2026-12-31
 
 ### 리팩토링
 - **코어·로더·서빙·주입 긴 메서드 분리 (`HookHealth`·`GameVersionLogic`·`SafeTextReader`·`CustomJacketSupport`·`TrackSelectorHookSupport`·`HookInvocationSupport.DualWrapper`):** `TryBuildSummaryLocked`/`ClassifyEntryState`, `TryParseAcfKeyValueLine`, `TryDetectBomEncoding`, `ClearMissingJacketState`/`TryGetCachedJacket`, `CollectClonePointers`, `TryResolvePatternActionMemberByName`/`TryResolvePatternActionMemberByType` 헬퍼를 분리했습니다.
