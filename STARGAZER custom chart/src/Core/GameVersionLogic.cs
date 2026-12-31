@@ -1,5 +1,4 @@
 using System;
-using System.Text.RegularExpressions;
 
 namespace STARGAZER_custom_chart
 {
@@ -171,10 +170,9 @@ namespace STARGAZER_custom_chart
             return null;
         }
 
-        private static readonly TimeSpan AcfRegexTimeout = TimeSpan.FromSeconds(1);
-
         // Steam appmanifest_*.acf(Valve KeyValues 텍스트)에서 줄 시작의 "key" "value" 첫 항목을 읽는다.
         // 따옴표와 줄 시작 앵커로 키 경계를 고정해 "buildid"가 "TargetBuildID"나 다른 값 안의 문자열에 걸리지 않는다(대소문자 무시).
+        // 동적 정규식 컴파일·타임아웃 위험을 피하고 할당을 줄이기 위해 ReadOnlySpan<char>로 줄 단위 스캔한다.
         internal static string? TryReadAcfValue(string? acfText, string key)
         {
             if (string.IsNullOrEmpty(acfText) || string.IsNullOrEmpty(key))
@@ -182,19 +180,77 @@ namespace STARGAZER_custom_chart
                 return null;
             }
 
-            try
+            ReadOnlySpan<char> keySpan = key.AsSpan();
+            ReadOnlySpan<char> text = acfText.AsSpan();
+            int lineStart = 0;
+
+            while (lineStart < text.Length)
             {
-                Match match = Regex.Match(
-                    acfText,
-                    "(?:^|\\r?\\n)[ \\t]*\"" + Regex.Escape(key) + "\"[ \\t]+\"([^\"\\r\\n]*)\"",
-                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
-                    AcfRegexTimeout);
-                return match.Success ? match.Groups[1].Value : null;
+                int newlineRel = text.Slice(lineStart).IndexOfAny('\r', '\n');
+                int lineEnd = newlineRel >= 0 ? lineStart + newlineRel : text.Length;
+                ReadOnlySpan<char> line = text.Slice(lineStart, lineEnd - lineStart);
+
+                int nextStart = lineEnd;
+                if (nextStart < text.Length)
+                {
+                    if (text[nextStart] == '\r' && nextStart + 1 < text.Length && text[nextStart + 1] == '\n')
+                    {
+                        nextStart += 2;
+                    }
+                    else
+                    {
+                        nextStart++;
+                    }
+                }
+                lineStart = nextStart;
+
+                int i = 0;
+                while (i < line.Length && (line[i] == ' ' || line[i] == '\t'))
+                {
+                    i++;
+                }
+
+                if (i >= line.Length || line[i] != '"')
+                {
+                    continue;
+                }
+
+                i++;
+                int keyCloseRel = line.Slice(i).IndexOf('"');
+                if (keyCloseRel < 0)
+                {
+                    continue;
+                }
+
+                ReadOnlySpan<char> foundKey = line.Slice(i, keyCloseRel);
+                if (!foundKey.Equals(keySpan, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                i += keyCloseRel + 1;
+                int sepStart = i;
+                while (i < line.Length && (line[i] == ' ' || line[i] == '\t'))
+                {
+                    i++;
+                }
+
+                if (i == sepStart || i >= line.Length || line[i] != '"')
+                {
+                    continue;
+                }
+
+                i++;
+                int valCloseRel = line.Slice(i).IndexOf('"');
+                if (valCloseRel < 0)
+                {
+                    continue;
+                }
+
+                return line.Slice(i, valCloseRel).ToString();
             }
-            catch (RegexMatchTimeoutException)
-            {
-                return null;
-            }
+
+            return null;
         }
 
         internal static SteamBuildState ClassifyBuild(string? buildId)

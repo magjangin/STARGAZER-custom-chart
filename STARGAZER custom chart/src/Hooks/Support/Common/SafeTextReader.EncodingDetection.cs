@@ -123,7 +123,7 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            return bestEncoding ?? Gb18030Encoding ?? Cp949Encoding ?? ShiftJisEncoding ?? Encoding.Default;
+            return bestEncoding ?? Gb18030Encoding ?? Cp949Encoding ?? ShiftJisEncoding ?? Utf8NoBom;
         }
 
         private static int ScoreShiftJis(byte[] bytes, int offset, int length, string decoded)
