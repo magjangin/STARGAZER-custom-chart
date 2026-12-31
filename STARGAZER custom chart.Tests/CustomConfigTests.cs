@@ -283,5 +283,21 @@ namespace STARGAZER_custom_chart.Tests
             CustomConfig.AttachLogger(null!, null!);
             CustomConfig.LogInfo("[Test] buffered safely");
         }
+
+        [Fact]
+        public void LoadFromFolder_AppendsMissingEntriesWithSharedHandleOpen()
+        {
+            string configPath = Path.Combine(_tempDir, "config.txt");
+            File.WriteAllText(configPath, "autoplay = true\n");
+
+            using (var reader = new FileStream(configPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                CustomConfig.Settings settings = CustomConfig.LoadFromFolder(_tempDir);
+                Assert.True(settings.AutoPlay);
+            }
+
+            string content = File.ReadAllText(configPath);
+            Assert.Contains("UnlockAll=", content);
+        }
     }
 }

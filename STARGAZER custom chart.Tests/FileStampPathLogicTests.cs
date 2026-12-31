@@ -54,5 +54,24 @@ namespace STARGAZER_custom_chart.Tests
         {
             Assert.Equal(expected, FileStampPathLogic.IsWindowsReservedDeviceName(fileName));
         }
+
+        [Theory]
+        [InlineData("bga.mp4", false)]
+        [InlineData("video/bga.mp4", false)]
+        [InlineData(@"video\bga.mp4", false)]
+        [InlineData("._bga.mp4", true)]
+        [InlineData("video/._bga.mp4", true)]
+        [InlineData(@"._video\bga.mp4", true)]
+        [InlineData("CON/bga.mp4", true)]
+        [InlineData(@"video\nul.mp4", true)]
+        [InlineData("sub/com1 .webm", true)]
+        [InlineData("sub/LPT9/movie.mp4", true)]
+        [InlineData("sub/console.mp4", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void HasDisallowedRelativePathSegment_RejectsAppleDoubleAndReservedSegments(string? relativePath, bool expected)
+        {
+            Assert.Equal(expected, FileStampPathLogic.HasDisallowedRelativePathSegment(relativePath));
+        }
     }
 }

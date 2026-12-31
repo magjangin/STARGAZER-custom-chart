@@ -303,5 +303,19 @@ namespace STARGAZER_custom_chart.Tests
             Assert.NotNull(album);
             Assert.EndsWith("b_valid.png", album!.JacketPath);
         }
+
+        [Fact]
+        public void TryLoad_SkipsAppleDoubleInfoBga_AndFallsBackToCandidate()
+        {
+            File.WriteAllText(Path.Combine(_tempDir, "._video.mp4"), "appledouble");
+            File.WriteAllText(Path.Combine(_tempDir, "bga.mp4"), "valid-mp4");
+            File.WriteAllText(Path.Combine(_tempDir, "info.txt"), "title = Test\nbga = ._video.mp4\n");
+            File.WriteAllText(Path.Combine(_tempDir, "chart.bms"), "#BPM 120");
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.EndsWith("bga.mp4", album!.BgaPath);
+        }
     }
 }
