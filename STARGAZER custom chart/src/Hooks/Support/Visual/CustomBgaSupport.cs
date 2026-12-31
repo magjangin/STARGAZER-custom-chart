@@ -553,7 +553,8 @@ namespace STARGAZER_custom_chart
             string? musicPath = CurrentPlayAlbum?.MusicPath;
             if (string.IsNullOrEmpty(musicPath)
                 || !CustomBgmClipCache.TryGetValue(ToServePath(musicPath), out BgmCacheEntry? entry)
-                || entry.Clip == null)
+                || entry.Clip == null
+                || entry.Clip.Pointer == IntPtr.Zero)
             {
                 return IntPtr.Zero;
             }
