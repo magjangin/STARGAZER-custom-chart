@@ -2,6 +2,31 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [Unreleased]
+
+2차 10회차 풀코스 감사·리팩토링(동작 유지, 구조·진단·성능·경로 방어·테스트 보강).
+
+### 리팩토링
+- `NoteMotionSupport.cs`: 프레임 공백 임계치(`FrameGapThreshold = 5`) 상수화 및 `IsAliveRectTransform`·`ResolveActiveNoteTransform` 헬퍼 분리(활성 프레임 틱 기반 프루닝·생존 가드 보존).
+- `PatchResolutionLogic.MethodMatching.cs`·`TrackUnlockAllPatch.cs`: `NarrowPool`·`FindSingleEnumGetter` 추출로 후보 탐색·열거형 게터 중복 제거.
+- `HookNoteProbes.Collection.cs`·`PatchTargetSupport.Resolution.cs`·`JudgeAllPerfectPatch.cs`: `FindCollectionMethod`·`JoinWithSeparator<T>` 추출 및 `ForceBlueJudgement` 조기 반환 평탄화.
+
+### 감사 · 보강
+- 예외 진단 일관화(`ReflectionSupport.cs`, `ModEntry.cs`, `CustomBgmSupport.Loader.cs`, `TrackSelectorCollectionSupport.cs`, `TrackSelectorCloningSupport.cs`, `JudgeAllPerfectPatch.cs`, `TrackUnlockAllPatch.cs`, `HookHealth.cs`): `FormatExceptionMessage`를 `internal`로 공용화하고 `TargetInvocationException` 언래핑 적용.
+- `SafeTextReader.EncodingDetection.cs`: `DetectLegacyEncoding`의 GB18030 점수 분기에서 누락된 `bestScore = score;` 갱신 수정.
+- 업데이트 내성·생존 가드(`PatchResolutionLogic.MethodMatching.cs`, `TrackSelectorCollectionSupport.cs`): `FindUniqueMethodAcrossTypes`의 `SafeGetMethods` 통일, `RegisterInjectedCustomTrack`의 `UnwrapAliveIl2Cpp` 생존 가드 추가.
+
+### 성능 · 플랫폼/경계
+- `PatchTargetSupport.Resolution.cs`: `IsConcreteIl2CppClass` 결과 캐시(`ConcurrentDictionary<Type, bool>`) 추가.
+- `ReflectionSupport.TypeAndSetter.cs`: `ResolveMemberSetter`에서 쓰기 가능 프로퍼티·필드 정규화를 exact/partial 탐색 전에 1회만 수행.
+- `CustomBgmSupport.Loader.cs`: `ResolveAudioType` 확장자 비교를 무할당 `ReadOnlySpan<char>`로 교체.
+- `FileStampPathLogic.cs`·`CustomAlbum.cs`·`CustomAlbumRegistry.cs`: 무할당 `IsWindowsReservedDeviceName(ReadOnlySpan<char>)` 및 `HasDisallowedRelativePathSegment` 추가, `info.txt` 상대 `bga=` 전 세그먼트와 앨범 하위 디렉터리의 AppleDouble(`._*`)·Windows 예약 장치 이름 차단.
+- `CustomConfig.Serialization.cs`: `AppendMissingEntries`가 `FileShare.ReadWrite | FileShare.Delete` 공유 모드로 쓰도록 통일.
+
+### 테스트 · 검증
+- 단위 테스트 15건 추가(총 405건 통과): `FileStampPathLogicTests.HasDisallowedRelativePathSegment`, `CustomAlbumTests.TryLoad_SkipsAppleDoubleInfoBga_AndFallsBackToCandidate`, `CustomConfigTests.LoadFromFolder_AppendsMissingEntriesWithSharedHandleOpen`.
+- Release 빌드(`-p:SkipDeploy=true`) 경고 0 / 오류 0, `tools/bodycheck`·`scripts/check_text_hygiene.py` 통과. 실기 미확인.
+
 ## [1.8.9] - 2026-12-31
 
 1~9회차 풀코스 감사·리팩토링(동작 유지, 구조·안정성·테스트 보강).
