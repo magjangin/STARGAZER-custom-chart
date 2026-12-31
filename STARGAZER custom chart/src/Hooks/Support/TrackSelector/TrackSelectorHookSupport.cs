@@ -85,11 +85,7 @@ namespace STARGAZER_custom_chart
                 // 1회 순회로 목록에 이미 든 커스텀 트랙 포인터와 복제 원본 후보(비커스텀)를 함께 수집한다.
                 (HashSet<IntPtr> presentClonePtrs, List<object> nonCustomTracks) = CollectPresentClonesAndCandidates(tracks, trackCount, enumerateLimit);
 
-                var clonePtrs = new IntPtr?[albums.Count];
-                for (int i = 0; i < albums.Count; i++)
-                {
-                    clonePtrs[i] = TryGetInjectedClone(albums[i], out IntPtr clonePtr, out _) ? clonePtr : null;
-                }
+                IntPtr?[] clonePtrs = CollectClonePointers(albums);
 
                 List<int> missingAlbums = CustomTrackInjectionLogic.FindAlbumsMissingFromList(clonePtrs, presentClonePtrs);
                 int alreadyPresent = albums.Count - missingAlbums.Count;
@@ -128,6 +124,17 @@ namespace STARGAZER_custom_chart
             {
                 MelonLogger.Warning($"[TrackSelector.Set] 처리 실패: {ex.GetType().Name}: {ex.Message}");
             }
+        }
+
+        private static IntPtr?[] CollectClonePointers(IReadOnlyList<CustomAlbum> albums)
+        {
+            var clonePtrs = new IntPtr?[albums.Count];
+            for (int i = 0; i < albums.Count; i++)
+            {
+                clonePtrs[i] = TryGetInjectedClone(albums[i], out IntPtr clonePtr, out _) ? clonePtr : null;
+            }
+
+            return clonePtrs;
         }
 
         private static void LogTrackSelectorSample(object tracks, int trackCount)

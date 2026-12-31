@@ -306,5 +306,38 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal("새 내용", File.ReadAllText(path, Encoding.UTF8));
             Assert.False(File.Exists(path + ".tmp"));
         }
+
+        [Fact]
+        public void WriteAllTextAtomic_CreatesMissingParentDir_AndLeavesNoTmpFiles()
+        {
+            string nestedDir = Path.Combine(_tempDir, "nested", "sub");
+            string path = Path.Combine(nestedDir, "stamp.txt");
+            SafeTextReader.WriteAllTextAtomic(path, "ok");
+
+            Assert.Equal("ok", File.ReadAllText(path, Encoding.UTF8));
+            Assert.Empty(Directory.GetFiles(nestedDir, "*.tmp"));
+        }
+
+        [Fact]
+        public void ReadAllTextShared_ReadsWithWriteHandleOpen_AndRejectsOversizedFile()
+        {
+            string path = Path.Combine(_tempDir, "shared.txt");
+            using (var writer = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            {
+                byte[] bytes = Encoding.UTF8.GetBytes("hello");
+                writer.Write(bytes, 0, bytes.Length);
+                writer.Flush();
+
+                Assert.Equal("hello", SafeTextReader.ReadAllTextShared(path));
+            }
+
+            string bigPath = Path.Combine(_tempDir, "shared_big.txt");
+            using (var stream = new FileStream(bigPath, FileMode.Create, FileAccess.Write))
+            {
+                stream.SetLength(SafeTextReader.MaxTextFileBytes + 1);
+            }
+
+            Assert.Throws<InvalidDataException>(() => SafeTextReader.ReadAllTextShared(bigPath));
+        }
     }
 }

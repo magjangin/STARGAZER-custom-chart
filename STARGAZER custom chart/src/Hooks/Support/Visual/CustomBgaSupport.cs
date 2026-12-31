@@ -373,6 +373,11 @@ namespace STARGAZER_custom_chart
 
         private static void UpdateBgaPauseAndDrift(VideoPlayer videoPlayer)
         {
+            if (videoPlayer == null || videoPlayer.Pointer == IntPtr.Zero)
+            {
+                return;
+            }
+
             AudioSource? activeMusicSource = _customBgaMusicSource;
             AudioClip? activeClip = null;
             bool musicAlive = false;
@@ -409,14 +414,15 @@ namespace STARGAZER_custom_chart
                 {
                     float rawResumeTime = activeMusicSource.time;
                     double resumeTime = double.IsFinite(rawResumeTime) ? Math.Max(0.0, rawResumeTime) : 0.0;
-                    if (BgaSyncLogic.IsPastVideoEnd(resumeTime, videoPlayer.length))
+                    double videoLength = videoPlayer.length;
+                    if (double.IsFinite(videoLength) && BgaSyncLogic.IsPastVideoEnd(resumeTime, videoLength))
                     {
                         // 영상이 음악보다 먼저 끝난 뒤의 일시정지 해제: 마지막 화면을 그대로 둔다.
                         _customBgaPausedByTimeScale = false;
                         _customBgaNextDriftCheckTime = Time.unscaledTime + 0.5f;
                         return;
                     }
-                    if (videoPlayer.length > 0.1 && resumeTime < videoPlayer.length - 0.1)
+                    if (double.IsFinite(videoLength) && videoLength > 0.1 && resumeTime < videoLength - 0.1)
                     {
                         videoPlayer.time = resumeTime;
                     }

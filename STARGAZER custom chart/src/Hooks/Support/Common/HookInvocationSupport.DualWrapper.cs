@@ -48,10 +48,26 @@ namespace STARGAZER_custom_chart
             }
 
             const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            PropertyInfo? prop = null;
+            TryResolvePatternActionMemberByName(loaderType, Flags, out PropertyInfo? prop, out FieldInfo? field);
+
+            // 업데이트로 onCompleted 이름이 바뀐 경우 타입(Action<Pattern>)으로 유일 멤버를 찾는다.
+            if (prop is null && field is null)
+            {
+                TryResolvePatternActionMemberByType(loaderType, Flags, out prop, out field);
+            }
+
+            _patternLoaderOnCompletedProperty = prop;
+            _patternLoaderOnCompletedField = field;
+            _patternLoaderOnCompletedOwner = loaderType;
+        }
+
+        private static void TryResolvePatternActionMemberByName(Type loaderType, BindingFlags flags, out PropertyInfo? prop, out FieldInfo? field)
+        {
+            prop = null;
+            field = null;
             try
             {
-                PropertyInfo? found = loaderType.GetProperty("onCompleted", Flags);
+                PropertyInfo? found = loaderType.GetProperty("onCompleted", flags);
                 if (found is not null && found.CanRead && found.CanWrite
                     && PatchResolutionLogic.SafeGetIndexParameters(found) is { Length: 0 }
                     && IsPatternActionType(found.PropertyType))
@@ -63,51 +79,48 @@ namespace STARGAZER_custom_chart
             {
             }
 
-            FieldInfo? field = null;
-            if (prop is null)
+            if (prop is not null)
             {
-                try
-                {
-                    FieldInfo? found = loaderType.GetField("onCompleted", Flags);
-                    if (found is not null && !found.IsInitOnly && !found.IsLiteral && IsPatternActionType(found.FieldType))
-                    {
-                        field = found;
-                    }
-                }
-                catch
-                {
-                }
+                return;
             }
 
-            // 업데이트로 onCompleted 이름이 바뀐 경우 타입(Action<Pattern>)으로 유일 멤버를 찾는다.
-            if (prop is null && field is null)
+            try
             {
-                PropertyInfo? singleProp = FindSinglePatternActionProperty(loaderType, Flags);
-                if (singleProp is not null)
+                FieldInfo? found = loaderType.GetField("onCompleted", flags);
+                if (found is not null && !found.IsInitOnly && !found.IsLiteral && IsPatternActionType(found.FieldType))
                 {
-                    prop = singleProp;
-                    if (LogOnce($"dualwrapper.resolve.{loaderType.FullName}"))
-                    {
-                        MelonLogger.Warning($"[HookPatch][resolve] {loaderType.FullName}.onCompleted 대신 타입 일치 프로퍼티 '{prop.Name}' 로 연결합니다.");
-                    }
-                }
-                else
-                {
-                    FieldInfo? singleField = FindSinglePatternActionField(loaderType, Flags);
-                    if (singleField is not null)
-                    {
-                        field = singleField;
-                        if (LogOnce($"dualwrapper.resolve.{loaderType.FullName}"))
-                        {
-                            MelonLogger.Warning($"[HookPatch][resolve] {loaderType.FullName}.onCompleted 대신 타입 일치 필드 '{field.Name}' 로 연결합니다.");
-                        }
-                    }
+                    field = found;
                 }
             }
+            catch
+            {
+            }
+        }
 
-            _patternLoaderOnCompletedProperty = prop;
-            _patternLoaderOnCompletedField = field;
-            _patternLoaderOnCompletedOwner = loaderType;
+        private static void TryResolvePatternActionMemberByType(Type loaderType, BindingFlags flags, out PropertyInfo? prop, out FieldInfo? field)
+        {
+            prop = null;
+            field = null;
+            PropertyInfo? singleProp = FindSinglePatternActionProperty(loaderType, flags);
+            if (singleProp is not null)
+            {
+                prop = singleProp;
+                if (LogOnce($"dualwrapper.resolve.{loaderType.FullName}"))
+                {
+                    MelonLogger.Warning($"[HookPatch][resolve] {loaderType.FullName}.onCompleted 대신 타입 일치 프로퍼티 '{prop.Name}' 로 연결합니다.");
+                }
+                return;
+            }
+
+            FieldInfo? singleField = FindSinglePatternActionField(loaderType, flags);
+            if (singleField is not null)
+            {
+                field = singleField;
+                if (LogOnce($"dualwrapper.resolve.{loaderType.FullName}"))
+                {
+                    MelonLogger.Warning($"[HookPatch][resolve] {loaderType.FullName}.onCompleted 대신 타입 일치 필드 '{field.Name}' 로 연결합니다.");
+                }
+            }
         }
 
         private static PropertyInfo? FindSinglePatternActionProperty(Type loaderType, BindingFlags flags)

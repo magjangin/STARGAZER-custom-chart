@@ -116,7 +116,7 @@ namespace STARGAZER_custom_chart
             }
 
             char digit = stem[3];
-            if (digit is < '1' or > '9')
+            if (!((digit >= '0' && digit <= '9') || digit == (char)0x00B9 || digit == (char)0x00B2 || digit == (char)0x00B3))
             {
                 return false;
             }

@@ -307,6 +307,7 @@ namespace STARGAZER_custom_chart
             foreach (MethodInfo method in methods)
             {
                 if (!method.IsGenericMethod
+                    && !method.IsGenericMethodDefinition
                     && method.Name.StartsWith("set_", StringComparison.Ordinal)
                     && PatchResolutionLogic.SafeGetParameterCount(method) == 1
                     && NameMatchesAny(method.Name, names))
@@ -321,6 +322,7 @@ namespace STARGAZER_custom_chart
             foreach (MethodInfo method in methods)
             {
                 if (!method.IsGenericMethod
+                    && !method.IsGenericMethodDefinition
                     && method.Name.StartsWith("Set", StringComparison.OrdinalIgnoreCase)
                     && !method.Name.StartsWith("set_", StringComparison.Ordinal)
                     && PatchResolutionLogic.SafeGetParameterCount(method) == 1

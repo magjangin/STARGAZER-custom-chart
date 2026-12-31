@@ -204,53 +204,63 @@ namespace STARGAZER_custom_chart
                 }
                 lineStart = nextStart;
 
-                int i = 0;
-                while (i < line.Length && (line[i] == ' ' || line[i] == '\t'))
+                if (TryParseAcfKeyValueLine(line, keySpan, out string? value))
                 {
-                    i++;
+                    return value;
                 }
-
-                if (i >= line.Length || line[i] != '"')
-                {
-                    continue;
-                }
-
-                i++;
-                int keyCloseRel = line.Slice(i).IndexOf('"');
-                if (keyCloseRel < 0)
-                {
-                    continue;
-                }
-
-                ReadOnlySpan<char> foundKey = line.Slice(i, keyCloseRel);
-                if (!foundKey.Equals(keySpan, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                i += keyCloseRel + 1;
-                int sepStart = i;
-                while (i < line.Length && (line[i] == ' ' || line[i] == '\t'))
-                {
-                    i++;
-                }
-
-                if (i == sepStart || i >= line.Length || line[i] != '"')
-                {
-                    continue;
-                }
-
-                i++;
-                int valCloseRel = line.Slice(i).IndexOf('"');
-                if (valCloseRel < 0)
-                {
-                    continue;
-                }
-
-                return line.Slice(i, valCloseRel).ToString();
             }
 
             return null;
+        }
+
+        private static bool TryParseAcfKeyValueLine(ReadOnlySpan<char> line, ReadOnlySpan<char> keySpan, out string? value)
+        {
+            value = null;
+            int i = 0;
+            while (i < line.Length && (line[i] == ' ' || line[i] == '\t'))
+            {
+                i++;
+            }
+
+            if (i >= line.Length || line[i] != '"')
+            {
+                return false;
+            }
+
+            i++;
+            int keyCloseRel = line.Slice(i).IndexOf('"');
+            if (keyCloseRel < 0)
+            {
+                return false;
+            }
+
+            ReadOnlySpan<char> foundKey = line.Slice(i, keyCloseRel);
+            if (!foundKey.Equals(keySpan, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            i += keyCloseRel + 1;
+            int sepStart = i;
+            while (i < line.Length && (line[i] == ' ' || line[i] == '\t'))
+            {
+                i++;
+            }
+
+            if (i == sepStart || i >= line.Length || line[i] != '"')
+            {
+                return false;
+            }
+
+            i++;
+            int valCloseRel = line.Slice(i).IndexOf('"');
+            if (valCloseRel < 0)
+            {
+                return false;
+            }
+
+            value = line.Slice(i, valCloseRel).ToString();
+            return true;
         }
 
         internal static SteamBuildState ClassifyBuild(string? buildId)

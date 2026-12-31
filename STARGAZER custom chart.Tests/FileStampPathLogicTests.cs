@@ -44,7 +44,7 @@ namespace STARGAZER_custom_chart.Tests
         [InlineData("com9.bms", true)]
         [InlineData("LPT1", true)]
         [InlineData("lpt9 .ogg", true)]
-        [InlineData("COM0", false)]
+        [InlineData("COM0", true)]
         [InlineData("COM10", false)]
         [InlineData("console.ogg", false)]
         [InlineData("normal.bms", false)]
@@ -72,6 +72,20 @@ namespace STARGAZER_custom_chart.Tests
         public void HasDisallowedRelativePathSegment_RejectsAppleDoubleAndReservedSegments(string? relativePath, bool expected)
         {
             Assert.Equal(expected, FileStampPathLogic.HasDisallowedRelativePathSegment(relativePath));
+        }
+
+        [Theory]
+        [InlineData("COM0.txt", true)]
+        [InlineData("lpt0", true)]
+        [InlineData("COM1.bms", true)]
+        [InlineData("LPT9.ogg", true)]
+        [InlineData("COMX.txt", false)]
+        public void IsWindowsReservedDeviceName_CoversZeroAndSuperscriptDigits(string fileName, bool expected)
+        {
+            Assert.Equal(expected, FileStampPathLogic.IsWindowsReservedDeviceName(fileName));
+            Assert.True(FileStampPathLogic.IsWindowsReservedDeviceName("COM" + (char)0x00B9 + ".txt"));
+            Assert.True(FileStampPathLogic.IsWindowsReservedDeviceName("LPT" + (char)0x00B2));
+            Assert.True(FileStampPathLogic.IsWindowsReservedDeviceName("COM" + (char)0x00B3));
         }
     }
 }

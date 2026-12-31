@@ -190,34 +190,12 @@ namespace STARGAZER_custom_chart
             DateTime lastWriteUtc = GetLastWriteTimeUtcThrottled(fullPath);
             if (lastWriteUtc == MissingFileStamp)
             {
-                EvictJacketCacheEntry(fullPath);
-                RemoveRecentServedJacket(fullPath);
-                CustomJacketFailedCache.Remove(fullPath);
+                ClearMissingJacketState(fullPath);
                 return null;
             }
-            if (CustomJacketFailedCache.TryGetValue(fullPath, out DateTime failedWriteUtc))
+            if (TryGetCachedJacket(fullPath, lastWriteUtc, out Sprite? cachedSprite))
             {
-                if (failedWriteUtc == lastWriteUtc)
-                {
-                    return null;
-                }
-
-                CustomJacketFailedCache.Remove(fullPath);
-            }
-
-            if (CustomJacketCache.TryGetValue(fullPath, out JacketCacheEntry? cached))
-            {
-                if (cached.Sprite != null
-                    && cached.Sprite.Pointer != IntPtr.Zero
-                    && cached.Texture != null
-                    && cached.Texture.Pointer != IntPtr.Zero
-                    && cached.LastWriteUtc == lastWriteUtc)
-                {
-                    cached.LastAccessSeq = ++_jacketAccessSeq;
-                    return cached.Sprite;
-                }
-
-                EvictJacketCacheEntry(fullPath);
+                return cachedSprite;
             }
 
             Texture2D? texture = null;
@@ -228,9 +206,7 @@ namespace STARGAZER_custom_chart
                 lastWriteUtc = GetLastWriteTimeUtcFresh(fullPath, out long fileLength);
                 if (lastWriteUtc == MissingFileStamp)
                 {
-                    EvictJacketCacheEntry(fullPath);
-                    RemoveRecentServedJacket(fullPath);
-                    CustomJacketFailedCache.Remove(fullPath);
+                    ClearMissingJacketState(fullPath);
                     return null;
                 }
 
@@ -268,6 +244,45 @@ namespace STARGAZER_custom_chart
                 MelonLogger.Warning($"[CustomJacket] 로드 실패: {fullPath}: {FormatExceptionMessage(ex)}");
                 return null;
             }
+        }
+
+        private static void ClearMissingJacketState(string fullPath)
+        {
+            EvictJacketCacheEntry(fullPath);
+            RemoveRecentServedJacket(fullPath);
+            CustomJacketFailedCache.Remove(fullPath);
+        }
+
+        private static bool TryGetCachedJacket(string fullPath, DateTime lastWriteUtc, out Sprite? cachedSprite)
+        {
+            cachedSprite = null;
+            if (CustomJacketFailedCache.TryGetValue(fullPath, out DateTime failedWriteUtc))
+            {
+                if (failedWriteUtc == lastWriteUtc)
+                {
+                    return true;
+                }
+
+                CustomJacketFailedCache.Remove(fullPath);
+            }
+
+            if (CustomJacketCache.TryGetValue(fullPath, out JacketCacheEntry? cached))
+            {
+                if (cached.Sprite != null
+                    && cached.Sprite.Pointer != IntPtr.Zero
+                    && cached.Texture != null
+                    && cached.Texture.Pointer != IntPtr.Zero
+                    && cached.LastWriteUtc == lastWriteUtc)
+                {
+                    cached.LastAccessSeq = ++_jacketAccessSeq;
+                    cachedSprite = cached.Sprite;
+                    return true;
+                }
+
+                EvictJacketCacheEntry(fullPath);
+            }
+
+            return false;
         }
 
         private static byte[]? TryReadJacketBytes(string fullPath, DateTime lastWriteUtc, long fileLength)

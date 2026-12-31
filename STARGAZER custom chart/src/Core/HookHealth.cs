@@ -109,77 +109,10 @@ namespace STARGAZER_custom_chart
 
                 _dirty = false;
 
-                if (_startupComplete)
-                {
-                    foreach (string feature in CriticalFeatures.Keys)
-                    {
-                        if (!Entries.ContainsKey(feature))
-                        {
-                            Entries[feature] = new Entry { Applied = 0, Expected = 1, Note = "패치 클래스가 실행되지 않음(PatchAll 중단 의심)" };
-                        }
-                    }
-                }
-
-                if (Entries.Count == 0)
+                if (!TryBuildSummaryLocked(out summary, out anyProblem, criticalProblems))
                 {
                     return;
                 }
-
-                var builder = new StringBuilder();
-                anyProblem = false;
-                var sortedEntries = new List<KeyValuePair<string, Entry>>(Entries);
-                sortedEntries.Sort((a, b) => StringComparer.Ordinal.Compare(a.Key, b.Key));
-                for (int i = 0; i < sortedEntries.Count; i++)
-                {
-                    KeyValuePair<string, Entry> pair = sortedEntries[i];
-                    Entry entry = pair.Value;
-                    string state;
-                    if (entry.Expected == 0)
-                    {
-                        state = "꺼짐";
-                    }
-                    else if (entry.Applied >= entry.Expected)
-                    {
-                        state = "정상";
-                    }
-                    else if (entry.Applied == 0)
-                    {
-                        state = "실패";
-                        anyProblem = true;
-                    }
-                    else
-                    {
-                        state = "일부";
-                        anyProblem = true;
-                    }
-
-                    if (entry.Expected > 0 && entry.Applied < entry.Expected
-                        && CriticalFeatures.TryGetValue(pair.Key, out string? consequence))
-                    {
-                        criticalProblems.Add($"{pair.Key} {state} ({entry.Applied}/{entry.Expected}) — {consequence}");
-                    }
-
-                    builder.Append("  - ").Append(pair.Key).Append(": ").Append(state);
-                    if (entry.Expected > 0)
-                    {
-                        builder.Append(" (").Append(entry.Applied).Append('/').Append(entry.Expected).Append(')');
-                    }
-
-                    if (!string.IsNullOrEmpty(entry.Note))
-                    {
-                        builder.Append(" — ").Append(entry.Note);
-                    }
-
-                    builder.Append('\n');
-                }
-
-                summary = builder.ToString().TrimEnd('\n');
-                if (string.Equals(summary, _lastSummary, StringComparison.Ordinal))
-                {
-                    return;
-                }
-
-                _lastSummary = summary;
             }
 
             if (anyProblem)
@@ -195,6 +128,80 @@ namespace STARGAZER_custom_chart
             {
                 MelonLogger.Error("[Health][CRITICAL] 핵심 기능이 적용되지 않았습니다!\n  - " + string.Join("\n  - ", criticalProblems));
             }
+        }
+
+        private static bool TryBuildSummaryLocked(out string summary, out bool anyProblem, List<string> criticalProblems)
+        {
+            summary = string.Empty;
+            anyProblem = false;
+
+            if (_startupComplete)
+            {
+                foreach (string feature in CriticalFeatures.Keys)
+                {
+                    if (!Entries.ContainsKey(feature))
+                    {
+                        Entries[feature] = new Entry { Applied = 0, Expected = 1, Note = "패치 클래스가 실행되지 않음(PatchAll 중단 의심)" };
+                    }
+                }
+            }
+
+            if (Entries.Count == 0)
+            {
+                return false;
+            }
+
+            var builder = new StringBuilder();
+            var sortedEntries = new List<KeyValuePair<string, Entry>>(Entries);
+            sortedEntries.Sort(static (a, b) => StringComparer.Ordinal.Compare(a.Key, b.Key));
+            for (int i = 0; i < sortedEntries.Count; i++)
+            {
+                KeyValuePair<string, Entry> pair = sortedEntries[i];
+                Entry entry = pair.Value;
+                string state = ClassifyEntryState(entry, ref anyProblem);
+
+                if (entry.Expected > 0 && entry.Applied < entry.Expected
+                    && CriticalFeatures.TryGetValue(pair.Key, out string? consequence))
+                {
+                    criticalProblems.Add($"{pair.Key} {state} ({entry.Applied}/{entry.Expected}) — {consequence}");
+                }
+
+                builder.Append("  - ").Append(pair.Key).Append(": ").Append(state);
+                if (entry.Expected > 0)
+                {
+                    builder.Append(" (").Append(entry.Applied).Append('/').Append(entry.Expected).Append(')');
+                }
+
+                if (!string.IsNullOrEmpty(entry.Note))
+                {
+                    builder.Append(" — ").Append(entry.Note);
+                }
+
+                builder.Append('\n');
+            }
+
+            summary = builder.ToString().TrimEnd('\n');
+            if (string.Equals(summary, _lastSummary, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            _lastSummary = summary;
+            return true;
+        }
+
+        private static string ClassifyEntryState(Entry entry, ref bool anyProblem)
+        {
+            if (entry.Expected == 0)
+            {
+                return "꺼짐";
+            }
+            if (entry.Applied >= entry.Expected)
+            {
+                return "정상";
+            }
+            anyProblem = true;
+            return entry.Applied == 0 ? "실패" : "일부";
         }
 
         // 게임 바이너리 지문(GameAssembly.dll + global-metadata.dat)을 이전 실행과 비교하고, Steam ACF의 buildid가
@@ -261,13 +268,9 @@ namespace STARGAZER_custom_chart
                     metadata?.LastWriteTimeUtc.Ticks);
                 string stampPath = Path.Combine(CustomConfig.FolderPath, ".game-fingerprint");
 
-                string? previous = null;
-                if (File.Exists(stampPath))
-                {
-                    using var stampStream = new FileStream(stampPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    using var stampReader = new StreamReader(stampStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-                    previous = stampReader.ReadToEnd().Trim();
-                }
+                string? previous = File.Exists(stampPath)
+                    ? SafeTextReader.ReadAllTextShared(stampPath).Trim()
+                    : null;
                 switch (GameVersionLogic.Compare(previous, current))
                 {
                     case FingerprintComparison.FirstRun:
@@ -348,12 +351,7 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                string acf;
-                using (var acfStream = new FileStream(acfPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                using (var acfReader = new StreamReader(acfStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
-                {
-                    acf = acfReader.ReadToEnd();
-                }
+                string acf = SafeTextReader.ReadAllTextShared(acfPath);
                 string? buildId = GameVersionLogic.TryReadAcfValue(acf, "buildid");
                 string? targetBuildId = GameVersionLogic.TryReadAcfValue(acf, "TargetBuildID");
                 string? autoUpdate = GameVersionLogic.TryReadAcfValue(acf, "AutoUpdateBehavior");
