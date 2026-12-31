@@ -229,8 +229,12 @@ namespace STARGAZER_custom_chart
                 {
                     return strategy.TryCast.Invoke(obj, null);
                 }
-                catch
+                catch (Exception ex)
                 {
+                    if (LogOnce($"CastToType.TryCast.{sourceType.FullName}.{targetType.FullName}"))
+                    {
+                        MelonLogger.Warning($"[TrackSelector] TryCast 실패({sourceType.Name} -> {targetType.Name}): {FormatExceptionMessage(ex)}");
+                    }
                     return null;
                 }
             }
@@ -245,8 +249,12 @@ namespace STARGAZER_custom_chart
                         return strategy.IntPtrCtor.Invoke(new object[] { ptr });
                     }
                 }
-                catch
+                catch (Exception ex)
                 {
+                    if (LogOnce($"CastToType.IntPtrCtor.{sourceType.FullName}.{targetType.FullName}"))
+                    {
+                        MelonLogger.Warning($"[TrackSelector] IntPtr 생성자 캐스트 실패({sourceType.Name} -> {targetType.Name}): {FormatExceptionMessage(ex)}");
+                    }
                 }
             }
 

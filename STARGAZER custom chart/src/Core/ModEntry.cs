@@ -60,7 +60,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                LoggerInstance.Warning($"[Mod] OnLateInitializeMelon failed: {ex.Message}");
+                LoggerInstance.Warning($"[Mod] OnLateInitializeMelon failed: {FormatExceptionMessage(ex)}");
             }
         }
 
@@ -98,7 +98,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                LoggerInstance.Warning($"[Mod] OnSceneWasLoaded failed: {ex.Message}");
+                LoggerInstance.Warning($"[Mod] OnSceneWasLoaded failed: {FormatExceptionMessage(ex)}");
             }
         }
 

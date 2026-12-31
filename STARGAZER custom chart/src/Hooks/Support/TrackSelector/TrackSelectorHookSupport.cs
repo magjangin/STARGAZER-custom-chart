@@ -306,7 +306,7 @@ namespace STARGAZER_custom_chart
                 }
                 catch (Exception ex)
                 {
-                    MelonLogger.Warning($"[TrackSelector.Set] Insert 실패({pending[i].Album.Name}): {ex.Message}");
+                    MelonLogger.Warning($"[TrackSelector.Set] Insert 실패({pending[i].Album.Name}): {FormatExceptionMessage(ex)}");
                 }
             }
 

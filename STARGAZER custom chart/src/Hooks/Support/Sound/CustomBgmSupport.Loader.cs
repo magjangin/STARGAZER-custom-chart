@@ -83,7 +83,7 @@ namespace STARGAZER_custom_chart
             {
                 // 진행 중 표시를 남겨 두면 이후 요청이 전부 "Loading"으로 보여 콜백이 영원히 대기한다.
                 CustomBgmLoadsInProgress.Remove(fullPath);
-                MelonLogger.Warning($"[CustomBgm] 디코딩 코루틴 시작 실패: {fullPath}: {ex.GetType().Name}: {ex.Message}");
+                MelonLogger.Warning($"[CustomBgm] 디코딩 코루틴 시작 실패: {fullPath}: {FormatExceptionMessage(ex)}");
                 return CustomAudioLoadState.Unavailable;
             }
         }
@@ -188,7 +188,7 @@ namespace STARGAZER_custom_chart
                     {
                         CustomBgmFailedCache[filePath] = lastWriteUtc;
                     }
-                    MelonLogger.Error($"[CustomBgm] 커스텀 BGM 요청 준비 실패: {filePath}: {ex.GetType().Name}: {ex.Message}");
+                    MelonLogger.Error($"[CustomBgm] 커스텀 BGM 요청 준비 실패: {filePath}: {FormatExceptionMessage(ex)}");
                     yield break;
                 }
 
@@ -243,15 +243,9 @@ namespace STARGAZER_custom_chart
             finally
             {
                 CustomBgmLoadsInProgress.Remove(filePath);
-                if (!cachedClip && completedClip != null && completedClip.Pointer != IntPtr.Zero)
+                if (!cachedClip && completedClip is not null)
                 {
-                    try
-                    {
-                        UnityEngine.Object.Destroy(completedClip);
-                    }
-                    catch
-                    {
-                    }
+                    SafeDestroyUnityObject(completedClip);
                     completedClip = null;
                 }
                 if (!cachedHandler)

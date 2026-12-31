@@ -265,7 +265,7 @@ namespace STARGAZER_custom_chart
                 {
                     CustomJacketFailedCache[fullPath] = lastWriteUtc;
                 }
-                MelonLogger.Warning($"[CustomJacket] 로드 실패: {fullPath}: {ex.Message}");
+                MelonLogger.Warning($"[CustomJacket] 로드 실패: {fullPath}: {FormatExceptionMessage(ex)}");
                 return null;
             }
         }
