@@ -272,13 +272,32 @@ namespace STARGAZER_custom_chart
             PropertyInfo[] properties = PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags);
             FieldInfo[] fields = PatchResolutionLogic.SafeGetFields(type, InstanceMemberFlags);
 
-            MemberSetter? exactMatch = FindSetterInMembers(properties, fields, names, exact: true);
+            // 멤버 이름 정규화(밑줄 제거 + 소문자)는 exact/partial 양쪽에서 재사용할 수 있도록 1회만 수행한다.
+            var writableProperties = new List<(PropertyInfo Member, string Normalized, bool IsBacking)>(properties.Length);
+            foreach (PropertyInfo property in properties)
+            {
+                if (property.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(property) is { Length: 0 })
+                {
+                    writableProperties.Add((property, NormalizeMemberName(property.Name), IsCompilerBackingMember(property.Name)));
+                }
+            }
+
+            var writableFields = new List<(FieldInfo Member, string Normalized, bool IsBacking)>(fields.Length);
+            foreach (FieldInfo field in fields)
+            {
+                if (!field.IsInitOnly && !field.IsLiteral)
+                {
+                    writableFields.Add((field, NormalizeMemberName(field.Name), IsCompilerBackingMember(field.Name)));
+                }
+            }
+
+            MemberSetter? exactMatch = FindSetterInMembers(writableProperties, writableFields, names, exact: true);
             if (exactMatch is not null)
             {
                 return exactMatch;
             }
 
-            MemberSetter? partialMatch = FindSetterInMembers(properties, fields, names, exact: false);
+            MemberSetter? partialMatch = FindSetterInMembers(writableProperties, writableFields, names, exact: false);
             if (partialMatch is not null)
             {
                 return partialMatch;
@@ -320,50 +339,33 @@ namespace STARGAZER_custom_chart
         }
 
         private static MemberSetter? FindSetterInMembers(
-            PropertyInfo[] properties,
-            FieldInfo[] fields,
+            List<(PropertyInfo Member, string Normalized, bool IsBacking)> writableProperties,
+            List<(FieldInfo Member, string Normalized, bool IsBacking)> writableFields,
             IReadOnlyList<string> names,
             bool exact)
         {
-            // 멤버 이름 정규화(밑줄 제거 + 소문자)는 후보 수와 무관하게 멤버당 1회만 한다.
-            var writableProperties = new List<(PropertyInfo Member, string Normalized)>(properties.Length);
-            foreach (PropertyInfo property in properties)
-            {
-                if (property.CanWrite
-                    && PatchResolutionLogic.SafeGetIndexParameters(property) is { Length: 0 }
-                    && (exact || !IsCompilerBackingMember(property.Name)))
-                {
-                    writableProperties.Add((property, NormalizeMemberName(property.Name)));
-                }
-            }
-
             for (int i = 0; i < names.Count; i++)
             {
-                foreach ((PropertyInfo property, string normalized) in writableProperties)
+                string candidate = names[i];
+                for (int j = 0; j < writableProperties.Count; j++)
                 {
-                    if (NormalizedNameMatches(normalized, names[i], exact))
+                    var entry = writableProperties[j];
+                    if ((exact || !entry.IsBacking) && NormalizedNameMatches(entry.Normalized, candidate, exact))
                     {
-                        return new MemberSetter(property, null, null);
+                        return new MemberSetter(entry.Member, null, null);
                     }
                 }
             }
 
-            var writableFields = new List<(FieldInfo Member, string Normalized)>(fields.Length);
-            foreach (FieldInfo field in fields)
-            {
-                if (!field.IsInitOnly && !field.IsLiteral && (exact || !IsCompilerBackingMember(field.Name)))
-                {
-                    writableFields.Add((field, NormalizeMemberName(field.Name)));
-                }
-            }
-
             for (int i = 0; i < names.Count; i++)
             {
-                foreach ((FieldInfo field, string normalized) in writableFields)
+                string candidate = names[i];
+                for (int j = 0; j < writableFields.Count; j++)
                 {
-                    if (NormalizedNameMatches(normalized, names[i], exact))
+                    var entry = writableFields[j];
+                    if ((exact || !entry.IsBacking) && NormalizedNameMatches(entry.Normalized, candidate, exact))
                     {
-                        return new MemberSetter(null, field, null);
+                        return new MemberSetter(null, entry.Member, null);
                     }
                 }
             }

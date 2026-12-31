@@ -90,15 +90,12 @@ namespace STARGAZER_custom_chart
 
         private static AudioType ResolveAudioType(string path)
         {
-            string ext = Path.GetExtension(path).ToLowerInvariant();
-            return ext switch
-            {
-                ".ogg" => AudioType.OGGVORBIS,
-                ".mp3" => AudioType.MPEG,
-                ".wav" => AudioType.WAV,
-                ".aif" or ".aiff" => AudioType.AIFF,
-                _ => AudioType.UNKNOWN,
-            };
+            ReadOnlySpan<char> ext = Path.GetExtension(path.AsSpan());
+            if (ext.Equals(".ogg", StringComparison.OrdinalIgnoreCase)) return AudioType.OGGVORBIS;
+            if (ext.Equals(".mp3", StringComparison.OrdinalIgnoreCase)) return AudioType.MPEG;
+            if (ext.Equals(".wav", StringComparison.OrdinalIgnoreCase)) return AudioType.WAV;
+            if (ext.Equals(".aif", StringComparison.OrdinalIgnoreCase) || ext.Equals(".aiff", StringComparison.OrdinalIgnoreCase)) return AudioType.AIFF;
+            return AudioType.UNKNOWN;
         }
 
         // 파일 머리로 형식을 판별해 AudioType을 정한다. 판별 불가·읽기 실패면 확장자(ResolveAudioType)로 폴백한다.
