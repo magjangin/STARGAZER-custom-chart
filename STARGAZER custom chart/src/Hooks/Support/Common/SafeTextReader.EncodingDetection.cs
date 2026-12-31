@@ -119,6 +119,7 @@ namespace STARGAZER_custom_chart
                 int score = ScoreGb18030(bytes, offset, length);
                 if (score > bestScore)
                 {
+                    bestScore = score;
                     bestEncoding = Gb18030Encoding;
                 }
             }

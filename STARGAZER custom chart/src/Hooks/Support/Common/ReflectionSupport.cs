@@ -10,7 +10,7 @@ namespace STARGAZER_custom_chart
     {
         private const BindingFlags InstanceMemberFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-        private static string FormatExceptionMessage(Exception ex)
+        internal static string FormatExceptionMessage(Exception ex)
         {
             if (ex is TargetInvocationException tie && tie.InnerException is not null)
             {

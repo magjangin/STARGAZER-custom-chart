@@ -20,7 +20,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                LoggerInstance.Warning($"[Mod] OnEarlyInitializeMelon failed: {ex.GetType().Name}: {ex.Message}");
+                LoggerInstance.Warning($"[Mod] OnEarlyInitializeMelon failed: {FormatExceptionMessage(ex)}");
             }
         }
 
@@ -123,7 +123,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                LoggerInstance.Warning($"[Mod] {stepName} failed: {ex.GetType().Name}: {ex.Message}");
+                LoggerInstance.Warning($"[Mod] {stepName} failed: {FormatExceptionMessage(ex)}");
             }
         }
 

@@ -91,13 +91,15 @@ namespace STARGAZER_custom_chart
         // Windows 예약 장치 이름(CON, PRN, AUX, NUL, COM1~9, LPT1~9) 여부.
         // 확장자를 붙인 형태("nul.mp4", "CON.bms")와 후행 공백/점("com1 .txt")도 장치로 해석되므로 함께 거른다.
         internal static bool IsWindowsReservedDeviceName(string? fileName)
+            => !string.IsNullOrWhiteSpace(fileName) && IsWindowsReservedDeviceName(fileName.AsSpan());
+
+        internal static bool IsWindowsReservedDeviceName(ReadOnlySpan<char> fileName)
         {
-            if (string.IsNullOrWhiteSpace(fileName))
+            ReadOnlySpan<char> span = fileName.Trim();
+            if (span.IsEmpty)
             {
                 return false;
             }
-
-            ReadOnlySpan<char> span = fileName.AsSpan().Trim();
             int dotIndex = span.IndexOf('.');
             ReadOnlySpan<char> stem = (dotIndex >= 0 ? span.Slice(0, dotIndex) : span).TrimEnd(' ');
             if (stem.Length is not (3 or 4))
@@ -122,6 +124,38 @@ namespace STARGAZER_custom_chart
             ReadOnlySpan<char> prefix = stem.Slice(0, 3);
             return prefix.Equals("COM", StringComparison.OrdinalIgnoreCase)
                 || prefix.Equals("LPT", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // 상대 경로(info.txt의 bga= 등)의 각 세그먼트에 macOS AppleDouble("._*") 또는 Windows 예약 장치 이름이 포함됐는지 검사한다.
+        internal static bool HasDisallowedRelativePathSegment(string? relativePath)
+        {
+            if (string.IsNullOrWhiteSpace(relativePath))
+            {
+                return false;
+            }
+
+            ReadOnlySpan<char> span = relativePath.AsSpan();
+            int start = 0;
+            while (start < span.Length)
+            {
+                int sep = span.Slice(start).IndexOfAny('/', '\\');
+                ReadOnlySpan<char> segment = sep < 0 ? span.Slice(start) : span.Slice(start, sep);
+                ReadOnlySpan<char> trimmed = segment.Trim();
+                if (trimmed.Length > 0
+                    && (trimmed.StartsWith("._", StringComparison.Ordinal) || IsWindowsReservedDeviceName(trimmed)))
+                {
+                    return true;
+                }
+
+                if (sep < 0)
+                {
+                    break;
+                }
+
+                start += sep + 1;
+            }
+
+            return false;
         }
 
         // Linux CI 환경에서도 Windows 경로 규칙(드라이브/UNC 절대 경로)을 동일하게 판별한다.

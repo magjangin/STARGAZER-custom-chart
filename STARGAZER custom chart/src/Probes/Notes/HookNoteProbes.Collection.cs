@@ -84,30 +84,10 @@ namespace STARGAZER_custom_chart
             }
             catch
             {
-                for (int i = 0; i < methods.Length; i++)
-                {
-                    MethodInfo m = methods[i];
-                    if (string.Equals(m.Name, "get_Item", StringComparison.Ordinal)
-                        && PatchResolutionLogic.SafeGetParameters(m) is { Length: 1 } p
-                        && p[0].ParameterType == typeof(int))
-                    {
-                        getItemMethod = m;
-                        break;
-                    }
-                }
+                getItemMethod = FindCollectionMethod(methods, "get_Item", 1, typeof(int));
             }
 
-            MethodInfo? addMethod = null;
-            for (int i = 0; i < methods.Length; i++)
-            {
-                MethodInfo m = methods[i];
-                if (string.Equals(m.Name, "Add", StringComparison.Ordinal)
-                    && PatchResolutionLogic.SafeGetParameterCount(m) == 1)
-                {
-                    addMethod = m;
-                    break;
-                }
-            }
+            MethodInfo? addMethod = FindCollectionMethod(methods, "Add", 1, firstParamType: null);
             Type? addItemType = addMethod is not null && PatchResolutionLogic.SafeGetParameters(addMethod) is { Length: 1 } addParams
                 ? addParams[0].ParameterType
                 : null;
@@ -119,16 +99,7 @@ namespace STARGAZER_custom_chart
             }
             catch
             {
-                for (int i = 0; i < methods.Length; i++)
-                {
-                    MethodInfo m = methods[i];
-                    if (string.Equals(m.Name, "Clear", StringComparison.Ordinal)
-                        && PatchResolutionLogic.SafeGetParameterCount(m) == 0)
-                    {
-                        clearMethod = m;
-                        break;
-                    }
-                }
+                clearMethod = FindCollectionMethod(methods, "Clear", 0, firstParamType: null);
             }
 
             var resolved = new CollectionAccessor(
@@ -143,6 +114,33 @@ namespace STARGAZER_custom_chart
                 CompiledMemberHelper.BuildCollectionClear(clearMethod));
             CollectionAccessorCache.TryAdd(type, resolved);
             return resolved;
+        }
+
+        private static MethodInfo? FindCollectionMethod(MethodInfo[] methods, string name, int paramCount, Type? firstParamType)
+        {
+            for (int i = 0; i < methods.Length; i++)
+            {
+                MethodInfo method = methods[i];
+                if (!string.Equals(method.Name, name, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (firstParamType is not null)
+                {
+                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(method);
+                    if (parameters is { Length: 1 } && parameters[0].ParameterType == firstParamType)
+                    {
+                        return method;
+                    }
+                }
+                else if (PatchResolutionLogic.SafeGetParameterCount(method) == paramCount)
+                {
+                    return method;
+                }
+            }
+
+            return null;
         }
 
         private static IEnumerable<object?> EnumerateCollectionItems(object collectionValue, int maxCount)

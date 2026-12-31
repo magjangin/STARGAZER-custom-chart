@@ -171,7 +171,12 @@ namespace STARGAZER_custom_chart
                 bool endsWithNewLine = EndsWithNewLine(filePath, fileEncoding);
                 string prefix = endsWithNewLine ? string.Empty : "\n";
 
-                File.AppendAllText(filePath, prefix + builder.ToString(), appendEncoding);
+                using (var stream = new FileStream(filePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+                using (var writer = new StreamWriter(stream, appendEncoding))
+                {
+                    writer.Write(prefix);
+                    writer.Write(builder.ToString());
+                }
                 LogInfo($"[Config] 새로 생긴 설정 {missing.Count}개를 config.txt에 추가했습니다.");
             }
             catch (Exception ex)

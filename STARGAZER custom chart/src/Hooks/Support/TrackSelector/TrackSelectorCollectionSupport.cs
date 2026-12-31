@@ -61,15 +61,16 @@ namespace STARGAZER_custom_chart
 
         private static bool RegisterInjectedCustomTrack(object track, CustomAlbum album)
         {
-            IntPtr ptr = TryGetIl2CppPointer(track);
-            if (ptr == IntPtr.Zero)
+            object? aliveTrack = UnwrapAliveIl2Cpp(track);
+            IntPtr ptr = aliveTrack is null ? IntPtr.Zero : TryGetIl2CppPointer(aliveTrack);
+            if (aliveTrack is null || ptr == IntPtr.Zero)
             {
                 MelonLogger.Warning($"[TrackSelector.Set] 커스텀 트랙 포인터를 얻지 못해 식별 등록에 실패했습니다: {album.Name}");
                 return false;
             }
 
-            InjectedCustomTrackAlbums[ptr] = (album, track);
-            InjectedCloneByAlbum[album] = (ptr, track);
+            InjectedCustomTrackAlbums[ptr] = (album, aliveTrack);
+            InjectedCloneByAlbum[album] = (ptr, aliveTrack);
             return true;
         }
 
@@ -160,11 +161,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[TrackSelector.Set] TryInsertAtStart 예외 발생: {ex.GetType().Name}: {ex.Message}");
-                if (ex.InnerException is not null)
-                {
-                    MelonLogger.Warning($"[TrackSelector.Set] TryInsertAtStart InnerException: {ex.InnerException.GetType().Name}: {ex.InnerException.Message}");
-                }
+                MelonLogger.Warning($"[TrackSelector.Set] TryInsertAtStart 예외 발생: {FormatExceptionMessage(ex)}");
                 return false;
             }
         }

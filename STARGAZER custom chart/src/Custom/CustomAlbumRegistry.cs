@@ -82,8 +82,11 @@ namespace STARGAZER_custom_chart
             Array.Sort(directories, StringComparer.OrdinalIgnoreCase);
             foreach (string dir in directories)
             {
-                // 맥에서 만든 zip을 풀면 생기는 부속 폴더(곡 없음)
-                if (Path.GetFileName(dir).Equals("__MACOSX", StringComparison.OrdinalIgnoreCase))
+                // 맥에서 만든 zip 부속 폴더(__MACOSX, ._*)와 Windows 예약 장치 이름은 건너뛴다.
+                string dirName = Path.GetFileName(dir);
+                if (dirName.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase)
+                    || dirName.StartsWith("._", StringComparison.Ordinal)
+                    || FileStampPathLogic.IsWindowsReservedDeviceName(dirName))
                 {
                     continue;
                 }
