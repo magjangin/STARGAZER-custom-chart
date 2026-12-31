@@ -173,68 +173,57 @@ namespace STARGAZER_custom_chart
             List<MethodInfo> pool = matches;
             if (preferredParamCount.HasValue)
             {
-                var arityMatches = new List<MethodInfo>(pool.Count);
-                for (int i = 0; i < pool.Count; i++)
+                int targetCount = preferredParamCount.Value;
+                if (NarrowPool(ref pool, m => SafeGetParameterCount(m) == targetCount, out MethodInfo? single))
                 {
-                    if (SafeGetParameterCount(pool[i]) == preferredParamCount.Value)
-                    {
-                        arityMatches.Add(pool[i]);
-                    }
-                }
-                if (arityMatches.Count == 1)
-                {
-                    return (arityMatches[0], reason, false, 1);
-                }
-
-                if (arityMatches.Count > 1)
-                {
-                    pool = arityMatches;
+                    return (single, reason, false, 1);
                 }
             }
 
-            var declaredMatches = new List<MethodInfo>(pool.Count);
-            for (int i = 0; i < pool.Count; i++)
+            if (NarrowPool(ref pool, m => m.DeclaringType == targetType, out MethodInfo? singleDeclared))
             {
-                if (pool[i].DeclaringType == targetType)
-                {
-                    declaredMatches.Add(pool[i]);
-                }
-            }
-            if (declaredMatches.Count == 1)
-            {
-                return (declaredMatches[0], reason, false, 1);
-            }
-
-            if (declaredMatches.Count > 1)
-            {
-                pool = declaredMatches;
+                return (singleDeclared, reason, false, 1);
             }
 
             if (!string.IsNullOrEmpty(expectedFirstParamShortName))
             {
-                var typedMatches = new List<MethodInfo>(pool.Count);
-                for (int i = 0; i < pool.Count; i++)
+                if (NarrowPool(
+                    ref pool,
+                    m => SafeGetParameters(m) is { Length: > 0 } p
+                        && MatchesTypeShortName(p[0].ParameterType, expectedFirstParamShortName, expectByRef: false),
+                    out MethodInfo? singleTyped))
                 {
-                    ParameterInfo[]? parameters = SafeGetParameters(pool[i]);
-                    if (parameters is { Length: > 0 }
-                        && MatchesTypeShortName(parameters[0].ParameterType, expectedFirstParamShortName, expectByRef: false))
-                    {
-                        typedMatches.Add(pool[i]);
-                    }
-                }
-
-                if (typedMatches.Count == 1)
-                {
-                    return (typedMatches[0], reason, false, 1);
-                }
-
-                if (typedMatches.Count > 1)
-                {
-                    pool = typedMatches;
+                    return (singleTyped, reason, false, 1);
                 }
             }
 
             return (null, reason, true, pool.Count);
+        }
+
+        private static bool NarrowPool(ref List<MethodInfo> pool, Func<MethodInfo, bool> predicate, out MethodInfo? single)
+        {
+            var filtered = new List<MethodInfo>(pool.Count);
+            for (int i = 0; i < pool.Count; i++)
+            {
+                if (predicate(pool[i]))
+                {
+                    filtered.Add(pool[i]);
+                }
+            }
+
+            if (filtered.Count == 1)
+            {
+                single = filtered[0];
+                return true;
+            }
+
+            if (filtered.Count > 1)
+            {
+                pool = filtered;
+            }
+
+            single = null;
+            return false;
         }
 
         private static List<MethodInfo> FilterMethodsByNameAndReturn(MethodInfo[] allMethods, string methodName, Type expectedReturnType)

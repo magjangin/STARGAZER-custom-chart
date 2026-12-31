@@ -213,30 +213,8 @@ namespace STARGAZER_custom_chart
                 // ELockType 같은 고유 enum 반환 타입이면 이름이 완전히 바뀌어도 유일한 인자 0개 getter로 폴백한다.
                 if (getter == null && expectedReturnType.IsEnum)
                 {
-                    MethodInfo? singleEnumGetter = null;
-                    bool multipleEnumGetters = false;
-                    foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(targetType, Flags))
-                    {
-                        if (candidate.DeclaringType == targetType
-                            && !candidate.IsAbstract
-                            && !candidate.IsGenericMethod
-                            && !candidate.IsGenericMethodDefinition
-                            && !candidate.ContainsGenericParameters
-                            && candidate.Name.StartsWith("get_", StringComparison.Ordinal)
-                            && PatchResolutionLogic.SafeGetParameterCount(candidate) == 0
-                            && candidate.ReturnType == expectedReturnType)
-                        {
-                            if (singleEnumGetter is not null)
-                            {
-                                multipleEnumGetters = true;
-                                break;
-                            }
-
-                            singleEnumGetter = candidate;
-                        }
-                    }
-
-                    if (!multipleEnumGetters && singleEnumGetter is not null)
+                    MethodInfo? singleEnumGetter = FindSingleEnumGetter(targetType, expectedReturnType, Flags);
+                    if (singleEnumGetter is not null)
                     {
                         getter = singleEnumGetter;
                         if (_warned.Add($"resolve.enum.{key}.{getter.Name}"))
@@ -255,6 +233,32 @@ namespace STARGAZER_custom_chart
                     MelonLogger.Warning($"[UnlockAllPatch] {key} 패치 중 예외: {ex.GetType().Name}: {ex.Message}");
                 }
             }
+        }
+
+        private static MethodInfo? FindSingleEnumGetter(Type targetType, Type expectedReturnType, BindingFlags flags)
+        {
+            MethodInfo? single = null;
+            foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(targetType, flags))
+            {
+                if (candidate.DeclaringType == targetType
+                    && !candidate.IsAbstract
+                    && !candidate.IsGenericMethod
+                    && !candidate.IsGenericMethodDefinition
+                    && !candidate.ContainsGenericParameters
+                    && candidate.Name.StartsWith("get_", StringComparison.Ordinal)
+                    && PatchResolutionLogic.SafeGetParameterCount(candidate) == 0
+                    && candidate.ReturnType == expectedReturnType)
+                {
+                    if (single is not null)
+                    {
+                        return null;
+                    }
+
+                    single = candidate;
+                }
+            }
+
+            return single;
         }
 
         private static MethodInfo? FindGetterByName(Type targetType, string propName, Type expectedReturnType, BindingFlags flags)
