@@ -107,5 +107,47 @@ namespace STARGAZER_custom_chart
         // 메인 스레드 전용: Harmony 훅과 Unity 콜백 모두 메인 스레드에서 실행된다.
         private static bool EnableForceAutoPlayAtPlayerBasePlay => CustomConfig.AutoPlay;
         internal static bool IsCustomChartPlayActive;
+
+        private static void SafeDestroyUnityObject(UnityEngine.Object? obj)
+        {
+            if (obj == null || obj.Pointer == IntPtr.Zero)
+            {
+                return;
+            }
+
+            try
+            {
+                UnityEngine.Object.Destroy(obj);
+            }
+            catch
+            {
+            }
+        }
+
+        private static List<string> CollectAlbumPreloadPaths(int maxEntries, Func<CustomAlbum, string?> selectPath)
+        {
+            var preloadPaths = new List<string>();
+            var queuedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (CustomAlbum album in CustomAlbumRegistry.GetAlbums())
+            {
+                if (maxEntries > 0 && preloadPaths.Count >= maxEntries)
+                {
+                    break;
+                }
+
+                string? path = selectPath(album);
+                if (path is not null)
+                {
+                    string servePath = ToServePath(path);
+                    if (queuedPaths.Add(servePath))
+                    {
+                        preloadPaths.Add(servePath);
+                    }
+                }
+            }
+
+            return preloadPaths;
+        }
     }
 }

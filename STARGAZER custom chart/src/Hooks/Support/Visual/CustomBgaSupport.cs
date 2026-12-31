@@ -485,16 +485,7 @@ namespace STARGAZER_custom_chart
 
             GameObject? overlayGo = _customBgaObject;
             _customBgaObject = null;
-            if (overlayGo != null && overlayGo.Pointer != IntPtr.Zero)
-            {
-                try
-                {
-                    UnityEngine.Object.Destroy(overlayGo);
-                }
-                catch
-                {
-                }
-            }
+            SafeDestroyUnityObject(overlayGo);
 
             RenderTexture? rt = _customBgaRenderTexture;
             _customBgaRenderTexture = null;
@@ -503,11 +494,11 @@ namespace STARGAZER_custom_chart
                 try
                 {
                     rt.Release();
-                    UnityEngine.Object.Destroy(rt);
                 }
                 catch
                 {
                 }
+                SafeDestroyUnityObject(rt);
             }
         }
 

@@ -46,26 +46,9 @@ namespace STARGAZER_custom_chart
 
         private static void StartCustomJacketPreload()
         {
-            int maxEntries = CustomConfig.JacketCacheMaxEntries;
-            var preloadPaths = new List<string>();
-            var queuedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (CustomAlbum album in CustomAlbumRegistry.GetAlbums())
-            {
-                if (maxEntries > 0 && preloadPaths.Count >= maxEntries)
-                {
-                    break;
-                }
-
-                if (album.JacketPath is not null)
-                {
-                    string servePath = ToServePath(album.JacketPath);
-                    if (queuedPaths.Add(servePath))
-                    {
-                        preloadPaths.Add(servePath);
-                    }
-                }
-            }
+            List<string> preloadPaths = CollectAlbumPreloadPaths(
+                CustomConfig.JacketCacheMaxEntries,
+                static album => album.JacketPath);
 
             if (preloadPaths.Count == 0)
             {
@@ -146,24 +129,15 @@ namespace STARGAZER_custom_chart
                 try
                 {
                     texFromSprite = cached.Sprite.texture;
-                    UnityEngine.Object.Destroy(cached.Sprite);
                 }
                 catch
                 {
                 }
+                SafeDestroyUnityObject(cached.Sprite);
             }
 
             Texture2D? tex = (cached.Texture != null && cached.Texture.Pointer != IntPtr.Zero) ? cached.Texture : texFromSprite;
-            if (tex != null && tex.Pointer != IntPtr.Zero)
-            {
-                try
-                {
-                    UnityEngine.Object.Destroy(tex);
-                }
-                catch
-                {
-                }
-            }
+            SafeDestroyUnityObject(tex);
         }
 
         private static void EnforceJacketCacheLimit(string keepPath)
@@ -376,22 +350,6 @@ namespace STARGAZER_custom_chart
             sprite.name = "CustomJacket_" + Path.GetFileNameWithoutExtension(fullPath);
             sprite.hideFlags |= HideFlags.DontUnloadUnusedAsset;
             return (texture, sprite);
-        }
-
-        private static void SafeDestroyUnityObject(UnityEngine.Object? obj)
-        {
-            if (obj == null || obj.Pointer == IntPtr.Zero)
-            {
-                return;
-            }
-
-            try
-            {
-                UnityEngine.Object.Destroy(obj);
-            }
-            catch
-            {
-            }
         }
 
         [HarmonyPatch]
