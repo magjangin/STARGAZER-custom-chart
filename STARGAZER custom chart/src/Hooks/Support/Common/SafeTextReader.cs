@@ -45,6 +45,10 @@ namespace STARGAZER_custom_chart
         internal static string ReadAllTextShared(string path)
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length > MaxTextFileBytes)
+            {
+                throw new InvalidDataException($"텍스트 파일이 상한({MaxTextFileBytes}바이트)을 초과했습니다: {path}");
+            }
             using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
             return reader.ReadToEnd();
         }
