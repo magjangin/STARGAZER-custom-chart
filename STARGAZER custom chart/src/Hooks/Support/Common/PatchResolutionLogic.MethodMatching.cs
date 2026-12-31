@@ -266,12 +266,8 @@ namespace STARGAZER_custom_chart
                     continue;
                 }
 
-                MethodInfo[] declared;
-                try
-                {
-                    declared = type.GetMethods(AllDeclaredMethods);
-                }
-                catch
+                MethodInfo[] declared = SafeGetMethods(type, AllDeclaredMethods);
+                if (declared.Length == 0)
                 {
                     continue;
                 }

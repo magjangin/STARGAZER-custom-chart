@@ -65,7 +65,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[TrackSelector.Set] CloneTrackData 실패: {ex.Message}");
+                MelonLogger.Warning($"[TrackSelector.Set] CloneTrackData 실패: {FormatExceptionMessage(ex)}");
                 return null;
             }
         }
@@ -118,7 +118,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[TrackSelector.Set] INNER_TrackData(metaData) 생성 실패: {ex.Message}");
+                MelonLogger.Warning($"[TrackSelector.Set] INNER_TrackData(metaData) 생성 실패: {FormatExceptionMessage(ex)}");
                 return null;
             }
         }
@@ -172,7 +172,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[TrackSelector.Set] CloneIl2CppObject 실패: {ex.Message}");
+                MelonLogger.Warning($"[TrackSelector.Set] CloneIl2CppObject 실패: {FormatExceptionMessage(ex)}");
                 return null;
             }
         }
@@ -279,9 +279,9 @@ namespace STARGAZER_custom_chart
                 }
                 catch (Exception ex)
                 {
-                    if (LogOnce($"Clone.Field.{source.GetType().FullName}.{field.Name}"))
+                    if (LogOnce($"Clone.Field.{sourceType.FullName}.{field.Name}"))
                     {
-                        MelonLogger.Warning($"[TrackSelector.Set] 필드 복사 건너뜀({source.GetType().Name}.{field.Name}): {ex.Message}");
+                        MelonLogger.Warning($"[TrackSelector.Set] 필드 복사 건너뜀({sourceType.Name}.{field.Name}): {FormatExceptionMessage(ex)}");
                     }
                 }
             }
@@ -297,9 +297,9 @@ namespace STARGAZER_custom_chart
                 }
                 catch (Exception ex)
                 {
-                    if (LogOnce($"Clone.Prop.{source.GetType().FullName}.{prop.Name}"))
+                    if (LogOnce($"Clone.Prop.{sourceType.FullName}.{prop.Name}"))
                     {
-                        MelonLogger.Warning($"[TrackSelector.Set] 프로퍼티 복사 건너뜀({source.GetType().Name}.{prop.Name}): {ex.Message}");
+                        MelonLogger.Warning($"[TrackSelector.Set] 프로퍼티 복사 건너뜀({sourceType.Name}.{prop.Name}): {FormatExceptionMessage(ex)}");
                     }
                 }
             }

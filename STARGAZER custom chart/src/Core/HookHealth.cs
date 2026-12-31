@@ -301,7 +301,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[Health] 게임 바이너리 지문 확인 실패(무시): {ex.GetType().Name}: {ex.Message}");
+                MelonLogger.Warning($"[Health] 게임 바이너리 지문 확인 실패(무시): {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
             }
         }
 
@@ -388,7 +388,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[Health] Steam 빌드 확인 실패(무시): {ex.GetType().Name}: {ex.Message}");
+                MelonLogger.Warning($"[Health] Steam 빌드 확인 실패(무시): {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
             }
         }
     }
