@@ -208,14 +208,13 @@ namespace STARGAZER_custom_chart
             if (!string.IsNullOrWhiteSpace(infoBga))
             {
                 string candidate = infoBga.Trim();
-                if (!Path.IsPathRooted(candidate))
+                if (!Path.IsPathRooted(candidate) && !FileStampPathLogic.HasDisallowedRelativePathSegment(candidate))
                 {
                     try
                     {
                         string combined = Path.GetFullPath(Path.Combine(directoryPath, candidate));
                         string dirPrefix = Path.TrimEndingDirectorySeparator(directoryPath) + Path.DirectorySeparatorChar;
                         if (combined.StartsWith(dirPrefix, StringComparison.OrdinalIgnoreCase)
-                            && !FileStampPathLogic.IsWindowsReservedDeviceName(Path.GetFileName(combined))
                             && IsNonEmptyFile(combined))
                         {
                             return combined;
