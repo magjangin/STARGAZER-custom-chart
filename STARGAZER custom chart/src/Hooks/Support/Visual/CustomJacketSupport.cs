@@ -260,81 +260,18 @@ namespace STARGAZER_custom_chart
                     return null;
                 }
 
-                if (fileLength <= 0)
+                byte[]? bytes = TryReadJacketBytes(fullPath, lastWriteUtc, fileLength);
+                if (bytes is null)
                 {
-                    CustomJacketFailedCache[fullPath] = lastWriteUtc;
                     return null;
                 }
 
-                if (fileLength > MaxJacketFileBytes)
+                (texture, sprite) = CreateJacketSpriteFromBytes(fullPath, lastWriteUtc, bytes);
+                if (texture is null || sprite is null)
                 {
-                    CustomJacketFailedCache[fullPath] = lastWriteUtc;
-                    MelonLogger.Warning($"[CustomJacket] 자켓 이미지가 너무 큽니다({fileLength} bytes > {MaxJacketFileBytes}): {fullPath}");
                     return null;
                 }
 
-                byte[] bytes;
-                using (var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                {
-                    if (stream.Length <= 0)
-                    {
-                        CustomJacketFailedCache[fullPath] = lastWriteUtc;
-                        return null;
-                    }
-
-                    if (stream.Length > MaxJacketFileBytes)
-                    {
-                        CustomJacketFailedCache[fullPath] = lastWriteUtc;
-                        MelonLogger.Warning($"[CustomJacket] 자켓 이미지가 너무 큽니다({stream.Length} bytes > {MaxJacketFileBytes}): {fullPath}");
-                        return null;
-                    }
-
-                    int length = (int)stream.Length;
-                    bytes = new byte[length];
-                    int offset = 0;
-                    while (offset < length)
-                    {
-                        int read = stream.Read(bytes, offset, length - offset);
-                        if (read <= 0)
-                        {
-                            break;
-                        }
-                        offset += read;
-                    }
-
-                    if (offset != length)
-                    {
-                        Array.Resize(ref bytes, offset);
-                    }
-                }
-                if (bytes.Length == 0)
-                {
-                    CustomJacketFailedCache[fullPath] = lastWriteUtc;
-                    return null;
-                }
-
-                texture = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false);
-                if (!ImageConversion.LoadImage(texture, bytes, markNonReadable: true))
-                {
-                    CustomJacketFailedCache[fullPath] = lastWriteUtc;
-                    MelonLogger.Warning($"[CustomJacket] 이미지 디코딩 실패: {fullPath}");
-                    SafeDestroyUnityObject(texture);
-                    texture = null;
-                    return null;
-                }
-                texture.hideFlags |= HideFlags.DontUnloadUnusedAsset;
-
-                sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
-                if (sprite == null || sprite.Pointer == IntPtr.Zero)
-                {
-                    CustomJacketFailedCache[fullPath] = lastWriteUtc;
-                    MelonLogger.Warning($"[CustomJacket] Sprite 생성 실패: {fullPath}");
-                    SafeDestroyUnityObject(texture);
-                    texture = null;
-                    return null;
-                }
-                sprite.name = "CustomJacket_" + Path.GetFileNameWithoutExtension(fullPath);
-                sprite.hideFlags |= HideFlags.DontUnloadUnusedAsset;
                 EvictJacketCacheEntry(fullPath);
                 EnforceJacketCacheLimit(fullPath);
                 CustomJacketFailedCache.Remove(fullPath);
@@ -357,6 +294,88 @@ namespace STARGAZER_custom_chart
                 MelonLogger.Warning($"[CustomJacket] 로드 실패: {fullPath}: {ex.Message}");
                 return null;
             }
+        }
+
+        private static byte[]? TryReadJacketBytes(string fullPath, DateTime lastWriteUtc, long fileLength)
+        {
+            if (fileLength <= 0)
+            {
+                CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                return null;
+            }
+
+            if (fileLength > MaxJacketFileBytes)
+            {
+                CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                MelonLogger.Warning($"[CustomJacket] 자켓 이미지가 너무 큽니다({fileLength} bytes > {MaxJacketFileBytes}): {fullPath}");
+                return null;
+            }
+
+            using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length <= 0)
+            {
+                CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                return null;
+            }
+
+            if (stream.Length > MaxJacketFileBytes)
+            {
+                CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                MelonLogger.Warning($"[CustomJacket] 자켓 이미지가 너무 큽니다({stream.Length} bytes > {MaxJacketFileBytes}): {fullPath}");
+                return null;
+            }
+
+            int length = (int)stream.Length;
+            var bytes = new byte[length];
+            int offset = 0;
+            while (offset < length)
+            {
+                int read = stream.Read(bytes, offset, length - offset);
+                if (read <= 0)
+                {
+                    break;
+                }
+                offset += read;
+            }
+
+            if (offset != length)
+            {
+                Array.Resize(ref bytes, offset);
+            }
+
+            if (bytes.Length == 0)
+            {
+                CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                return null;
+            }
+
+            return bytes;
+        }
+
+        private static (Texture2D? Texture, Sprite? Sprite) CreateJacketSpriteFromBytes(string fullPath, DateTime lastWriteUtc, byte[] bytes)
+        {
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false);
+            if (!ImageConversion.LoadImage(texture, bytes, markNonReadable: true))
+            {
+                CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                MelonLogger.Warning($"[CustomJacket] 이미지 디코딩 실패: {fullPath}");
+                SafeDestroyUnityObject(texture);
+                return (null, null);
+            }
+            texture.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+
+            Sprite? sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            if (sprite == null || sprite.Pointer == IntPtr.Zero)
+            {
+                CustomJacketFailedCache[fullPath] = lastWriteUtc;
+                MelonLogger.Warning($"[CustomJacket] Sprite 생성 실패: {fullPath}");
+                SafeDestroyUnityObject(texture);
+                return (null, null);
+            }
+
+            sprite.name = "CustomJacket_" + Path.GetFileNameWithoutExtension(fullPath);
+            sprite.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+            return (texture, sprite);
         }
 
         private static void SafeDestroyUnityObject(UnityEngine.Object? obj)
