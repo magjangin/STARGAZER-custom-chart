@@ -268,13 +268,9 @@ namespace STARGAZER_custom_chart
                     metadata?.LastWriteTimeUtc.Ticks);
                 string stampPath = Path.Combine(CustomConfig.FolderPath, ".game-fingerprint");
 
-                string? previous = null;
-                if (File.Exists(stampPath))
-                {
-                    using var stampStream = new FileStream(stampPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    using var stampReader = new StreamReader(stampStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-                    previous = stampReader.ReadToEnd().Trim();
-                }
+                string? previous = File.Exists(stampPath)
+                    ? SafeTextReader.ReadAllTextShared(stampPath).Trim()
+                    : null;
                 switch (GameVersionLogic.Compare(previous, current))
                 {
                     case FingerprintComparison.FirstRun:
@@ -355,12 +351,7 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                string acf;
-                using (var acfStream = new FileStream(acfPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                using (var acfReader = new StreamReader(acfStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
-                {
-                    acf = acfReader.ReadToEnd();
-                }
+                string acf = SafeTextReader.ReadAllTextShared(acfPath);
                 string? buildId = GameVersionLogic.TryReadAcfValue(acf, "buildid");
                 string? targetBuildId = GameVersionLogic.TryReadAcfValue(acf, "TargetBuildID");
                 string? autoUpdate = GameVersionLogic.TryReadAcfValue(acf, "AutoUpdateBehavior");

@@ -41,6 +41,14 @@ namespace STARGAZER_custom_chart
             (ShiftJisEncoding, ShiftJisStrict) = TryGetEncodingPair(932);
         }
 
+        /// <summary>다른 프로세스가 쓰기로 열어 둔 파일도 읽을 수 있게 공유 모드로 UTF-8(BOM 자동 감지) 텍스트를 읽는다.</summary>
+        internal static string ReadAllTextShared(string path)
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            return reader.ReadToEnd();
+        }
+
         /// <summary>UTF-8(BOM 없음)로 임시 파일에 먼저 쓴 뒤 원자적으로 교체한다.</summary>
         internal static void WriteAllTextAtomic(string path, string contents)
         {
@@ -124,31 +132,9 @@ namespace STARGAZER_custom_chart
         private static string DecodeBytes(byte[] bytes, int length)
         {
             string content;
-
-            // 1. UTF-8 BOM 감지
-            if (length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            if (TryDetectBomEncoding(bytes, length, out int bomLength, out Encoding bomEncoding))
             {
-                content = Encoding.UTF8.GetString(bytes, 3, length - 3);
-            }
-            // 2. UTF-32 LE BOM 감지 (FF FE 00 00은 UTF-16 LE FF FE와 앞 2바이트가 겹치므로 먼저 본다)
-            else if (length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
-            {
-                content = Encoding.UTF32.GetString(bytes, 4, length - 4);
-            }
-            // 2b. UTF-32 BE BOM 감지 (00 00 FE FF)
-            else if (length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
-            {
-                content = Utf32BeNoBom.GetString(bytes, 4, length - 4);
-            }
-            // 3. UTF-16 LE BOM 감지
-            else if (length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
-            {
-                content = Encoding.Unicode.GetString(bytes, 2, length - 2);
-            }
-            // 4. UTF-16 BE BOM 감지
-            else if (length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
-            {
-                content = Encoding.BigEndianUnicode.GetString(bytes, 2, length - 2);
+                content = bomEncoding.GetString(bytes, bomLength, length - bomLength);
             }
             else
             {
@@ -191,16 +177,7 @@ namespace STARGAZER_custom_chart
                 }
 
                 byte[] bytes = new byte[(int)length];
-                int totalRead = 0;
-                while (totalRead < bytes.Length)
-                {
-                    int chunk = stream.Read(bytes, totalRead, bytes.Length - totalRead);
-                    if (chunk <= 0)
-                    {
-                        break;
-                    }
-                    totalRead += chunk;
-                }
+                int totalRead = ReadStreamChunk(stream, bytes, 0, bytes.Length);
 
                 if (totalRead == 0)
                 {
