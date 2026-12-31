@@ -263,34 +263,9 @@ namespace STARGAZER_custom_chart
             int chunkTarget = Math.Min(StreamProbeBytes, probeCapacity);
             int read = ReadStreamChunk(stream, probe, 0, chunkTarget);
 
-            if (read >= 3 && probe[0] == 0xEF && probe[1] == 0xBB && probe[2] == 0xBF)
+            if (TryDetectBomEncoding(probe, read, out bomLength, out Encoding bomEncoding))
             {
-                bomLength = 3;
-                return Encoding.UTF8;
-            }
-
-            if (read >= 4 && probe[0] == 0xFF && probe[1] == 0xFE && probe[2] == 0x00 && probe[3] == 0x00)
-            {
-                bomLength = 4;
-                return Encoding.UTF32;
-            }
-
-            if (read >= 4 && probe[0] == 0x00 && probe[1] == 0x00 && probe[2] == 0xFE && probe[3] == 0xFF)
-            {
-                bomLength = 4;
-                return Utf32BeNoBom;
-            }
-
-            if (read >= 2 && probe[0] == 0xFF && probe[1] == 0xFE)
-            {
-                bomLength = 2;
-                return Encoding.Unicode;
-            }
-
-            if (read >= 2 && probe[0] == 0xFE && probe[1] == 0xFF)
-            {
-                bomLength = 2;
-                return Encoding.BigEndianUnicode;
+                return bomEncoding;
             }
 
             bomLength = 0;
@@ -344,6 +319,43 @@ namespace STARGAZER_custom_chart
             }
 
             return Utf8NoBom;
+        }
+
+        private static bool TryDetectBomEncoding(byte[] probe, int read, out int bomLength, out Encoding encoding)
+        {
+            if (read >= 3 && probe[0] == 0xEF && probe[1] == 0xBB && probe[2] == 0xBF)
+            {
+                bomLength = 3;
+                encoding = Encoding.UTF8;
+                return true;
+            }
+            if (read >= 4 && probe[0] == 0xFF && probe[1] == 0xFE && probe[2] == 0x00 && probe[3] == 0x00)
+            {
+                bomLength = 4;
+                encoding = Encoding.UTF32;
+                return true;
+            }
+            if (read >= 4 && probe[0] == 0x00 && probe[1] == 0x00 && probe[2] == 0xFE && probe[3] == 0xFF)
+            {
+                bomLength = 4;
+                encoding = Utf32BeNoBom;
+                return true;
+            }
+            if (read >= 2 && probe[0] == 0xFF && probe[1] == 0xFE)
+            {
+                bomLength = 2;
+                encoding = Encoding.Unicode;
+                return true;
+            }
+            if (read >= 2 && probe[0] == 0xFE && probe[1] == 0xFF)
+            {
+                bomLength = 2;
+                encoding = Encoding.BigEndianUnicode;
+                return true;
+            }
+            bomLength = 0;
+            encoding = Utf8NoBom;
+            return false;
         }
 
         private static int IndexOfNonAscii(byte[] buffer, int length)
