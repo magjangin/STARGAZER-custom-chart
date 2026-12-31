@@ -154,13 +154,7 @@ namespace STARGAZER_custom_chart
         private static Dictionary<int, BmsMeasure> ReadNotes(string[] rawLines, MeasureData measures, SoundIdTable ids, double bpm, List<string> warnings)
         {
             var measuresByIndex = new Dictionary<int, BmsMeasure>();
-
-            // 마디 길이 분수는 같은 마디의 여러 채널 줄에서 공유하므로 마디당 1회만 계산한다.
-            var ratioFractions = new Dictionary<int, (int Num, int Denom)>(measures.LengthRatios.Count);
-            foreach (KeyValuePair<int, double> pair in measures.LengthRatios)
-            {
-                ratioFractions[pair.Key] = ToPreciseFraction(pair.Value);
-            }
+            Dictionary<int, (int Num, int Denom)> ratioFractions = BuildRatioFractions(measures.LengthRatios);
 
             // 채널 51~69 (LNTYPE 1 / 롱노트 채널) 노트는 원본 LN 채널별로 모아 마디·박자 순 정렬 후
             // HoldStart/HoldEnd를 교대 부여한다. 이렇게 하면:
@@ -173,60 +167,9 @@ namespace STARGAZER_custom_chart
 
             foreach ((int lineIdx, int measureIndex, int channel) in measures.NoteLines)
             {
-                // "#00111: 0101"처럼 콜론 뒤에 빈칸이 있으면 길이가 홀수가 되어 줄 전체(노트 전부)가 빠졌다.
-                ReadOnlySpan<char> data = rawLines[lineIdx].AsSpan().Trim().Slice(7).Trim();
-                if (data.IsEmpty)
+                if (!TryReadNoteLine(rawLines[lineIdx], measureIndex, channel, measures, ratioFractions, measuresByIndex, ids, bpm, lnNotesByRawChannel, ref lnNoteOrder))
                 {
-                    continue;
-                }
-
-                if (data.Length % chunkWidth != 0)
-                {
-                    // 확장(3자리) 차트에 2자리 줄이 섞이는 등 폭이 맞지 않는 줄은 노트를 통째로 잃는다. 조용히 버리지 않고 경고로 남긴다.
                     widthMismatchLines++;
-                    continue;
-                }
-
-                if (!measuresByIndex.TryGetValue(measureIndex, out BmsMeasure? measure))
-                {
-                    double lengthRatio = measures.LengthRatios.TryGetValue(measureIndex, out double r) ? r : 1.0;
-                    measure = new BmsMeasure(measureIndex, lengthRatio, bpm);
-                    measuresByIndex[measureIndex] = measure;
-                }
-
-                (int Num, int Denom) ratio = ratioFractions.TryGetValue(measureIndex, out var fraction) ? fraction : (1, 1);
-                int slotCount = data.Length / chunkWidth;
-
-                // 채널 51~59 (1P LN) 및 61~69 (2P LN) -> 일반 노트 채널(11~19 / 21~29)로 매핑하고 시작/끝 교대 적용
-                bool isLnChannel = channel is (>= 51 and <= 59) or (>= 61 and <= 69);
-                int effectiveChannel = NormalizeToCoreChannel(isLnChannel ? channel - 40 : channel);
-
-                for (int slot = 0; slot < slotCount; slot++)
-                {
-                    ReadOnlySpan<char> chunk = data.Slice(slot * chunkWidth, chunkWidth);
-                    if (IsZeroSoundChunk(chunk))
-                    {
-                        continue;
-                    }
-
-                    string soundId = ids.Intern(chunk);
-                    (int numerator, int denominator) = SlotBeat(slot, slotCount, ratio);
-                    BmsNoteKind kind = !isLnChannel && ids.KindBySoundId.TryGetValue(soundId, out BmsNoteKind found)
-                        ? found
-                        : BmsNoteKind.Normal;
-
-                    var note = new BmsNoteEvent(effectiveChannel, numerator, denominator, soundId, kind, channel);
-                    measure.Notes.Add(note);
-
-                    if (isLnChannel)
-                    {
-                        if (!lnNotesByRawChannel.TryGetValue(channel, out var lnNotes))
-                        {
-                            lnNotes = new List<(int, int, BmsNoteEvent)>();
-                            lnNotesByRawChannel[channel] = lnNotes;
-                        }
-                        lnNotes.Add((measureIndex, lnNoteOrder++, note));
-                    }
                 }
             }
 
@@ -244,6 +187,111 @@ namespace STARGAZER_custom_chart
             }
 
             return measuresByIndex;
+        }
+
+        private static Dictionary<int, (int Num, int Denom)> BuildRatioFractions(Dictionary<int, double> lengthRatios)
+        {
+            // 마디 길이 분수는 같은 마디의 여러 채널 줄에서 공유하므로 마디당 1회만 계산한다.
+            var ratioFractions = new Dictionary<int, (int Num, int Denom)>(lengthRatios.Count);
+            foreach (KeyValuePair<int, double> pair in lengthRatios)
+            {
+                ratioFractions[pair.Key] = ToPreciseFraction(pair.Value);
+            }
+
+            return ratioFractions;
+        }
+
+        /// <summary>한 노트 줄을 해석해 마디에 추가한다. 사운드 ID 폭 배수가 아니면 false를 반환한다.</summary>
+        private static bool TryReadNoteLine(
+            string rawLine,
+            int measureIndex,
+            int channel,
+            MeasureData measures,
+            Dictionary<int, (int Num, int Denom)> ratioFractions,
+            Dictionary<int, BmsMeasure> measuresByIndex,
+            SoundIdTable ids,
+            double bpm,
+            Dictionary<int, List<(int MeasureIndex, int Order, BmsNoteEvent Note)>> lnNotesByRawChannel,
+            ref int lnNoteOrder)
+        {
+            int chunkWidth = ids.ChunkWidth;
+            // "#00111: 0101"처럼 콜론 뒤에 빈칸이 있으면 길이가 홀수가 되어 줄 전체(노트 전부)가 빠졌다.
+            ReadOnlySpan<char> data = rawLine.AsSpan().Trim().Slice(7).Trim();
+            if (data.IsEmpty)
+            {
+                return true;
+            }
+
+            if (data.Length % chunkWidth != 0)
+            {
+                // 확장(3자리) 차트에 2자리 줄이 섞이는 등 폭이 맞지 않는 줄은 노트를 통째로 잃는다. 조용히 버리지 않고 경고로 남긴다.
+                return false;
+            }
+
+            BmsMeasure measure = GetOrCreateMeasure(measuresByIndex, measures.LengthRatios, measureIndex, bpm);
+            (int Num, int Denom) ratio = ratioFractions.TryGetValue(measureIndex, out var fraction) ? fraction : (1, 1);
+            int slotCount = data.Length / chunkWidth;
+
+            // 채널 51~59 (1P LN) 및 61~69 (2P LN) -> 일반 노트 채널(11~19 / 21~29)로 매핑하고 시작/끝 교대 적용
+            bool isLnChannel = channel is (>= 51 and <= 59) or (>= 61 and <= 69);
+            int effectiveChannel = NormalizeToCoreChannel(isLnChannel ? channel - 40 : channel);
+
+            for (int slot = 0; slot < slotCount; slot++)
+            {
+                ReadOnlySpan<char> chunk = data.Slice(slot * chunkWidth, chunkWidth);
+                if (IsZeroSoundChunk(chunk))
+                {
+                    continue;
+                }
+
+                string soundId = ids.Intern(chunk);
+                (int numerator, int denominator) = SlotBeat(slot, slotCount, ratio);
+                BmsNoteKind kind = !isLnChannel && ids.KindBySoundId.TryGetValue(soundId, out BmsNoteKind found)
+                    ? found
+                    : BmsNoteKind.Normal;
+
+                var note = new BmsNoteEvent(effectiveChannel, numerator, denominator, soundId, kind, channel);
+                measure.Notes.Add(note);
+
+                if (isLnChannel)
+                {
+                    AddLnChannelNote(lnNotesByRawChannel, channel, measureIndex, ref lnNoteOrder, note);
+                }
+            }
+
+            return true;
+        }
+
+        private static BmsMeasure GetOrCreateMeasure(
+            Dictionary<int, BmsMeasure> measuresByIndex,
+            Dictionary<int, double> lengthRatios,
+            int measureIndex,
+            double bpm)
+        {
+            if (!measuresByIndex.TryGetValue(measureIndex, out BmsMeasure? measure))
+            {
+                double lengthRatio = lengthRatios.TryGetValue(measureIndex, out double r) ? r : 1.0;
+                measure = new BmsMeasure(measureIndex, lengthRatio, bpm);
+                measuresByIndex[measureIndex] = measure;
+            }
+
+            return measure;
+        }
+
+        private static void AddLnChannelNote(
+            Dictionary<int, List<(int MeasureIndex, int Order, BmsNoteEvent Note)>> lnNotesByRawChannel,
+            int channel,
+            int measureIndex,
+            ref int lnNoteOrder,
+            BmsNoteEvent note)
+        {
+            if (!lnNotesByRawChannel.TryGetValue(channel, out var lnNotes))
+            {
+                lnNotes = new List<(int, int, BmsNoteEvent)>();
+                lnNotesByRawChannel[channel] = lnNotes;
+            }
+
+            lnNotes.Add((measureIndex, lnNoteOrder++, note));
         }
 
         /// <summary>마디 안 칸 위치를 박 단위의 약분한 분수로 바꾼다.</summary>
