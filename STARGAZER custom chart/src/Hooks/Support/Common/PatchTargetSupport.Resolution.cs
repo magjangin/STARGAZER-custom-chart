@@ -440,42 +440,27 @@ namespace STARGAZER_custom_chart
         }
 
         private static string JoinTypeFullNames(IReadOnlyList<Type> types)
-        {
-            if (types.Count == 0)
-            {
-                return string.Empty;
-            }
-
-            var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < types.Count; i++)
-            {
-                if (i > 0)
-                {
-                    sb.Append(", ");
-                }
-
-                sb.Append(types[i].FullName);
-            }
-
-            return sb.ToString();
-        }
+            => JoinWithSeparator(types, ", ", static t => t.FullName ?? t.Name);
 
         private static string JoinMethodDescriptions(IReadOnlyList<MethodInfo> methods)
+            => JoinWithSeparator(methods, " | ", DescribeMethod);
+
+        private static string JoinWithSeparator<T>(IReadOnlyList<T> items, string separator, Func<T, string> formatter)
         {
-            if (methods.Count == 0)
+            if (items.Count == 0)
             {
                 return string.Empty;
             }
 
             var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < methods.Count; i++)
+            for (int i = 0; i < items.Count; i++)
             {
                 if (i > 0)
                 {
-                    sb.Append(" | ");
+                    sb.Append(separator);
                 }
 
-                sb.Append(DescribeMethod(methods[i]));
+                sb.Append(formatter(items[i]));
             }
 
             return sb.ToString();
