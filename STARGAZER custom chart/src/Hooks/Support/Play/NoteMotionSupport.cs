@@ -30,6 +30,7 @@ namespace STARGAZER_custom_chart
         private static readonly System.Random NoteMotionRandom = new System.Random();
         private static readonly List<IntPtr> StaleNoteMotionKeys = new List<IntPtr>();
 
+        private const int FrameGapThreshold = 5;
         private static int NoteMotionLastPruneActiveTick;
         private static int _noteMotionActiveTick;
         private static int _noteMotionLastActiveFrame = -1;
@@ -79,23 +80,23 @@ namespace STARGAZER_custom_chart
 
                 // 파괴된 RectTransform에 접근하지 않도록 Unity null(== / !=)과 Pointer를 함께 확인한다.
                 RectTransform? transform = state.RectTransform;
-                if (transform == null || transform.Pointer == IntPtr.Zero)
+                if (!IsAliveRectTransform(transform))
                 {
                     return;
                 }
 
-                // 일시정지/히치(>5프레임 공백) 후 복귀 시에도 살아 있는 동일 RectTransform이면 BasePosition을 복원해야
+                // 일시정지/히치(>FrameGapThreshold 프레임 공백) 후 복귀 시에도 살아 있는 동일 RectTransform이면 BasePosition을 복원해야
                 // 가로 흔들림 오프셋이 영구 드리프트로 굳지 않는다.
-                if (frame - state.LastFrame > 5)
+                if (frame - state.LastFrame > FrameGapThreshold)
                 {
                     RectTransform? liveTransform = TryGetNoteRectTransform(note);
-                    if (liveTransform == null || liveTransform.Pointer == IntPtr.Zero || liveTransform.Pointer != state.TransformPtr)
+                    if (!IsAliveRectTransform(liveTransform) || liveTransform!.Pointer != state.TransformPtr)
                     {
                         return;
                     }
                 }
 
-                transform.anchoredPosition = state.BasePosition;
+                transform!.anchoredPosition = state.BasePosition;
             }
             catch (Exception ex)
             {
@@ -132,35 +133,14 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                bool hasFrameGap = hasKnown && (frame - known!.LastFrame > 5);
-                RectTransform? transform = hasKnown && known!.RectTransform != null && known.RectTransform.Pointer != IntPtr.Zero
-                    ? known.RectTransform
-                    : null;
-                if (hasFrameGap && transform != null)
+                bool hasFrameGap = hasKnown && (frame - known!.LastFrame > FrameGapThreshold);
+                RectTransform? transform = ResolveActiveNoteTransform(note, ref hasKnown, known, hasFrameGap);
+                if (transform is null)
                 {
-                    RectTransform? liveTransform = TryGetNoteRectTransform(note);
-                    if (liveTransform == null || liveTransform.Pointer == IntPtr.Zero || liveTransform.Pointer != known!.TransformPtr)
-                    {
-                        // 포인터가 새 노트로 재사용됨
-                        transform = liveTransform != null && liveTransform.Pointer != IntPtr.Zero ? liveTransform : null;
-                        hasKnown = false;
-                    }
+                    return;
                 }
 
                 bool isNewNote = !hasKnown;
-                if (transform == null)
-                {
-                    transform = TryGetNoteRectTransform(note);
-                    if (transform == null || transform.Pointer == IntPtr.Zero)
-                    {
-                        return;
-                    }
-
-                    if (!isNewNote && transform.Pointer != known!.TransformPtr)
-                    {
-                        isNewNote = true;
-                    }
-                }
 
                 Vector2 basePosition = transform.anchoredPosition;
 
@@ -406,6 +386,46 @@ namespace STARGAZER_custom_chart
             return NoteMotionFrameTime;
         }
 
+        private static bool IsAliveRectTransform(RectTransform? rect)
+            => rect != null && rect.Pointer != IntPtr.Zero;
+
+        private static RectTransform? ResolveActiveNoteTransform(
+            Il2CppObjectBase note,
+            ref bool hasKnown,
+            NoteMotionState? known,
+            bool hasFrameGap)
+        {
+            RectTransform? transform = hasKnown && IsAliveRectTransform(known!.RectTransform)
+                ? known.RectTransform
+                : null;
+            if (hasFrameGap && transform != null)
+            {
+                RectTransform? liveTransform = TryGetNoteRectTransform(note);
+                if (!IsAliveRectTransform(liveTransform) || liveTransform!.Pointer != known!.TransformPtr)
+                {
+                    // 포인터가 새 노트로 재사용됨
+                    transform = IsAliveRectTransform(liveTransform) ? liveTransform : null;
+                    hasKnown = false;
+                }
+            }
+
+            if (transform == null)
+            {
+                transform = TryGetNoteRectTransform(note);
+                if (!IsAliveRectTransform(transform))
+                {
+                    return null;
+                }
+
+                if (hasKnown && transform!.Pointer != known!.TransformPtr)
+                {
+                    hasKnown = false;
+                }
+            }
+
+            return transform;
+        }
+
         private static RectTransform? TryGetNoteRectTransform(Il2CppObjectBase note)
         {
             // 새 노트를 처음 볼 때만 불린다. 파괴된 객체를 거르려면 여기서는 Unity 비교와 네이티브 포인터를 함께 확인한다.
@@ -423,7 +443,7 @@ namespace STARGAZER_custom_chart
 
             RectTransform? rect = transform.TryCast<RectTransform>();
             // 캐시 쪽은 is null로만 보므로, 파괴된 Unity 객체 래퍼가 남지 않게 null로 정규화한다.
-            return rect == null || rect.Pointer == IntPtr.Zero ? null : rect;
+            return IsAliveRectTransform(rect) ? rect : null;
         }
 
         private static void PruneNoteMotionStates()
@@ -441,7 +461,7 @@ namespace STARGAZER_custom_chart
                 if (NoteMotionLogic.ShouldPruneState(
                     _noteMotionActiveTick,
                     pair.Value.LastActiveTick,
-                    pair.Value.RectTransform != null && pair.Value.RectTransform.Pointer != IntPtr.Zero))
+                    IsAliveRectTransform(pair.Value.RectTransform)))
                 {
                     StaleNoteMotionKeys.Add(pair.Key);
                 }
