@@ -143,197 +143,142 @@ namespace STARGAZER_custom_chart
             return null;
         }
 
+        // 관리 열거자를 먼저 쓰고, 열거자를 얻지 못하는 IL2CPP 컬렉션은 Count·get_Item으로 읽는다.
         private static IEnumerable<object?> EnumerateCollectionItems(object collectionValue, int maxCount)
         {
-            object? aliveCollection = UnwrapAliveIl2Cpp(collectionValue);
-            if (aliveCollection is null || maxCount <= 0)
+            object? collection = UnwrapAliveIl2Cpp(collectionValue);
+            if (collection is null || maxCount <= 0)
             {
-                yield break;
-            }
-            collectionValue = aliveCollection;
-
-            if (collectionValue is System.Collections.IEnumerable enumerable)
-            {
-                int count = 0;
-                System.Collections.IEnumerator? enumerator;
-                try
-                {
-                    enumerator = enumerable.GetEnumerator();
-                }
-                catch
-                {
-                    enumerator = null;
-                }
-
-                if (enumerator is not null)
-                {
-                    try
-                    {
-                        while (count < maxCount)
-                        {
-                            bool moved;
-                            try
-                            {
-                                moved = enumerator.MoveNext();
-                            }
-                            catch
-                            {
-                                break;
-                            }
-
-                            if (!moved)
-                            {
-                                break;
-                            }
-
-                            object? current;
-                            try
-                            {
-                                current = enumerator.Current;
-                            }
-                            catch
-                            {
-                                break;
-                            }
-
-                            count++;
-                            yield return current;
-                        }
-                    }
-                    finally
-                    {
-                        (enumerator as IDisposable)?.Dispose();
-                    }
-
-                    yield break;
-                }
+                return Array.Empty<object?>();
             }
 
-            CollectionAccessor accessor = GetCollectionAccessor(collectionValue.GetType());
+            return TryGetEnumerator(collection) is { } enumerator
+                ? EnumerateWithEnumerator(enumerator, maxCount)
+                : EnumerateByIndex(collection, maxCount);
+        }
+
+        private static System.Collections.IEnumerator? TryGetEnumerator(object collection)
+        {
+            try
+            {
+                return (collection as System.Collections.IEnumerable)?.GetEnumerator();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        // 도중에 예외가 나면 그때까지 읽은 항목만 돌려주고 끝낸다.
+        private static IEnumerable<object?> EnumerateWithEnumerator(System.Collections.IEnumerator enumerator, int maxCount)
+        {
+            try
+            {
+                for (int count = 0; count < maxCount && TryMoveNext(enumerator, out object? current); count++)
+                {
+                    yield return current;
+                }
+            }
+            finally
+            {
+                (enumerator as IDisposable)?.Dispose();
+            }
+        }
+
+        private static bool TryMoveNext(System.Collections.IEnumerator enumerator, out object? current)
+        {
+            current = null;
+            try
+            {
+                if (!enumerator.MoveNext())
+                {
+                    return false;
+                }
+
+                current = enumerator.Current;
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        // 읽지 못한 항목은 건너뛰고 다음 번호로 넘어간다.
+        private static IEnumerable<object?> EnumerateByIndex(object collection, int maxCount)
+        {
+            CollectionAccessor accessor = GetCollectionAccessor(collection.GetType());
             if (accessor.CountProp is null || accessor.GetItemMethod is null)
             {
                 yield break;
             }
 
-            int reflectedCount;
+            int limit = Math.Min(maxCount, ReadCount(collection, accessor) ?? 0);
+            object[]? indexArgs = accessor.FastGetItem is null ? new object[1] : null;
+            for (int i = 0; i < limit; i++)
+            {
+                if (TryReadItem(collection, accessor, i, indexArgs, out object? item))
+                {
+                    yield return item;
+                }
+            }
+        }
+
+        private static bool TryReadItem(object collection, CollectionAccessor accessor, int index, object[]? indexArgs, out object? item)
+        {
+            item = null;
+            try
+            {
+                if (accessor.FastGetItem is not null)
+                {
+                    item = accessor.FastGetItem(collection, index);
+                    return true;
+                }
+
+                indexArgs![0] = index;
+                item = accessor.GetItemMethod!.Invoke(collection, indexArgs);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        // 컴파일한 접근자를 먼저 쓰고, 실패하면 리플렉션으로 다시 읽는다.
+        private static int? ReadCount(object collection, CollectionAccessor accessor)
+        {
             if (accessor.FastCount is not null)
             {
                 try
                 {
-                    reflectedCount = accessor.FastCount(collectionValue);
+                    return accessor.FastCount(collection);
                 }
                 catch
                 {
-                    yield break;
-                }
-            }
-            else
-            {
-                object? countObj;
-                try
-                {
-                    countObj = accessor.CountProp.GetValue(collectionValue);
-                }
-                catch
-                {
-                    yield break;
-                }
-
-                if (countObj is null)
-                {
-                    yield break;
-                }
-
-                try
-                {
-                    reflectedCount = Convert.ToInt32(countObj);
-                }
-                catch
-                {
-                    yield break;
                 }
             }
 
-            int limit = Math.Min(maxCount, reflectedCount);
-            if (limit <= 0)
+            try
             {
-                yield break;
+                object? count = accessor.CountProp?.GetValue(collection);
+                return count is null ? null : Convert.ToInt32(count, System.Globalization.CultureInfo.InvariantCulture);
             }
-
-            Func<object, int, object?>? fastGetItem = accessor.FastGetItem;
-            object[]? indexArgs = fastGetItem is null ? new object[1] : null;
-            for (int i = 0; i < limit; i++)
+            catch
             {
-                object? item;
-                try
-                {
-                    if (fastGetItem is not null)
-                    {
-                        item = fastGetItem(collectionValue, i);
-                    }
-                    else
-                    {
-                        indexArgs![0] = i;
-                        item = accessor.GetItemMethod.Invoke(collectionValue, indexArgs);
-                    }
-                }
-                catch
-                {
-                    continue;
-                }
-
-                yield return item;
+                return null;
             }
         }
 
         private static int? TryGetCollectionCount(object? value)
         {
-            value = UnwrapAliveIl2Cpp(value);
-            if (value is null)
+            return UnwrapAliveIl2Cpp(value) switch
             {
-                return null;
-            }
-
-            if (value is Array array)
-            {
-                return array.Length;
-            }
-
-            if (value is System.Collections.ICollection collection)
-            {
-                return collection.Count;
-            }
-
-            CollectionAccessor accessor = GetCollectionAccessor(value.GetType());
-            if (accessor.FastCount is not null)
-            {
-                try
-                {
-                    return accessor.FastCount(value);
-                }
-                catch
-                {
-                }
-            }
-
-            if (accessor.CountProp is null)
-            {
-                return null;
-            }
-
-            try
-            {
-                object? countValue = accessor.CountProp.GetValue(value);
-                if (countValue is not null)
-                {
-                    return Convert.ToInt32(countValue);
-                }
-            }
-            catch
-            {
-            }
-
-            return null;
+                null => null,
+                Array array => array.Length,
+                System.Collections.ICollection collection => collection.Count,
+                var alive => ReadCount(alive, GetCollectionAccessor(alive.GetType())),
+            };
         }
     }
 }

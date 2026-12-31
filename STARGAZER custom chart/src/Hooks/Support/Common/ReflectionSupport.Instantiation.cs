@@ -17,144 +17,155 @@ namespace STARGAZER_custom_chart
         }
 
         // IL2CPP 래퍼 타입의 빈 인스턴스 생성을 타입별로 캐시해 반복 생성 비용을 줄인다.
+        // 순서: ScriptableObject.CreateInstance(IL2CPP 타입 → 관리 타입) → 빈 생성자 → Activator. 처음 성공한 방법을 기억한다.
         private static object? InstantiateIl2CppObject(Type type)
         {
             if (InstantiatorCache.TryGetValue(type, out Func<object?>? cachedFactory))
             {
-                if (cachedFactory is null)
-                {
-                    return null;
-                }
-
-                try
-                {
-                    return cachedFactory();
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[Instantiate] Cached factory failed for {type.Name}: {ex.Message}");
-                    return null;
-                }
+                return InvokeCachedFactory(type, cachedFactory);
             }
 
-            // 시도 1: ScriptableObject.CreateInstance(Il2CppSystem.Type) / (System.Type)
-            if (typeof(ScriptableObject).IsAssignableFrom(type))
+            if (typeof(ScriptableObject).IsAssignableFrom(type) && TryCreateScriptableObject(type, out object? created))
             {
-                if (ScriptableObjectCreateInstanceIl2CppMethod is not null)
-                {
-                    try
-                    {
-                        Il2CppSystem.Type? il2CppType = Il2CppInterop.Runtime.Il2CppType.From(type, throwOnFailure: false);
-                        if (il2CppType is not null)
-                        {
-                            object[] il2CppArgs = { il2CppType };
-                            object? obj = ScriptableObjectCreateInstanceIl2CppMethod.Invoke(null, il2CppArgs);
-                            if (obj is not null)
-                            {
-                                LogInstantiateStrategyOnce(type, "ScriptableObject.CreateInstance(Il2CppSystem.Type)");
-                                InstantiatorCache.TryAdd(type, () =>
-                                    ScriptableObjectCreateInstanceIl2CppMethod.Invoke(null, il2CppArgs));
-                                return obj;
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        MelonLogger.Warning($"[Instantiate] ScriptableObject.CreateInstance(Il2CppSystem.Type) failed for {type.Name}: {FormatExceptionMessage(ex)}");
-                    }
-                }
-
-                if (ScriptableObjectCreateInstanceManagedMethod is not null)
-                {
-                    try
-                    {
-                        object[] managedArgs = { type };
-                        object? obj = ScriptableObjectCreateInstanceManagedMethod.Invoke(null, managedArgs);
-                        if (obj is not null)
-                        {
-                            LogInstantiateStrategyOnce(type, "ScriptableObject.CreateInstance(System.Type)");
-                            InstantiatorCache.TryAdd(type, () => ScriptableObjectCreateInstanceManagedMethod.Invoke(null, managedArgs));
-                            return obj;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        MelonLogger.Warning($"[Instantiate] ScriptableObject.CreateInstance(System.Type) failed for {type.Name}: {FormatExceptionMessage(ex)}");
-                    }
-                }
+                return created;
             }
 
-            // 시도 2: 매개변수 없는 생성자 (public 또는 non-public)
+            if (TryInstantiate(type, "empty constructor", "Empty constructor", () => CreateEmptyConstructorFactory(type), out created)
+                || TryInstantiate(type, "Activator.CreateInstance", "Activator.CreateInstance", () => () => Activator.CreateInstance(type), out created))
+            {
+                return created;
+            }
+
+            LogAvailableConstructors(type);
+            InstantiatorCache.TryAdd(type, null);
+            return null;
+        }
+
+        private static object? InvokeCachedFactory(Type type, Func<object?>? factory)
+        {
+            if (factory is null)
+            {
+                return null;
+            }
+
             try
             {
-                ConstructorInfo? paramCtor = type.GetConstructor(InstanceMemberFlags, null, Type.EmptyTypes, null);
-                if (paramCtor is not null)
-                {
-                    object obj = paramCtor.Invoke(null);
-                    LogInstantiateStrategyOnce(type, "empty constructor");
-                    InstantiatorCache.TryAdd(type, () => paramCtor.Invoke(null));
-                    return obj;
-                }
+                return factory();
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[Instantiate] Empty constructor failed for {type.Name}: {ex.Message}");
+                MelonLogger.Warning($"[Instantiate] Cached factory failed for {type.Name}: {ex.Message}");
+                return null;
+            }
+        }
+
+        private static bool TryCreateScriptableObject(Type type, out object? created)
+        {
+            const string Il2CppStrategy = "ScriptableObject.CreateInstance(Il2CppSystem.Type)";
+            const string ManagedStrategy = "ScriptableObject.CreateInstance(System.Type)";
+            return TryInstantiate(type, Il2CppStrategy, Il2CppStrategy, () => CreateIl2CppScriptableObjectFactory(type), out created)
+                || TryInstantiate(type, ManagedStrategy, ManagedStrategy, () => CreateManagedScriptableObjectFactory(type), out created);
+        }
+
+        private static Func<object?>? CreateIl2CppScriptableObjectFactory(Type type)
+        {
+            MethodInfo? method = ScriptableObjectCreateInstanceIl2CppMethod;
+            if (method is null)
+            {
+                return null;
             }
 
-            // 시도 3: Activator.CreateInstance
+            Il2CppSystem.Type? il2CppType = Il2CppInterop.Runtime.Il2CppType.From(type, throwOnFailure: false);
+            if (il2CppType is null)
+            {
+                return null;
+            }
+
+            object[] args = { il2CppType };
+            return () => method.Invoke(null, args);
+        }
+
+        private static Func<object?>? CreateManagedScriptableObjectFactory(Type type)
+        {
+            MethodInfo? method = ScriptableObjectCreateInstanceManagedMethod;
+            if (method is null)
+            {
+                return null;
+            }
+
+            object[] args = { type };
+            return () => method.Invoke(null, args);
+        }
+
+        private static Func<object?>? CreateEmptyConstructorFactory(Type type)
+        {
+            ConstructorInfo? constructor = type.GetConstructor(InstanceMemberFlags, null, Type.EmptyTypes, null);
+            return constructor is null ? null : () => constructor.Invoke(null);
+        }
+
+        // 한 가지 생성 방법을 시도한다. 성공하면 그 방법을 기억하고, 쓸 수 없거나(null) 실패하면 false로 다음 방법에 넘긴다.
+        private static bool TryInstantiate(Type type, string strategy, string failureLabel, Func<Func<object?>?> createFactory, out object? created)
+        {
+            created = null;
             try
             {
-                object? obj = Activator.CreateInstance(type);
-                if (obj is not null)
+                Func<object?>? factory = createFactory();
+                created = factory?.Invoke();
+                if (factory is null || created is null)
                 {
-                    LogInstantiateStrategyOnce(type, "Activator.CreateInstance");
-                    InstantiatorCache.TryAdd(type, () => Activator.CreateInstance(type));
-                    return obj;
+                    return false;
                 }
+
+                LogInstantiateStrategyOnce(type, strategy);
+                InstantiatorCache.TryAdd(type, factory);
+                return true;
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[Instantiate] Activator.CreateInstance failed for {type.Name}: {ex.Message}");
+                created = null;
+                MelonLogger.Warning($"[Instantiate] {failureLabel} failed for {type.Name}: {FormatExceptionMessage(ex)}");
+                return false;
             }
+        }
 
-            // 시도 4: 디버깅용 생성자 출력
+        // 어떤 방법으로도 만들지 못했을 때 진단용으로 생성자 목록을 남긴다.
+        private static void LogAvailableConstructors(Type type)
+        {
             try
             {
                 ConstructorInfo[] ctors = PatchResolutionLogic.SafeGetConstructors(type, InstanceMemberFlags);
                 MelonLogger.Msg($"[Instantiate] Available constructors for {type.FullName}: {ctors.Length}");
                 foreach (ConstructorInfo ctor in ctors)
                 {
-                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(ctor);
-                    string paramsText;
-                    if (parameters is null)
-                    {
-                        paramsText = "?";
-                    }
-                    else
-                    {
-                        var sb = new StringBuilder();
-                        for (int i = 0; i < parameters.Length; i++)
-                        {
-                            if (i > 0)
-                            {
-                                sb.Append(", ");
-                            }
-
-                            sb.Append(parameters[i].ParameterType.FullName);
-                            sb.Append(' ');
-                            sb.Append(parameters[i].Name);
-                        }
-                        paramsText = sb.ToString();
-                    }
-                    MelonLogger.Msg($"  Ctor: {type.Name}({paramsText})");
+                    MelonLogger.Msg($"  Ctor: {type.Name}({DescribeParameters(PatchResolutionLogic.SafeGetParameters(ctor))})");
                 }
             }
             catch
             {
             }
+        }
 
-            InstantiatorCache.TryAdd(type, null);
-            return null;
+        private static string DescribeParameters(ParameterInfo[]? parameters)
+        {
+            if (parameters is null)
+            {
+                return "?";
+            }
+
+            var sb = new StringBuilder();
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(", ");
+                }
+
+                sb.Append(parameters[i].ParameterType.FullName);
+                sb.Append(' ');
+                sb.Append(parameters[i].Name);
+            }
+
+            return sb.ToString();
         }
 
         private static bool TryInvokeSingleArgCallback(object? callback, object? arg, string logTag)
