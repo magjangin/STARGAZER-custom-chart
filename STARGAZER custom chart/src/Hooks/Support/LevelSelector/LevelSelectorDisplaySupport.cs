@@ -324,6 +324,9 @@ namespace STARGAZER_custom_chart
         private static readonly ConcurrentDictionary<Type, (MethodInfo? Method, Action<object, string>? FastInvoke)> LevelItemSetterCache = new();
         private static readonly ConcurrentDictionary<Type, (MethodInfo? Setter, Action<object, string>? FastSetter, PropertyInfo? TextProp, Action<object, object?>? FastTextPropSetter)> TextProviderSetterCache = new();
 
+        [ThreadStatic]
+        private static object?[]? _singleStringArgBuffer;
+
         private static void InvokeSingleStringSetter(MethodInfo? method, Action<object, string>? fastInvoke, object target, string value)
         {
             if (fastInvoke is not null)
@@ -332,7 +335,16 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
-            method!.Invoke(target, new object[] { value });
+            object?[] buffer = _singleStringArgBuffer ??= new object?[1];
+            buffer[0] = value;
+            try
+            {
+                method!.Invoke(target, buffer);
+            }
+            finally
+            {
+                buffer[0] = null;
+            }
         }
 
         private static MethodInfo? ResolveSingleStringSetterMethod(Type type, IReadOnlyList<string> candidates)

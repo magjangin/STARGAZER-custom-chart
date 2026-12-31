@@ -70,17 +70,9 @@ namespace STARGAZER_custom_chart
 
         private static void EvictBgmCacheEntry(string fullPath)
         {
-            if (CustomBgmClipCache.Remove(fullPath, out BgmCacheEntry? entry)
-                && entry.Clip != null
-                && entry.Clip.Pointer != IntPtr.Zero)
+            if (CustomBgmClipCache.Remove(fullPath, out BgmCacheEntry? entry))
             {
-                try
-                {
-                    UnityEngine.Object.Destroy(entry.Clip);
-                }
-                catch
-                {
-                }
+                SafeDestroyUnityObject(entry.Clip);
             }
 
             if (CustomBgmDownloadHandlerCache.Remove(fullPath, out DownloadHandlerAudioClip? handler))
@@ -151,27 +143,9 @@ namespace STARGAZER_custom_chart
         // BgmCacheMaxEntries 상한까지 최대 MaxConcurrentBgmPreloads개씩 순차 디코딩해 기동 직후 I/O 경합을 줄인다.
         private static void StartCustomBgmPreload()
         {
-            int maxEntries = CustomConfig.BgmCacheMaxEntries;
-            var preloadPaths = new List<string>();
-            var queuedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (CustomAlbum album in CustomAlbumRegistry.GetAlbums())
-            {
-                if (maxEntries > 0 && preloadPaths.Count >= maxEntries)
-                {
-                    break;
-                }
-
-                string? previewPath = album.PreviewPath ?? album.MusicPath;
-                if (previewPath is not null)
-                {
-                    string servePath = ToServePath(previewPath);
-                    if (queuedPaths.Add(servePath))
-                    {
-                        preloadPaths.Add(servePath);
-                    }
-                }
-            }
+            List<string> preloadPaths = CollectAlbumPreloadPaths(
+                CustomConfig.BgmCacheMaxEntries,
+                static album => album.PreviewPath ?? album.MusicPath);
 
             if (preloadPaths.Count == 0)
             {

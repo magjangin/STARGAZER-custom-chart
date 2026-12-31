@@ -111,49 +111,65 @@ namespace STARGAZER_custom_chart
                 return null;
             }
 
-            string fullPath;
-            try
-            {
-                fullPath = Path.GetFullPath(filePath);
-            }
-            catch
+            if (!TryReadFileStamp(filePath, out string fullPath, out bool exists, out DateTime lastWriteUtc, out long fileLength))
             {
                 return null;
             }
 
-            bool exists;
-            DateTime lastWriteUtc;
-            long fileLength;
+            if (!exists || fileLength > SafeTextReader.MaxTextFileBytes)
+            {
+                RemoveCachedChart(fullPath);
+                return null;
+            }
+
+            BmsChart? cached = TryTakeCachedChart(fullPath, lastWriteUtc, fileLength);
+            if (cached is not null)
+            {
+                return cached;
+            }
+
+            BmsChart? parsed = TryParseInternal(fullPath, sizeAlreadyChecked: true);
+            StoreCachedChart(fullPath, lastWriteUtc, fileLength, parsed);
+            return parsed;
+        }
+
+        private static bool TryReadFileStamp(
+            string filePath,
+            out string fullPath,
+            out bool exists,
+            out DateTime lastWriteUtc,
+            out long fileLength)
+        {
+            fullPath = string.Empty;
+            exists = false;
+            lastWriteUtc = default;
+            fileLength = 0L;
+
             try
             {
+                fullPath = Path.GetFullPath(filePath);
                 var info = new FileInfo(fullPath);
                 exists = info.Exists;
                 lastWriteUtc = exists ? info.LastWriteTimeUtc : default;
                 fileLength = exists ? info.Length : 0L;
+                return true;
             }
             catch
             {
-                return null;
+                return false;
             }
+        }
 
-            if (!exists)
+        private static void RemoveCachedChart(string fullPath)
+        {
+            lock (CacheLock)
             {
-                lock (CacheLock)
-                {
-                    ChartCache.Remove(fullPath);
-                }
-                return null;
+                ChartCache.Remove(fullPath);
             }
+        }
 
-            if (fileLength > SafeTextReader.MaxTextFileBytes)
-            {
-                lock (CacheLock)
-                {
-                    ChartCache.Remove(fullPath);
-                }
-                return null;
-            }
-
+        private static BmsChart? TryTakeCachedChart(string fullPath, DateTime lastWriteUtc, long fileLength)
+        {
             lock (CacheLock)
             {
                 if (ChartCache.TryGetValue(fullPath, out var cached)
@@ -165,38 +181,45 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            BmsChart? parsed = TryParseInternal(fullPath, sizeAlreadyChecked: true);
+            return null;
+        }
+
+        private static void StoreCachedChart(string fullPath, DateTime lastWriteUtc, long fileLength, BmsChart? parsed)
+        {
             lock (CacheLock)
             {
                 if (parsed is null)
                 {
                     ChartCache.Remove(fullPath);
-                    return null;
+                    return;
                 }
 
                 if (!ChartCache.ContainsKey(fullPath) && ChartCache.Count >= MaxCachedCharts)
                 {
-                    string? oldestKey = null;
-                    long oldestSeq = long.MaxValue;
-                    foreach (var kvp in ChartCache)
-                    {
-                        if (kvp.Value.AccessSeq < oldestSeq)
-                        {
-                            oldestSeq = kvp.Value.AccessSeq;
-                            oldestKey = kvp.Key;
-                        }
-                    }
-
-                    if (oldestKey is not null)
-                    {
-                        ChartCache.Remove(oldestKey);
-                    }
+                    EvictOldestCachedChart();
                 }
 
                 ChartCache[fullPath] = (lastWriteUtc, fileLength, parsed, ++_chartCacheAccessSeq);
             }
+        }
 
-            return parsed;
+        private static void EvictOldestCachedChart()
+        {
+            string? oldestKey = null;
+            long oldestSeq = long.MaxValue;
+            foreach (var kvp in ChartCache)
+            {
+                if (kvp.Value.AccessSeq < oldestSeq)
+                {
+                    oldestSeq = kvp.Value.AccessSeq;
+                    oldestKey = kvp.Key;
+                }
+            }
+
+            if (oldestKey is not null)
+            {
+                ChartCache.Remove(oldestKey);
+            }
         }
 
         public static BmsChart? TryParse(string filePath) => TryParseInternal(filePath, sizeAlreadyChecked: false);

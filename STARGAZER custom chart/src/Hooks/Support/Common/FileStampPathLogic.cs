@@ -88,6 +88,42 @@ namespace STARGAZER_custom_chart
             return builder.ToString();
         }
 
+        // Windows 예약 장치 이름(CON, PRN, AUX, NUL, COM1~9, LPT1~9) 여부.
+        // 확장자를 붙인 형태("nul.mp4", "CON.bms")와 후행 공백/점("com1 .txt")도 장치로 해석되므로 함께 거른다.
+        internal static bool IsWindowsReservedDeviceName(string? fileName)
+        {
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                return false;
+            }
+
+            ReadOnlySpan<char> span = fileName.AsSpan().Trim();
+            int dotIndex = span.IndexOf('.');
+            ReadOnlySpan<char> stem = (dotIndex >= 0 ? span.Slice(0, dotIndex) : span).TrimEnd(' ');
+            if (stem.Length is not (3 or 4))
+            {
+                return false;
+            }
+
+            if (stem.Length == 3)
+            {
+                return stem.Equals("CON", StringComparison.OrdinalIgnoreCase)
+                    || stem.Equals("PRN", StringComparison.OrdinalIgnoreCase)
+                    || stem.Equals("AUX", StringComparison.OrdinalIgnoreCase)
+                    || stem.Equals("NUL", StringComparison.OrdinalIgnoreCase);
+            }
+
+            char digit = stem[3];
+            if (digit is < '1' or > '9')
+            {
+                return false;
+            }
+
+            ReadOnlySpan<char> prefix = stem.Slice(0, 3);
+            return prefix.Equals("COM", StringComparison.OrdinalIgnoreCase)
+                || prefix.Equals("LPT", StringComparison.OrdinalIgnoreCase);
+        }
+
         // Linux CI 환경에서도 Windows 경로 규칙(드라이브/UNC 절대 경로)을 동일하게 판별한다.
         private static bool IsWindowsFullyQualifiedPath(string path)
         {

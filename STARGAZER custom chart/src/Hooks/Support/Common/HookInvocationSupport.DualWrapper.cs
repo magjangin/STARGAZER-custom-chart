@@ -234,8 +234,9 @@ namespace STARGAZER_custom_chart
                     ? _patternLoaderOnCompletedProperty.GetValue(instance)
                     : _patternLoaderOnCompletedField!.GetValue(instance);
 
-                Il2CppSystem.Action<Il2CppMikazuki.Pattern>? origAction = rawAction as Il2CppSystem.Action<Il2CppMikazuki.Pattern>
-                    ?? (rawAction as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<Il2CppSystem.Action<Il2CppMikazuki.Pattern>>();
+                object? aliveAction = UnwrapAliveIl2Cpp(rawAction);
+                Il2CppSystem.Action<Il2CppMikazuki.Pattern>? origAction = aliveAction as Il2CppSystem.Action<Il2CppMikazuki.Pattern>
+                    ?? (aliveAction as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<Il2CppSystem.Action<Il2CppMikazuki.Pattern>>();
                 if (origAction is null || origAction.Pointer == IntPtr.Zero)
                 {
                     if (rawAction is not null && LogOnce($"dualwrapper.badtype.{rawAction.GetType().FullName}"))

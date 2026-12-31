@@ -290,5 +290,21 @@ namespace STARGAZER_custom_chart.Tests
 
             Assert.Empty(SafeTextReader.EnumerateLines(bigPath));
         }
+
+        [Fact]
+        public void WriteAllTextAtomic_WritesUtf8WithoutBom_OverwritesAndLeavesNoTempFile()
+        {
+            string path = Path.Combine(_tempDir, "atomic_config.txt");
+            SafeTextReader.WriteAllTextAtomic(path, "첫 줄=값");
+
+            byte[] firstBytes = File.ReadAllBytes(path);
+            Assert.False(firstBytes.Length >= 3 && firstBytes[0] == 0xEF && firstBytes[1] == 0xBB && firstBytes[2] == 0xBF);
+            Assert.Equal("첫 줄=값", Encoding.UTF8.GetString(firstBytes));
+            Assert.False(File.Exists(path + ".tmp"));
+
+            SafeTextReader.WriteAllTextAtomic(path, "새 내용");
+            Assert.Equal("새 내용", File.ReadAllText(path, Encoding.UTF8));
+            Assert.False(File.Exists(path + ".tmp"));
+        }
     }
 }

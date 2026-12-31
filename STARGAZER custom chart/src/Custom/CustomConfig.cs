@@ -233,7 +233,7 @@ namespace STARGAZER_custom_chart
 
                 if (!File.Exists(filePath))
                 {
-                    File.WriteAllText(filePath, BuildDefaultContents());
+                    SafeTextReader.WriteAllTextAtomic(filePath, BuildDefaultContents());
                     LogInfo($"[Config] 기본 설정 파일을 만들었습니다: {filePath}");
                     LogSettingsSummary(settings);
                     return settings;

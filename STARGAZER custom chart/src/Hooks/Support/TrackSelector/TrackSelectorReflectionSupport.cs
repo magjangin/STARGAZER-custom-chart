@@ -99,9 +99,10 @@ namespace STARGAZER_custom_chart
         private static Il2CppSystem.Collections.Generic.Dictionary<string, string> CreateClonedArtistInfosDictionary(object? sourceDict, string? overrideValue = null)
         {
             var fresh = new Il2CppSystem.Collections.Generic.Dictionary<string, string>();
+            object? aliveSource = UnwrapAliveIl2Cpp(sourceDict);
             Il2CppSystem.Collections.Generic.Dictionary<string, string>? src =
-                sourceDict as Il2CppSystem.Collections.Generic.Dictionary<string, string>
-                ?? (sourceDict as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<Il2CppSystem.Collections.Generic.Dictionary<string, string>>();
+                aliveSource as Il2CppSystem.Collections.Generic.Dictionary<string, string>
+                ?? (aliveSource as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<Il2CppSystem.Collections.Generic.Dictionary<string, string>>();
 
             if (src is not null && src.Pointer != IntPtr.Zero)
             {

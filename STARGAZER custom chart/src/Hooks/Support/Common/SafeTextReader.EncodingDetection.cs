@@ -7,29 +7,22 @@ namespace STARGAZER_custom_chart
     {
         private static bool TryCheckStrict(Encoding? strictEncoding, byte[] bytes, int offset, int length, bool hasMoreBytes)
         {
-            if (strictEncoding is null || length <= 0)
-            {
-                return false;
-            }
-
-            int maxTrim = hasMoreBytes ? Math.Min(3, length - 1) : 0;
-            for (int trim = 0; trim <= maxTrim; trim++)
-            {
-                int testLen = length - trim;
-                try
-                {
-                    strictEncoding.GetCharCount(bytes, offset, testLen);
-                    return true;
-                }
-                catch (DecoderFallbackException)
-                {
-                }
-            }
-
-            return false;
+            return TryValidateStrict(strictEncoding, bytes, offset, length, hasMoreBytes, decode: false, out _);
         }
 
         private static bool TryDecodeStrict(Encoding? strictEncoding, byte[] bytes, int offset, int length, bool hasMoreBytes, out string? decoded)
+        {
+            return TryValidateStrict(strictEncoding, bytes, offset, length, hasMoreBytes, decode: true, out decoded);
+        }
+
+        private static bool TryValidateStrict(
+            Encoding? strictEncoding,
+            byte[] bytes,
+            int offset,
+            int length,
+            bool hasMoreBytes,
+            bool decode,
+            out string? decoded)
         {
             decoded = null;
             if (strictEncoding is null || length <= 0)
@@ -43,7 +36,14 @@ namespace STARGAZER_custom_chart
                 int testLen = length - trim;
                 try
                 {
-                    decoded = strictEncoding.GetString(bytes, offset, testLen);
+                    if (decode)
+                    {
+                        decoded = strictEncoding.GetString(bytes, offset, testLen);
+                    }
+                    else
+                    {
+                        strictEncoding.GetCharCount(bytes, offset, testLen);
+                    }
                     return true;
                 }
                 catch (DecoderFallbackException)
@@ -123,7 +123,7 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            return bestEncoding ?? Gb18030Encoding ?? Cp949Encoding ?? ShiftJisEncoding ?? Encoding.Default;
+            return bestEncoding ?? Gb18030Encoding ?? Cp949Encoding ?? ShiftJisEncoding ?? Utf8NoBom;
         }
 
         private static int ScoreShiftJis(byte[] bytes, int offset, int length, string decoded)

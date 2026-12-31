@@ -2,6 +2,24 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.8.9] - 2026-12-31
+
+1~9회차 풀코스 감사·리팩토링(동작 유지, 구조·안정성·테스트 보강).
+
+### 리팩토링
+- 파서·차트·레지스트리 긴 메서드 분리(`BmsChart.cs`, `BmsChart.Measures.cs`, `CustomAlbumRegistry.cs`).
+- BMS 주입·트랙 주입·커스텀 BGA·자켓 긴 메서드 분리(`HookNoteProbes.BmsInject.cs`, `TrackSelectorHookSupport.cs`, `CustomBgaSupport.cs`, `CustomJacketSupport.cs`).
+- `SafeDestroyUnityObject`·`CollectAlbumPreloadPaths`(`HookRuntimeSupport.cs`), `TryValidateStrict`(`SafeTextReader.EncodingDetection.cs`), `FormatKeyValueSummary`(`CustomAlbumRegistry.cs`)로 중복 코드 정리.
+
+### 감사 · 보강
+- 예외 진단 로그 일관화(`ModEntry.cs`, `CustomBgmSupport.Loader.cs`, `TrackSelectorCollectionSupport.cs`, `TrackSelectorHookSupport.cs`, `CustomJacketSupport.cs`): `FormatExceptionMessage` 통일, `CastToType` 실패 1회 경고, 코루틴 종료 시 `SafeDestroyUnityObject` 재사용.
+- IL2CPP 생존 가드 보강(`TrackSelectorCollectionSupport.cs`, `TrackSelectorReflectionSupport.cs`, `HookInvocationSupport.DualWrapper.cs`, `CustomBgaSupport.cs`): `TryCast`·포인터 경계 `UnwrapAliveIl2Cpp` 및 `IntPtr.Zero` 검사 추가.
+- 성능·문화권 안전성(`GameVersionLogic.cs`, `SafeTextReader.EncodingDetection.cs`, `LevelSelectorDisplaySupport.cs`): ACF 키 파싱을 동적 정규식 대신 `ReadOnlySpan<char>` 줄 스캔으로 교체, `Encoding.Default` 폴백을 `Utf8NoBom`으로 명시, UI 세터 리플렉션 폴백에 `[ThreadStatic]` 1인자 버퍼 재사용.
+- 파일 I/O·경로 방어(`SafeTextReader.cs`, `CustomConfig.cs`, `HookHealth.cs`, `FileStampPathLogic.cs`, `CustomAlbum.cs`): `WriteAllTextAtomic`(BOM 없는 UTF-8, `.tmp` → `File.Move`) 공용화 및 Windows 예약 장치명(`CON`/`PRN`/`AUX`/`NUL`/`COM1~9`/`LPT1~9`) 필터 추가.
+
+### 테스트
+- 단위 테스트 23건 추가(총 390건 통과): `FileStampPathLogicTests.IsWindowsReservedDeviceName`, `GameVersionLogicTests.TryReadAcfValue_HandlesLineEndingsWhitespaceAndMalformedLines`, `SafeTextReaderTests.WriteAllTextAtomic`.
+
 ## [1.8.8] - 2026-12-30
 
 플레이 동작은 그대로이고, 코드 구조만 정리한 버전입니다.

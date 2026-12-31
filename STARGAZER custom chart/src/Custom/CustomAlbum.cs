@@ -151,10 +151,13 @@ namespace STARGAZER_custom_chart
             string[] files;
             try
             {
-                // macOS가 USB(exFAT)·네트워크 폴더에 복사할 때 만드는 부속 파일(._이름)은 확장자가 진짜와 같고 이름순 맨 앞이라,
-                // ._cosmic.bms 같은 파일이 진짜 차트·자켓·음원 대신 골라졌다.
-                files = Array.FindAll(Directory.GetFiles(directoryPath),
-                    static f => !Path.GetFileName(f.AsSpan()).StartsWith("._", StringComparison.Ordinal));
+                // macOS 부속 파일(._이름)과 Windows 예약 장치 이름(CON/NUL/COM1 등)은 진짜 파일 대신 골라지지 않게 제외한다.
+                files = Array.FindAll(Directory.GetFiles(directoryPath), static f =>
+                {
+                    string name = Path.GetFileName(f);
+                    return !name.StartsWith("._", StringComparison.Ordinal)
+                        && !FileStampPathLogic.IsWindowsReservedDeviceName(name);
+                });
                 Array.Sort(files, StringComparer.OrdinalIgnoreCase);
             }
             catch
@@ -211,7 +214,9 @@ namespace STARGAZER_custom_chart
                     {
                         string combined = Path.GetFullPath(Path.Combine(directoryPath, candidate));
                         string dirPrefix = Path.TrimEndingDirectorySeparator(directoryPath) + Path.DirectorySeparatorChar;
-                        if (combined.StartsWith(dirPrefix, StringComparison.OrdinalIgnoreCase) && IsNonEmptyFile(combined))
+                        if (combined.StartsWith(dirPrefix, StringComparison.OrdinalIgnoreCase)
+                            && !FileStampPathLogic.IsWindowsReservedDeviceName(Path.GetFileName(combined))
+                            && IsNonEmptyFile(combined))
                         {
                             return combined;
                         }

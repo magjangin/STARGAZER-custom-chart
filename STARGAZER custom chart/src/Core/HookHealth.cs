@@ -296,26 +296,7 @@ namespace STARGAZER_custom_chart
                 if (GameVersionLogic.ShouldWriteFingerprint(previous, current, hasMetadata: metadata is not null))
                 {
                     Directory.CreateDirectory(CustomConfig.FolderPath);
-                    string tmpPath = stampPath + ".tmp";
-                    try
-                    {
-                        File.WriteAllText(tmpPath, current);
-                        File.Move(tmpPath, stampPath, overwrite: true);
-                    }
-                    catch
-                    {
-                        try
-                        {
-                            if (File.Exists(tmpPath))
-                            {
-                                File.Delete(tmpPath);
-                            }
-                        }
-                        catch
-                        {
-                        }
-                        throw;
-                    }
+                    SafeTextReader.WriteAllTextAtomic(stampPath, current);
                 }
             }
             catch (Exception ex)

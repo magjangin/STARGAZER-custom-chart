@@ -41,6 +41,32 @@ namespace STARGAZER_custom_chart
             (ShiftJisEncoding, ShiftJisStrict) = TryGetEncodingPair(932);
         }
 
+        /// <summary>UTF-8(BOM 없음)로 임시 파일에 먼저 쓴 뒤 원자적으로 교체한다.</summary>
+        internal static void WriteAllTextAtomic(string path, string contents)
+        {
+            string tmpPath = path + ".tmp";
+            try
+            {
+                File.WriteAllText(tmpPath, contents, Utf8NoBom);
+                File.Move(tmpPath, path, overwrite: true);
+            }
+            catch
+            {
+                try
+                {
+                    if (File.Exists(tmpPath))
+                    {
+                        File.Delete(tmpPath);
+                    }
+                }
+                catch
+                {
+                }
+
+                throw;
+            }
+        }
+
         private static (Encoding? Standard, Encoding? Strict) TryGetEncodingPair(string name)
         {
             try

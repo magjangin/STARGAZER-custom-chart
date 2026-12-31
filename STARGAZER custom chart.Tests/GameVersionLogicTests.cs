@@ -149,6 +149,20 @@ namespace STARGAZER_custom_chart.Tests
         }
 
         [Theory]
+        [InlineData("\"buildid\"\t\"21205351\"\r\n", "buildid", "21205351")]
+        [InlineData("   \"buildid\"  \"21205351\"", "BUILDID", "21205351")]
+        [InlineData("\"appid\" \"1\"\r\"buildid\" \"42\"\r", "buildid", "42")]
+        [InlineData("\"buildid\" \"\"", "buildid", "")]
+        [InlineData("\"buildid\"\"21205351\"", "buildid", null)]
+        [InlineData("\"buildid_extra\" \"999\"", "buildid", null)]
+        [InlineData("\"buildid\" \"unclosed", "buildid", null)]
+        [InlineData("\"buildid\" \"1\"\n", "", null)]
+        public void TryReadAcfValue_HandlesLineEndingsWhitespaceAndMalformedLines(string acf, string key, string? expected)
+        {
+            Assert.Equal(expected, GameVersionLogic.TryReadAcfValue(acf, key));
+        }
+
+        [Theory]
         [InlineData("v2|ga=none|meta=300:400")]
         [InlineData("v2|ga=|meta=300:400")]
         [InlineData("v2|corrupted")]

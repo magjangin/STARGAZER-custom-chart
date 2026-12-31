@@ -47,6 +47,25 @@ namespace STARGAZER_custom_chart
                 return result;
             }
 
+            ScanAlbumDirectories(root, result, ref cacheResult);
+
+            // 곡으로 인정된 하위 폴더가 하나도 없으면 예전 방식(hwa 바로 아래에 파일을 두는 구성)으로 간주한다.
+            if (result.Count == 0)
+            {
+                CustomAlbum? legacy = TryLoadAlbum(root);
+                if (legacy is not null && legacy.IsPlayable)
+                {
+                    MelonLogger.Msg("[Album] 하위 폴더가 없어 hwa 루트를 앨범 하나로 사용합니다.");
+                    result.Add(legacy);
+                }
+            }
+
+            LogScannedAlbums(result);
+            return result;
+        }
+
+        private static void ScanAlbumDirectories(string root, List<CustomAlbum> result, ref bool cacheResult)
+        {
             string[] directories;
             try
             {
@@ -56,7 +75,7 @@ namespace STARGAZER_custom_chart
             {
                 MelonLogger.Warning($"[Album] hwa 하위 폴더 스캔 실패: {ex.GetType().Name}: {ex.Message}");
                 cacheResult = false;
-                directories = Array.Empty<string>();
+                return;
             }
 
             // 예외는 폴더마다 따로 잡는다. 한 폴더의 info.txt를 못 읽었다고 그 뒤 앨범까지 전부 빠지면 안 된다.
@@ -83,19 +102,11 @@ namespace STARGAZER_custom_chart
 
                 result.Add(album);
             }
+        }
 
-            // 곡으로 인정된 하위 폴더가 하나도 없으면 예전 방식(hwa 바로 아래에 파일을 두는 구성)으로 간주한다.
-            if (result.Count == 0)
-            {
-                CustomAlbum? legacy = TryLoadAlbum(root);
-                if (legacy is not null && legacy.IsPlayable)
-                {
-                    MelonLogger.Msg("[Album] 하위 폴더가 없어 hwa 루트를 앨범 하나로 사용합니다.");
-                    result.Add(legacy);
-                }
-            }
-
-            foreach (CustomAlbum album in result)
+        private static void LogScannedAlbums(List<CustomAlbum> albums)
+        {
+            foreach (CustomAlbum album in albums)
             {
                 foreach (string warning in album.Warnings)
                 {
@@ -104,22 +115,29 @@ namespace STARGAZER_custom_chart
 
                 string levelBms = album.LevelBmsPaths.Count == 0
                     ? string.Empty
-                    : FormatLevelBmsSummary(album.LevelBmsPaths);
+                    : FormatKeyValueSummary(" levelBms=", album.LevelBmsPaths, ':', describeValue: true);
+
+                string levels = album.Info is null || album.Info.Levels.Count == 0
+                    ? "<none>"
+                    : FormatKeyValueSummary(string.Empty, album.Info.Levels, '=', describeValue: false);
 
                 MelonLogger.Msg($"[Album] {album.Name}: title={album.DisplayName} artist={album.Artist} "
                     + $"bms={Describe(album.BmsPath)}{levelBms} music={Describe(album.MusicPath)} jacket={Describe(album.JacketPath)} "
-                    + $"levels={(album.Info is null || album.Info.Levels.Count == 0 ? "<none>" : FormatLevelsSummary(album.Info.Levels))}");
+                    + $"levels={levels}");
             }
 
-            MelonLogger.Msg($"[Album] 총 {result.Count}개 앨범을 찾았습니다.");
-            return result;
+            MelonLogger.Msg($"[Album] 총 {albums.Count}개 앨범을 찾았습니다.");
         }
 
-        private static string FormatLevelBmsSummary(IReadOnlyDictionary<string, string> levelBmsPaths)
+        private static string FormatKeyValueSummary(
+            string prefix,
+            IReadOnlyDictionary<string, string> entries,
+            char separator,
+            bool describeValue)
         {
-            var sb = new StringBuilder(" levelBms=");
+            var sb = new StringBuilder(prefix);
             bool first = true;
-            foreach (KeyValuePair<string, string> kvp in levelBmsPaths)
+            foreach (KeyValuePair<string, string> kvp in entries)
             {
                 if (!first)
                 {
@@ -128,28 +146,8 @@ namespace STARGAZER_custom_chart
 
                 first = false;
                 sb.Append(kvp.Key);
-                sb.Append(':');
-                sb.Append(Describe(kvp.Value));
-            }
-
-            return sb.ToString();
-        }
-
-        private static string FormatLevelsSummary(IReadOnlyDictionary<string, string> levels)
-        {
-            var sb = new StringBuilder();
-            bool first = true;
-            foreach (KeyValuePair<string, string> kvp in levels)
-            {
-                if (!first)
-                {
-                    sb.Append('/');
-                }
-
-                first = false;
-                sb.Append(kvp.Key);
-                sb.Append('=');
-                sb.Append(kvp.Value);
+                sb.Append(separator);
+                sb.Append(describeValue ? Describe(kvp.Value) : kvp.Value);
             }
 
             return sb.ToString();

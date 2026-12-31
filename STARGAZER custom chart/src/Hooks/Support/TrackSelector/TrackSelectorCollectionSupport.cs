@@ -15,15 +15,16 @@ namespace STARGAZER_custom_chart
         // 주의: 커스텀 트랙도 공식 Starting Point의 복제본이라 TrackID가 똑같다 — 커스텀 식별에는 TryGetAlbumForTrack(포인터)만 쓴다.
         private static string? GetTrackIdText(object? track)
         {
-            if (track is null)
+            object? aliveTrack = UnwrapAliveIl2Cpp(track);
+            if (aliveTrack is null)
             {
                 return null;
             }
 
-            string? trackId = TryGetMemberValue(track, TrackIdCandidateNames)?.ToString();
+            string? trackId = TryGetMemberValue(aliveTrack, TrackIdCandidateNames)?.ToString();
             if (trackId is null)
             {
-                object? meta = GetTrackMetaDataObject(track);
+                object? meta = GetTrackMetaDataObject(aliveTrack);
                 if (meta is not null)
                 {
                     trackId = TryGetMemberValue(meta, MetaTrackIdCandidateNames)?.ToString();
@@ -229,8 +230,12 @@ namespace STARGAZER_custom_chart
                 {
                     return strategy.TryCast.Invoke(obj, null);
                 }
-                catch
+                catch (Exception ex)
                 {
+                    if (LogOnce($"CastToType.TryCast.{sourceType.FullName}.{targetType.FullName}"))
+                    {
+                        MelonLogger.Warning($"[TrackSelector] TryCast 실패({sourceType.Name} -> {targetType.Name}): {FormatExceptionMessage(ex)}");
+                    }
                     return null;
                 }
             }
@@ -245,8 +250,12 @@ namespace STARGAZER_custom_chart
                         return strategy.IntPtrCtor.Invoke(new object[] { ptr });
                     }
                 }
-                catch
+                catch (Exception ex)
                 {
+                    if (LogOnce($"CastToType.IntPtrCtor.{sourceType.FullName}.{targetType.FullName}"))
+                    {
+                        MelonLogger.Warning($"[TrackSelector] IntPtr 생성자 캐스트 실패({sourceType.Name} -> {targetType.Name}): {FormatExceptionMessage(ex)}");
+                    }
                 }
             }
 
