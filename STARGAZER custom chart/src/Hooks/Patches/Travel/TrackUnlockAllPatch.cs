@@ -152,7 +152,7 @@ namespace STARGAZER_custom_chart
                 _lockTypeEnumMatches = false;
                 if (_warned.Add("enum.ELockType.Parse"))
                 {
-                    MelonLogger.Warning($"[UnlockAllPatch] ELockType.NONE 검증 실패로 LockType 패치를 건너뜁니다: {ex.Message}");
+                    MelonLogger.Warning($"[UnlockAllPatch] ELockType.NONE 검증 실패로 LockType 패치를 건너뜁니다: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
                 }
             }
 
@@ -230,7 +230,7 @@ namespace STARGAZER_custom_chart
             {
                 if (_warned.Add($"ex.{key}"))
                 {
-                    MelonLogger.Warning($"[UnlockAllPatch] {key} 패치 중 예외: {ex.GetType().Name}: {ex.Message}");
+                    MelonLogger.Warning($"[UnlockAllPatch] {key} 패치 중 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
                 }
             }
         }
@@ -349,7 +349,7 @@ namespace STARGAZER_custom_chart
             {
                 if (_warned.Add($"ex.{key}"))
                 {
-                    MelonLogger.Warning($"[UnlockAllPatch] {key} 패치 중 예외: {ex.GetType().Name}: {ex.Message}");
+                    MelonLogger.Warning($"[UnlockAllPatch] {key} 패치 중 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
                 }
             }
         }

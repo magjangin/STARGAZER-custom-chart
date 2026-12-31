@@ -120,7 +120,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[CustomBgm] 음원 형식 판별 실패(확장자로 진행): {fullPath}: {ex.GetType().Name}: {ex.Message}");
+                MelonLogger.Warning($"[CustomBgm] 음원 형식 판별 실패(확장자로 진행): {fullPath}: {FormatExceptionMessage(ex)}");
                 return ResolveAudioType(fullPath);
             }
 

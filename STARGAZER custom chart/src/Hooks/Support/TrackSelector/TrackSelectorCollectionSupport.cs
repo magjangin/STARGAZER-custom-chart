@@ -160,11 +160,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[TrackSelector.Set] TryInsertAtStart 예외 발생: {ex.GetType().Name}: {ex.Message}");
-                if (ex.InnerException is not null)
-                {
-                    MelonLogger.Warning($"[TrackSelector.Set] TryInsertAtStart InnerException: {ex.InnerException.GetType().Name}: {ex.InnerException.Message}");
-                }
+                MelonLogger.Warning($"[TrackSelector.Set] TryInsertAtStart 예외 발생: {FormatExceptionMessage(ex)}");
                 return false;
             }
         }

@@ -195,7 +195,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                WarnOnce("type.INNER_Result.ex", $"[JudgePatch] INNER_Result 해석 중 예외: {ex.GetType().Name}: {ex.Message}");
+                WarnOnce("type.INNER_Result.ex", $"[JudgePatch] INNER_Result 해석 중 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
                 return null;
             }
         }
@@ -261,7 +261,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                WarnOnce($"patch.{hookMethodName}", $"[JudgePatch] {targetTypeLabel}.{exactNames[0]} 패치 중 예외: {ex.GetType().Name}: {ex.Message}");
+                WarnOnce($"patch.{hookMethodName}", $"[JudgePatch] {targetTypeLabel}.{exactNames[0]} 패치 중 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
             }
         }
 
@@ -313,7 +313,7 @@ namespace STARGAZER_custom_chart
             {
                 _judgementEnumMatches = false;
                 WarnOnce("enum.EJudgements.Parse",
-                    $"[JudgePatch] EJudgements.BLUE 열거형 검증 실패로 올 퍼펙트 패치를 비활성화합니다: {ex.Message}");
+                    $"[JudgePatch] EJudgements.BLUE 열거형 검증 실패로 올 퍼펙트 패치를 비활성화합니다: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
             }
 
             return _judgementEnumMatches;
@@ -342,7 +342,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                WarnOnce("handler.FromTimeDiffernce", $"[JudgePatch] FromTimeDiffernce 핸들러 예외: {ex.GetType().Name}: {ex.Message}");
+                WarnOnce("handler.FromTimeDiffernce", $"[JudgePatch] FromTimeDiffernce 핸들러 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
             }
         }
 
@@ -357,7 +357,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                WarnOnce("handler.TryJudgeHead", $"[JudgePatch] TryJudgeHead 핸들러 예외: {ex.GetType().Name}: {ex.Message}");
+                WarnOnce("handler.TryJudgeHead", $"[JudgePatch] TryJudgeHead 핸들러 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
             }
         }
 
@@ -409,7 +409,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                WarnOnce(warnKey, $"[JudgePatch] {warnKey} 핸들러 예외: {ex.GetType().Name}: {ex.Message}");
+                WarnOnce(warnKey, $"[JudgePatch] {warnKey} 핸들러 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
             }
         }
 
