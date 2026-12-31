@@ -34,5 +34,25 @@ namespace STARGAZER_custom_chart.Tests
         {
             Assert.Equal(expected, FileStampPathLogic.ToFileUri(path));
         }
+
+        [Theory]
+        [InlineData("CON", true)]
+        [InlineData("prn", true)]
+        [InlineData("AUX.txt", true)]
+        [InlineData("nul.mp4", true)]
+        [InlineData("COM1", true)]
+        [InlineData("com9.bms", true)]
+        [InlineData("LPT1", true)]
+        [InlineData("lpt9 .ogg", true)]
+        [InlineData("COM0", false)]
+        [InlineData("COM10", false)]
+        [InlineData("console.ogg", false)]
+        [InlineData("normal.bms", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void IsWindowsReservedDeviceName_DetectsReservedNamesAcrossExtensions(string? fileName, bool expected)
+        {
+            Assert.Equal(expected, FileStampPathLogic.IsWindowsReservedDeviceName(fileName));
+        }
     }
 }
