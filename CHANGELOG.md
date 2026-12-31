@@ -2,6 +2,15 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.8.12] - 2026-12-31
+
+### 수정
+- 게임 타입을 확인하다 한 번 실패한 답(클래스 포인터가 아직 없거나 예외가 난 경우)을 실행 내내 기억하던 것을 고쳤습니다. 이제 확정된 답만 기억하므로, 로딩 중 한 번 실패해도 다음에 다시 확인합니다(1.8.10에서 캐시를 넣으며 생긴 문제).
+
+### 리팩토링
+- 100줄이 넘던 함수를 단계별로 나눴습니다: 컬렉션 읽기(`EnumerateCollectionItems`), 객체 생성(`InstantiateIl2CppObject`), 곡 선택 화면 난이도 표시(`ApplyCustomLevelDisplayToFocusedViewer`).
+- `BmsControlFlow.cs`의 100줄 넘는 분기 처리 함수를 `BranchState` 클래스로 나눴습니다. `#RANDOM`·`#IF`·`#SWITCH`를 읽는 결과는 그대로입니다(이전 버전과 제어 구문 6,000개, 실제·무작위 채보 1,500여 개를 견줘 차이 0). 여덟 모드가 namespace만 다른 같은 파일을 씁니다.
+
 ## [1.8.11] - 2026-12-31
 
 ### 리팩토링

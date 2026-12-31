@@ -272,38 +272,52 @@ namespace STARGAZER_custom_chart
 
         // Il2CppInterop은 IL2CPP 인터페이스를 일반 클래스로 생성하므로(Type.IsInterface=false) 네이티브 클래스 플래그로 거른다.
         // 인터페이스/추상 메서드는 네이티브 구현이 없어 패치해도 아무 일도 하지 않거나 실패한다.
+        // 클래스 포인터를 아직 못 얻었거나 예외가 난 답은 기억하지 않는다. 로딩 중 한 번의 실패가 실행 내내 굳어
+        // 그 타입의 훅·트랙 복제가 끝까지 막히지 않게 하려는 것이다.
         private static bool IsConcreteIl2CppClass(Type type)
         {
-            return ConcreteIl2CppClassCache.GetOrAdd(type, static t =>
+            if (ConcreteIl2CppClassCache.TryGetValue(type, out bool cached))
             {
-                if (t.ContainsGenericParameters || t.IsGenericTypeDefinition || t.IsByRef || t.IsPointer)
+                return cached;
+            }
+
+            bool isFinal = TryDetermineConcreteIl2CppClass(type, out bool isConcrete);
+            if (isFinal)
+            {
+                ConcreteIl2CppClassCache[type] = isConcrete;
+            }
+
+            return isConcrete;
+        }
+
+        // 반환값: 답이 확정이면 true(기억해도 됨), 일시적인 실패면 false.
+        private static bool TryDetermineConcreteIl2CppClass(Type type, out bool isConcrete)
+        {
+            isConcrete = false;
+            if (type.ContainsGenericParameters || type.IsGenericTypeDefinition || type.IsByRef || type.IsPointer
+                || !typeof(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase).IsAssignableFrom(type))
+            {
+                return true;
+            }
+
+            try
+            {
+                Type store = typeof(Il2CppInterop.Runtime.Il2CppClassPointerStore<>).MakeGenericType(type);
+                object? raw = store.GetField("NativeClassPtr", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null)
+                    ?? store.GetProperty("NativeClassPtr", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
+                if (raw is not IntPtr classPtr || classPtr == IntPtr.Zero)
                 {
                     return false;
                 }
 
-                if (!typeof(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase).IsAssignableFrom(t))
-                {
-                    return false;
-                }
-
-                try
-                {
-                    Type store = typeof(Il2CppInterop.Runtime.Il2CppClassPointerStore<>).MakeGenericType(t);
-                    object? raw = store.GetField("NativeClassPtr", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null)
-                        ?? store.GetProperty("NativeClassPtr", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
-                    if (raw is not IntPtr classPtr || classPtr == IntPtr.Zero)
-                    {
-                        return false;
-                    }
-
-                    return !Il2CppInterop.Runtime.IL2CPP.il2cpp_class_is_interface(classPtr)
-                        && !Il2CppInterop.Runtime.IL2CPP.il2cpp_class_is_abstract(classPtr);
-                }
-                catch
-                {
-                    return false;
-                }
-            });
+                isConcrete = !Il2CppInterop.Runtime.IL2CPP.il2cpp_class_is_interface(classPtr)
+                    && !Il2CppInterop.Runtime.IL2CPP.il2cpp_class_is_abstract(classPtr);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private static MethodInfo? ResolveTargetMethodInType(PatchSpec spec)

@@ -98,13 +98,12 @@ namespace STARGAZER_custom_chart
                 return lines;
 
             var result = new string[lines.Length];
-            var randoms = new Stack<RandomValue>();
-            var frames = new Stack<Frame>();
+            var state = new BranchState(report);
 
             for (int i = 0; i < lines.Length; i++)
             {
                 string line = lines[i];
-                bool active = frames.Count == 0 || frames.Peek().IsActive;
+                bool active = state.IsActive;
                 int start = line == null ? -1 : CommandStart(line, 0, line.Length);
                 int argumentAt = 0;
                 Command command = start < 0 ? Command.None : ReadCommand(line, start, line.Length, out argumentAt);
@@ -117,133 +116,183 @@ namespace STARGAZER_custom_chart
                 }
 
                 result[i] = string.Empty;
-                Step(command, ReadPositive(line, argumentAt), active, frames, randoms, report);
+                state.Step(command, ReadPositive(line, argumentAt));
             }
 
-            report.UnclosedBlocks = frames.Count;
-            report.Mismatches += frames.Count;
+            state.Finish();
             return result;
         }
 
-        private static void Step(Command command, int argument, bool active, Stack<Frame> frames, Stack<RandomValue> randoms, Report report)
+        /// <summary>제어 명령을 차례로 받아 지금 줄을 읽을지 정합니다. 열린 <c>#RANDOM</c> 값과 <c>#IF</c>·<c>#SWITCH</c> 블록을 쌓아 둡니다.</summary>
+        private sealed class BranchState
         {
-            Frame top = frames.Count > 0 ? frames.Peek() : null;
-            switch (command)
+            private readonly Stack<RandomValue> _randoms = new Stack<RandomValue>();
+            private readonly Stack<Frame> _frames = new Stack<Frame>();
+            private readonly Report _report;
+
+            public BranchState(Report report)
             {
-                case Command.Random:
-                case Command.SetRandom:
-                    // 버려진 갈래 안의 RANDOM도 짝(ENDRANDOM)이 바깥 값을 꺼내지 않게 똑같이 쌓습니다.
-                    if (active)
-                    {
-                        report.RandomBlocks++;
-                        if (command == Command.Random)
-                            report.UnpinnedBlocks++;
-                    }
-                    randoms.Push(new RandomValue
-                    {
-                        Value = command == Command.SetRandom && argument > 0 ? argument : DefaultBranch,
-                        FrameDepth = frames.Count,
-                    });
-                    return;
-
-                case Command.EndRandom:
-                    if (randoms.Count == 0)
-                    {
-                        report.Mismatches++;
-                        return;
-                    }
-                    int depth = randoms.Pop().FrameDepth;
-                    while (frames.Count > depth)
-                    {
-                        frames.Pop();
-                        report.Mismatches++;
-                    }
-                    return;
-
-                case Command.If:
-                    // RANDOM 없는 IF는 잘못된 파일이지만 내용을 살립니다(버리면 노트가 통째로 사라짐).
-                    bool matches = randoms.Count == 0 || argument == randoms.Peek().Value;
-                    if (randoms.Count == 0)
-                        report.Mismatches++;
-                    frames.Push(new Frame { ParentActive = active, Taken = matches, Reading = matches, RandomDepth = randoms.Count });
-                    return;
-
-                case Command.ElseIf:
-                case Command.Else:
-                case Command.EndIf:
-                    if (top == null || top.IsSwitch)
-                    {
-                        report.Mismatches++;
-                        return;
-                    }
-                    while (randoms.Count > top.RandomDepth)
-                        randoms.Pop();
-                    if (command == Command.EndIf)
-                    {
-                        frames.Pop();
-                        return;
-                    }
-                    top.Reading = !top.Taken && (command == Command.Else || (randoms.Count > 0 && argument == randoms.Peek().Value));
-                    top.Taken |= top.Reading || command == Command.Else;
-                    return;
-
-                case Command.Switch:
-                case Command.SetSwitch:
-                    if (active)
-                    {
-                        report.SwitchBlocks++;
-                        if (command == Command.Switch)
-                            report.UnpinnedBlocks++;
-                    }
-                    frames.Push(new Frame
-                    {
-                        IsSwitch = true,
-                        ParentActive = active,
-                        Value = command == Command.SetSwitch && argument > 0 ? argument : DefaultBranch,
-                        RandomDepth = randoms.Count,
-                    });
-                    return;
-
-                case Command.Case:
-                case Command.Def:
-                    if (top == null || !top.IsSwitch)
-                        report.Mismatches++;
-                    // 이미 읽는 중이면 다음 CASE를 지나 계속 읽습니다. DEF는 앞에서 맞는 CASE가 없었을 때만 여기서 시작합니다.
-                    else if (!top.Taken && (command == Command.Def || argument == top.Value))
-                        top.Taken = top.Reading = true;
-                    return;
-
-                case Command.Skip:
-                    if (top == null || !top.IsSwitch)
-                        report.Mismatches++;
-                    else if (top.Reading)
-                        top.Skipped = true;
-                    return;
-
-                case Command.EndSwitch:
-                    if (!ContainsSwitch(frames))
-                    {
-                        report.Mismatches++;
-                        return;
-                    }
-                    // ENDIF를 빠뜨린 IF는 이 SWITCH에 속한 것으로 보고 함께 닫습니다.
-                    Frame closed;
-                    while (!(closed = frames.Pop()).IsSwitch)
-                        report.Mismatches++;
-                    while (randoms.Count > closed.RandomDepth)
-                        randoms.Pop();
-                    return;
+                _report = report;
             }
-        }
 
-        private static bool ContainsSwitch(Stack<Frame> frames)
-        {
-            foreach (Frame frame in frames)
+            public bool IsActive => _frames.Count == 0 || _frames.Peek().IsActive;
+
+            public void Step(Command command, int argument)
             {
-                if (frame.IsSwitch)
+                switch (command)
+                {
+                    case Command.Random: OpenRandom(DefaultBranch, isPinned: false); break;
+                    case Command.SetRandom: OpenRandom(argument, isPinned: true); break;
+                    case Command.EndRandom: CloseRandom(); break;
+                    case Command.If: OpenIf(argument); break;
+                    case Command.ElseIf: NextIfBranch(isElse: false, argument); break;
+                    case Command.Else: NextIfBranch(isElse: true, argument); break;
+                    case Command.EndIf: CloseIf(); break;
+                    case Command.Switch: OpenSwitch(DefaultBranch, isPinned: false); break;
+                    case Command.SetSwitch: OpenSwitch(argument, isPinned: true); break;
+                    case Command.Case: EnterCase(isDefault: false, argument); break;
+                    case Command.Def: EnterCase(isDefault: true, argument); break;
+                    case Command.Skip: SkipToEnd(); break;
+                    case Command.EndSwitch: CloseSwitch(); break;
+                }
+            }
+
+            /// <summary>파일 끝까지 닫히지 않은 블록을 셉니다.</summary>
+            public void Finish()
+            {
+                _report.UnclosedBlocks = _frames.Count;
+                _report.Mismatches += _frames.Count;
+            }
+
+            private void OpenRandom(int value, bool isPinned)
+            {
+                // 버려진 갈래 안의 RANDOM도 짝(ENDRANDOM)이 바깥 값을 꺼내지 않게 똑같이 쌓습니다.
+                if (IsActive)
+                {
+                    _report.RandomBlocks++;
+                    CountUnpinned(isPinned);
+                }
+                _randoms.Push(new RandomValue { Value = BranchOrDefault(value), FrameDepth = _frames.Count });
+            }
+
+            private void CloseRandom()
+            {
+                if (_randoms.Count == 0)
+                {
+                    _report.Mismatches++;
+                    return;
+                }
+                int depth = _randoms.Pop().FrameDepth;
+                while (_frames.Count > depth)
+                {
+                    _frames.Pop();
+                    _report.Mismatches++;
+                }
+            }
+
+            private void OpenIf(int argument)
+            {
+                // RANDOM 없는 IF는 잘못된 파일이지만 내용을 살립니다(버리면 노트가 통째로 사라짐).
+                bool matches = _randoms.Count == 0 || argument == _randoms.Peek().Value;
+                if (_randoms.Count == 0)
+                    _report.Mismatches++;
+                _frames.Push(new Frame { ParentActive = IsActive, Taken = matches, Reading = matches, RandomDepth = _randoms.Count });
+            }
+
+            private void NextIfBranch(bool isElse, int argument)
+            {
+                if (!TryPeek(isSwitch: false, out Frame top))
+                    return;
+                DropRandomsAbove(top.RandomDepth);
+                top.Reading = !top.Taken && (isElse || (_randoms.Count > 0 && argument == _randoms.Peek().Value));
+                top.Taken |= top.Reading || isElse;
+            }
+
+            private void CloseIf()
+            {
+                if (!TryPeek(isSwitch: false, out Frame top))
+                    return;
+                DropRandomsAbove(top.RandomDepth);
+                _frames.Pop();
+            }
+
+            private void OpenSwitch(int value, bool isPinned)
+            {
+                bool active = IsActive;
+                if (active)
+                {
+                    _report.SwitchBlocks++;
+                    CountUnpinned(isPinned);
+                }
+                _frames.Push(new Frame
+                {
+                    IsSwitch = true,
+                    ParentActive = active,
+                    Value = BranchOrDefault(value),
+                    RandomDepth = _randoms.Count,
+                });
+            }
+
+            private void EnterCase(bool isDefault, int argument)
+            {
+                // 이미 읽는 중이면 다음 CASE를 지나 계속 읽습니다. DEF는 앞에서 맞는 CASE가 없었을 때만 여기서 시작합니다.
+                if (TryPeek(isSwitch: true, out Frame top) && !top.Taken && (isDefault || argument == top.Value))
+                    top.Taken = top.Reading = true;
+            }
+
+            private void SkipToEnd()
+            {
+                if (TryPeek(isSwitch: true, out Frame top) && top.Reading)
+                    top.Skipped = true;
+            }
+
+            private void CloseSwitch()
+            {
+                if (!HasOpenSwitch())
+                {
+                    _report.Mismatches++;
+                    return;
+                }
+                // ENDIF를 빠뜨린 IF는 이 SWITCH에 속한 것으로 보고 함께 닫습니다.
+                Frame closed;
+                while (!(closed = _frames.Pop()).IsSwitch)
+                    _report.Mismatches++;
+                DropRandomsAbove(closed.RandomDepth);
+            }
+
+            /// <summary>가장 안쪽 블록이 찾는 종류일 때만 꺼내 봅니다. 아니면 짝이 맞지 않는 것으로 셉니다.</summary>
+            private bool TryPeek(bool isSwitch, out Frame top)
+            {
+                top = _frames.Count > 0 ? _frames.Peek() : null;
+                if (top != null && top.IsSwitch == isSwitch)
                     return true;
+                _report.Mismatches++;
+                return false;
             }
-            return false;
+
+            private void DropRandomsAbove(int depth)
+            {
+                while (_randoms.Count > depth)
+                    _randoms.Pop();
+            }
+
+            private bool HasOpenSwitch()
+            {
+                foreach (Frame frame in _frames)
+                {
+                    if (frame.IsSwitch)
+                        return true;
+                }
+                return false;
+            }
+
+            private void CountUnpinned(bool isPinned)
+            {
+                if (!isPinned)
+                    _report.UnpinnedBlocks++;
+            }
+
+            private static int BranchOrDefault(int value) => value > 0 ? value : DefaultBranch;
         }
 
         private static bool ContainsControlFlow(string[] lines)

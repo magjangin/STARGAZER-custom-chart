@@ -197,28 +197,11 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                // FetchJacketImage/LoadPreviewBGM 같은 보조 콜백이 같은 프레임에 연달아 불릴 때만 중복 UI 세팅을 건너뛴다.
-                // SetTrack/Refresh는 게임이 방금 텍스트를 덮어썼을 수 있으므로 동일 프레임이어도 항상 재적용한다.
-                IntPtr viewerPtr = TryGetIl2CppPointer(viewer);
                 IntPtr trackPtr = currentTrack is null ? IntPtr.Zero : TryGetIl2CppPointer(currentTrack);
-                int frame = Time.frameCount;
-                if (allowSameFrameSkip
-                    && viewerPtr != IntPtr.Zero
-                    && viewerPtr == _lastFocusedViewerPtr
-                    && trackPtr == _lastFocusedTrackPtr
-                    && frame == _lastFocusedViewerFrame)
+                if (!RememberFocusedDisplay(TryGetIl2CppPointer(viewer), trackPtr, allowSameFrameSkip))
                 {
                     return;
                 }
-
-                if (viewerPtr != IntPtr.Zero && viewerPtr != _lastFocusedViewerPtr)
-                {
-                    FocusedLevelUnitMetaCache.Clear();
-                }
-
-                _lastFocusedViewerPtr = viewerPtr;
-                _lastFocusedTrackPtr = trackPtr;
-                _lastFocusedViewerFrame = frame;
 
                 object? levelUnits = TryGetMemberByType(viewer, "List<LevelUnit>", FocusedLevelUnitListNames);
                 if (levelUnits is null)
@@ -226,58 +209,7 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                int applied = 0;
-                int seen = 0;
-                foreach (object? rawLevelUnit in EnumerateCollectionItems(levelUnits, 12))
-                {
-                    object? levelUnit = UnwrapAliveIl2Cpp(rawLevelUnit);
-                    if (levelUnit is null)
-                    {
-                        // 위 LevelSelector 루프와 같이 빈 칸도 순서 폴백 자리를 차지한다.
-                        seen++;
-                        continue;
-                    }
-
-                    IntPtr levelUnitPtr = TryGetIl2CppPointer(levelUnit);
-                    string? enumText;
-                    string? unitObjectName;
-                    if (levelUnitPtr != IntPtr.Zero && FocusedLevelUnitMetaCache.TryGetValue(levelUnitPtr, out var cachedMeta))
-                    {
-                        enumText = cachedMeta.EnumText;
-                        unitObjectName = cachedMeta.UnitObjectName;
-                    }
-                    else
-                    {
-                        enumText = TryGetMemberByType(levelUnit, "ELevels", LevelUnitTargetLevelNames)?.ToString();
-                        unitObjectName = TryGetMemberValue(levelUnit, levelUnit.GetType(), "name")?.ToString();
-                        if (levelUnitPtr != IntPtr.Zero)
-                        {
-                            if (FocusedLevelUnitMetaCache.Count >= 32)
-                            {
-                                FocusedLevelUnitMetaCache.Clear();
-                            }
-                            FocusedLevelUnitMetaCache[levelUnitPtr] = (enumText, unitObjectName);
-                        }
-                    }
-                    string? levelKey = LevelKeyResolutionLogic.ResolveLevelKey(
-                        enumText,
-                        unitObjectName,
-                        orderIndex: seen,
-                        fallbackKey: null,
-                        knownLevels: info.Levels);
-
-                    seen++;
-
-                    if (levelKey is null || !info.Levels.TryGetValue(levelKey, out string? levelValue))
-                    {
-                        continue;
-                    }
-
-                    if (TryInvokeLevelUnitSet(levelUnit, levelValue))
-                    {
-                        applied++;
-                    }
-                }
+                int applied = ApplyLevelsToFocusedUnits(levelUnits, info.Levels);
 
                 // 곡 선택 커서 이동마다 불리는 경로라 문자열 키를 만들지 않는다.
                 if (applied > 0 && LoggedFocusedLevelDisplayCounts.Add(applied))
@@ -289,6 +221,85 @@ namespace STARGAZER_custom_chart
             {
                 LogRepeatedHookFailure("[CustomLevel] 곡 선택 화면 난이도 덮어쓰기 실패", ex);
             }
+        }
+
+        // 이번 표시 대상을 기억한다. 다시 그리지 않아도 되면 false.
+        // FetchJacketImage/LoadPreviewBGM 같은 보조 콜백이 같은 프레임에 연달아 불릴 때만 중복 UI 세팅을 건너뛴다.
+        // SetTrack/Refresh는 게임이 방금 텍스트를 덮어썼을 수 있으므로 동일 프레임이어도 항상 재적용한다.
+        private static bool RememberFocusedDisplay(IntPtr viewerPtr, IntPtr trackPtr, bool allowSameFrameSkip)
+        {
+            int frame = Time.frameCount;
+            bool sameViewer = viewerPtr != IntPtr.Zero && viewerPtr == _lastFocusedViewerPtr;
+            if (allowSameFrameSkip && sameViewer && trackPtr == _lastFocusedTrackPtr && frame == _lastFocusedViewerFrame)
+            {
+                return false;
+            }
+
+            if (viewerPtr != IntPtr.Zero && !sameViewer)
+            {
+                FocusedLevelUnitMetaCache.Clear();
+            }
+
+            _lastFocusedViewerPtr = viewerPtr;
+            _lastFocusedTrackPtr = trackPtr;
+            _lastFocusedViewerFrame = frame;
+            return true;
+        }
+
+        // 난이도 칸마다 커스텀 곡의 난이도 글자를 넣고, 넣은 칸 수를 돌려준다.
+        private static int ApplyLevelsToFocusedUnits(object levelUnits, IReadOnlyDictionary<string, string> levels)
+        {
+            int applied = 0;
+            int orderIndex = -1;
+            foreach (object? rawLevelUnit in EnumerateCollectionItems(levelUnits, 12))
+            {
+                orderIndex++; // LevelSelector 루프와 같이 빈 칸도 순서 폴백 자리를 차지한다.
+                object? levelUnit = UnwrapAliveIl2Cpp(rawLevelUnit);
+                if (levelUnit is null)
+                {
+                    continue;
+                }
+
+                (string? enumText, string? unitObjectName) = ReadFocusedLevelUnitMeta(levelUnit);
+                string? levelKey = LevelKeyResolutionLogic.ResolveLevelKey(
+                    enumText,
+                    unitObjectName,
+                    orderIndex,
+                    fallbackKey: null,
+                    knownLevels: levels);
+                if (levelKey is not null && levels.TryGetValue(levelKey, out string? levelValue)
+                    && TryInvokeLevelUnitSet(levelUnit, levelValue))
+                {
+                    applied++;
+                }
+            }
+
+            return applied;
+        }
+
+        // 칸의 난이도 종류와 오브젝트 이름은 바뀌지 않으므로 포인터별로 기억한다.
+        private static (string? EnumText, string? UnitObjectName) ReadFocusedLevelUnitMeta(object levelUnit)
+        {
+            IntPtr pointer = TryGetIl2CppPointer(levelUnit);
+            if (pointer != IntPtr.Zero && FocusedLevelUnitMetaCache.TryGetValue(pointer, out var cached))
+            {
+                return cached;
+            }
+
+            (string? EnumText, string? UnitObjectName) meta = (
+                TryGetMemberByType(levelUnit, "ELevels", LevelUnitTargetLevelNames)?.ToString(),
+                TryGetMemberValue(levelUnit, levelUnit.GetType(), "name")?.ToString());
+            if (pointer != IntPtr.Zero)
+            {
+                if (FocusedLevelUnitMetaCache.Count >= 32)
+                {
+                    FocusedLevelUnitMetaCache.Clear();
+                }
+
+                FocusedLevelUnitMetaCache[pointer] = meta;
+            }
+
+            return meta;
         }
 
         private static string FormatLevelSummary(IReadOnlyDictionary<string, string> levels)
