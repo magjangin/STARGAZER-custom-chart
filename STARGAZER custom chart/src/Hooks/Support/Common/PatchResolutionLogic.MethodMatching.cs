@@ -352,61 +352,19 @@ namespace STARGAZER_custom_chart
 
             foreach (MethodInfo method in SafeGetMethods(targetType, flags))
             {
-                try
-                {
-                    if (method.DeclaringType != targetType || method.IsGenericMethod || method.IsAbstract)
-                    {
-                        continue;
-                    }
-
-                    if (!MatchesTypeShortName(method.ReturnType, expectedReturnTypeName, expectByRef: false))
-                    {
-                        continue;
-                    }
-                }
-                catch
+                if (!HasShortSignature(method, targetType, expectedReturnTypeName, expectedParams))
                 {
                     continue;
                 }
 
-                ParameterInfo[]? parameters = SafeGetParameters(method);
-                if (parameters is null || parameters.Length != expectedParams.Length)
+                int exactIndex = IndexOfName(exactNames, method.Name);
+                if (exactIndex >= 0)
                 {
-                    continue;
-                }
-
-                bool paramsMatch = true;
-                for (int i = 0; i < parameters.Length; i++)
-                {
-                    if (!MatchesTypeShortName(parameters[i].ParameterType, expectedParams[i].TypeName, expectedParams[i].IsByRef))
+                    if (exactIndex < bestExactIndex)
                     {
-                        paramsMatch = false;
-                        break;
+                        bestExact = method;
+                        bestExactIndex = exactIndex;
                     }
-                }
-
-                if (!paramsMatch)
-                {
-                    continue;
-                }
-
-                bool matchedExact = false;
-                for (int i = 0; i < exactNames.Length; i++)
-                {
-                    if (string.Equals(method.Name, exactNames[i], StringComparison.Ordinal))
-                    {
-                        if (i < bestExactIndex)
-                        {
-                            bestExact = method;
-                            bestExactIndex = i;
-                        }
-                        matchedExact = true;
-                        break;
-                    }
-                }
-
-                if (matchedExact)
-                {
                     continue;
                 }
 
@@ -435,6 +393,56 @@ namespace STARGAZER_custom_chart
             }
 
             return (null, null);
+        }
+
+        private static bool HasShortSignature(
+            MethodInfo method,
+            Type targetType,
+            string expectedReturnTypeName,
+            (string TypeName, bool IsByRef)[] expectedParams)
+        {
+            try
+            {
+                if (method.DeclaringType != targetType || method.IsGenericMethod || method.IsAbstract
+                    || !MatchesTypeShortName(method.ReturnType, expectedReturnTypeName, expectByRef: false))
+                {
+                    return false;
+                }
+            }
+            catch
+            {
+                // 형식을 읽어 오지 못하는 메서드(깨진 참조)는 후보에서 뺀다.
+                return false;
+            }
+
+            ParameterInfo[]? parameters = SafeGetParameters(method);
+            if (parameters is null || parameters.Length != expectedParams.Length)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (!MatchesTypeShortName(parameters[i].ParameterType, expectedParams[i].TypeName, expectedParams[i].IsByRef))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static int IndexOfName(string[] names, string name)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (string.Equals(name, names[i], StringComparison.Ordinal))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
     }
 }

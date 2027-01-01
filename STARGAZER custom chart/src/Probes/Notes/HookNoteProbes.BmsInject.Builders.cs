@@ -277,6 +277,7 @@ namespace STARGAZER_custom_chart
             return laneSet && beatSet;
         }
 
+        // 롱노트 시작·끝 표시(NoteProperty.linked)를 새 노트에 넣는다. 빠른 길부터 차례로 세 가지를 시도한다.
         private static void ApplyNotePropertyLinkedState(
             NoteInjectorMetadata noteMeta,
             NotePropertyInjectorMetadata? propMeta,
@@ -294,31 +295,12 @@ namespace STARGAZER_custom_chart
                     _ => propMeta.LinkedNone,
                 };
 
-            if (propMeta is not null && linkedEnumVal is not null && noteMeta.CanSetProperty
-                && (propMeta.FastDefaultCtor is not null || propMeta.DefaultCtor is not null))
+            if (propMeta is not null && linkedEnumVal is not null
+                && TryAttachNewNoteProperty(noteMeta, propMeta, templateExprHolder, newNote, linkedEnumVal))
             {
-                try
-                {
-                    object? propObj = propMeta.FastDefaultCtor is not null
-                        ? propMeta.FastDefaultCtor()
-                        : propMeta.DefaultCtor!.Invoke(null);
-                    if (propObj is not null)
-                    {
-                        propMeta.Apply(propObj, templateExprHolder, linkedEnumVal);
-                        noteMeta.SetProperty(newNote, propObj);
-                        return;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    if (LogOnce($"BmsInject.NoteProp.{newNote.GetType().FullName}"))
-                    {
-                        MelonLogger.Warning($"[BmsInject] NoteProperty 직접 생성 실패, 폴백으로 전환합니다: {FormatExceptionMessage(ex)}");
-                    }
-                }
+                return;
             }
 
-            // 폴백: Note 생성자가 property를 이미 할당했거나 별도 이름일 때 기존/새 NoteProperty의 linked만 갱신한다.
             string linkedState = kind switch
             {
                 BmsNoteKind.HoldStart => "StartPoint",
@@ -326,75 +308,142 @@ namespace STARGAZER_custom_chart
                 _ => "None",
             };
 
-            object? targetProp = TryGetMemberByType(newNote, "NoteProperty", NotePropertyMemberCandidateNames);
-            if (targetProp is null && propMeta?.DefaultCtor is not null)
+            if (!TryUpdateExistingNoteProperty(propMeta, templateExprHolder, newNote, linkedEnumVal, linkedState))
             {
-                try
-                {
-                    targetProp = propMeta.DefaultCtor.Invoke(null);
-                    if (targetProp is not null)
-                    {
-                        if (templateExprHolder is not null)
-                        {
-                            TrySetValueByNameCandidates(targetProp, ExpressionHolderNames, templateExprHolder);
-                        }
+                AttachNotePropertyFromTemplate(templateNote, templateExprHolder, newNote, linkedState);
+            }
+        }
 
-                        TrySetValueByNameCandidates(newNote, NotePropertyNames, targetProp);
-                    }
-                }
-                catch
-                {
-                    targetProp = null;
-                }
+        private static bool TryAttachNewNoteProperty(
+            NoteInjectorMetadata noteMeta,
+            NotePropertyInjectorMetadata propMeta,
+            object? templateExprHolder,
+            object newNote,
+            object linkedEnumVal)
+        {
+            if (!noteMeta.CanSetProperty || (propMeta.FastDefaultCtor is null && propMeta.DefaultCtor is null))
+            {
+                return false;
             }
 
-            if (targetProp is not null)
+            try
             {
-                if (templateExprHolder is not null && TryGetMemberValue(targetProp, ExprHolderMemberCandidateNames) is null)
+                object? propObj = propMeta.FastDefaultCtor is not null
+                    ? propMeta.FastDefaultCtor()
+                    : propMeta.DefaultCtor!.Invoke(null);
+                if (propObj is null)
                 {
-                    TrySetValueByNameCandidates(targetProp, ExpressionHolderNames, templateExprHolder);
+                    return false;
                 }
 
-                if (linkedEnumVal is not null)
+                propMeta.Apply(propObj, templateExprHolder, linkedEnumVal);
+                noteMeta.SetProperty(newNote, propObj);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                if (LogOnce($"BmsInject.NoteProp.{newNote.GetType().FullName}"))
                 {
-                    TrySetValueByNameCandidates(targetProp, LinkedNames, linkedEnumVal);
-                    return;
+                    MelonLogger.Warning($"[BmsInject] NoteProperty 직접 생성 실패, 폴백으로 전환합니다: {FormatExceptionMessage(ex)}");
                 }
 
-                object? linkedValue = TryGetMemberValue(targetProp, LinkedReadCandidateNames);
-                if (linkedValue is Enum enumVal)
-                {
-                    if (TryParseLinkedStateCached(enumVal.GetType(), linkedState, out object? parsedLinked))
-                    {
-                        TrySetValueByNameCandidates(targetProp, LinkedNames, parsedLinked);
-                    }
-                }
-                return;
+                return false;
+            }
+        }
+
+        // 폴백: Note 생성자가 property를 이미 할당했거나 별도 이름일 때 기존/새 NoteProperty의 linked만 갱신한다.
+        private static bool TryUpdateExistingNoteProperty(
+            NotePropertyInjectorMetadata? propMeta,
+            object? templateExprHolder,
+            object newNote,
+            object? linkedEnumVal,
+            string linkedState)
+        {
+            object? targetProp = TryGetMemberByType(newNote, "NoteProperty", NotePropertyMemberCandidateNames)
+                ?? TryAttachDefaultNoteProperty(propMeta, templateExprHolder, newNote);
+            if (targetProp is null)
+            {
+                return false;
             }
 
-            // 마지막 방어: templateNote의 property 타입에서 enum 값을 직접 파싱해 설정 시도
-            object? fallbackTemplateProp = TryGetMemberByType(templateNote, "NoteProperty", FallbackPropertyCandidateNames);
-            if (fallbackTemplateProp is not null)
+            if (templateExprHolder is not null && TryGetMemberValue(targetProp, ExprHolderMemberCandidateNames) is null)
             {
-                object? cloned = InstantiateIl2CppObject(fallbackTemplateProp.GetType());
-                if (cloned is not null)
+                TrySetValueByNameCandidates(targetProp, ExpressionHolderNames, templateExprHolder);
+            }
+
+            if (linkedEnumVal is not null)
+            {
+                TrySetValueByNameCandidates(targetProp, LinkedNames, linkedEnumVal);
+            }
+            else
+            {
+                SetLinkedStateByName(targetProp, linkedState);
+            }
+
+            return true;
+        }
+
+        private static object? TryAttachDefaultNoteProperty(
+            NotePropertyInjectorMetadata? propMeta,
+            object? templateExprHolder,
+            object newNote)
+        {
+            if (propMeta?.DefaultCtor is null)
+            {
+                return null;
+            }
+
+            try
+            {
+                object? created = propMeta.DefaultCtor.Invoke(null);
+                if (created is not null)
                 {
                     if (templateExprHolder is not null)
                     {
-                        TrySetValueByNameCandidates(cloned, ExpressionHolderNames, templateExprHolder);
+                        TrySetValueByNameCandidates(created, ExpressionHolderNames, templateExprHolder);
                     }
 
-                    object? linkedValue = TryGetMemberValue(cloned, LinkedReadCandidateNames);
-                    if (linkedValue is Enum enumVal)
-                    {
-                        if (TryParseLinkedStateCached(enumVal.GetType(), linkedState, out object? parsedLinked))
-                        {
-                            TrySetValueByNameCandidates(cloned, LinkedNames, parsedLinked);
-                        }
-                    }
-
-                    TrySetValueByNameCandidates(newNote, NotePropertyNames, cloned);
+                    TrySetValueByNameCandidates(newNote, NotePropertyNames, created);
                 }
+
+                return created;
+            }
+            catch
+            {
+                // 생성자가 막히면 템플릿 노트의 NoteProperty 형식으로 다시 시도한다(AttachNotePropertyFromTemplate).
+                return null;
+            }
+        }
+
+        // 마지막 방어: templateNote의 property 타입에서 enum 값을 직접 파싱해 설정 시도
+        private static void AttachNotePropertyFromTemplate(
+            object templateNote,
+            object? templateExprHolder,
+            object newNote,
+            string linkedState)
+        {
+            object? templateProp = TryGetMemberByType(templateNote, "NoteProperty", FallbackPropertyCandidateNames);
+            object? created = templateProp is null ? null : InstantiateIl2CppObject(templateProp.GetType());
+            if (created is null)
+            {
+                return;
+            }
+
+            if (templateExprHolder is not null)
+            {
+                TrySetValueByNameCandidates(created, ExpressionHolderNames, templateExprHolder);
+            }
+
+            SetLinkedStateByName(created, linkedState);
+            TrySetValueByNameCandidates(newNote, NotePropertyNames, created);
+        }
+
+        private static void SetLinkedStateByName(object noteProperty, string linkedState)
+        {
+            if (TryGetMemberValue(noteProperty, LinkedReadCandidateNames) is Enum current
+                && TryParseLinkedStateCached(current.GetType(), linkedState, out object? parsedLinked))
+            {
+                TrySetValueByNameCandidates(noteProperty, LinkedNames, parsedLinked);
             }
         }
     }

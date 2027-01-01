@@ -222,115 +222,37 @@ namespace STARGAZER_custom_chart
 
         private static void TryWrapPatternLoaderOnCompleted(object? instance)
         {
-            object? aliveInstance = UnwrapAliveIl2Cpp(instance);
-            if (!IsCustomChartPlayActive || aliveInstance is null)
+            object? loader = UnwrapAliveIl2Cpp(instance);
+            if (!IsCustomChartPlayActive || loader is null)
             {
                 return;
             }
-            instance = aliveInstance;
 
             try
             {
-                Type loaderType = instance.GetType();
-                ResolvePatternLoaderOnCompletedMember(loaderType);
-
-                if (_patternLoaderOnCompletedProperty is null && _patternLoaderOnCompletedField is null)
-                {
-                    if (LogOnce("dualwrapper.no-oncompleted"))
-                    {
-                        MelonLogger.Warning($"[DualWrapper] {loaderType.FullName}.onCompleted 를 찾지 못해 2차 경로를 설치하지 못했습니다.");
-                    }
-                    return;
-                }
-
-                object? rawAction = _patternLoaderOnCompletedProperty is not null
-                    ? _patternLoaderOnCompletedProperty.GetValue(instance)
-                    : _patternLoaderOnCompletedField!.GetValue(instance);
-
-                object? aliveAction = UnwrapAliveIl2Cpp(rawAction);
-                Il2CppSystem.Action<Il2CppMikazuki.Pattern>? origAction = aliveAction as Il2CppSystem.Action<Il2CppMikazuki.Pattern>
-                    ?? (aliveAction as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<Il2CppSystem.Action<Il2CppMikazuki.Pattern>>();
-                if (origAction is null || origAction.Pointer == IntPtr.Zero)
-                {
-                    if (rawAction is not null && LogOnce($"dualwrapper.badtype.{rawAction.GetType().FullName}"))
-                    {
-                        MelonLogger.Warning($"[DualWrapper] onCompleted 값이 Action<Pattern>이 아닙니다({rawAction.GetType().FullName}).");
-                    }
-                    return;
-                }
-
-                IntPtr loaderPtr = TryGetIl2CppPointer(instance);
-                if (loaderPtr != IntPtr.Zero
-                    && WrappedPatternLoaders.TryGetValue(loaderPtr, out IntPtr wrapperPtr)
-                    && wrapperPtr == origAction.Pointer)
+                Il2CppSystem.Action<Il2CppMikazuki.Pattern>? origAction = ReadPatternLoaderOnCompleted(loader);
+                if (origAction is null)
                 {
                     return;
                 }
 
-                // 지난 플레이에서 설치한 우리 래퍼가 살아있으면 다시 감싸지 않는다(겹겹이 쌓임 방지).
-                // 단, ResetPlaySessionState에서 _activePatternLoaderWrapper가 비워지므로 비동기 로드 중 GC되지 않도록 다시 강참조한다.
-                if (origAction.Pointer != IntPtr.Zero
-                    && OwnPatternLoaderWrappers.TryGetValue(origAction.Pointer, out WeakReference<object>? weakRef)
-                    && weakRef.TryGetTarget(out object? existingWrapper))
+                IntPtr loaderPtr = TryGetIl2CppPointer(loader);
+                if (IsAlreadyWrapped(loaderPtr, origAction.Pointer))
                 {
-                    _activePatternLoaderWrapper = existingWrapper;
-                    if (loaderPtr != IntPtr.Zero)
-                    {
-                        WrappedPatternLoaders[loaderPtr] = origAction.Pointer;
-                    }
                     return;
                 }
 
-                Action<Il2CppMikazuki.Pattern> managedDelegate = pattern =>
-                {
-                    try
-                    {
-                        if (pattern != null && pattern.Pointer != IntPtr.Zero && IsCustomChartPlayActive)
-                        {
-                            ProbeNoteArrayMembers(pattern, PatternLoaderDualWrapperProbeSource);
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        MelonLogger.Warning($"[DualWrapper] Exception in pattern probe: {FormatExceptionMessage(ex)}");
-                    }
-
-                    if (origAction.Pointer != IntPtr.Zero)
-                    {
-                        origAction.Invoke(pattern!);
-                    }
-                };
-
-                Il2CppSystem.Action<Il2CppMikazuki.Pattern> wrapper = managedDelegate;
+                Il2CppSystem.Action<Il2CppMikazuki.Pattern> wrapper = CreatePatternLoaderWrapper(origAction);
                 if (_patternLoaderOnCompletedProperty is not null)
                 {
-                    _patternLoaderOnCompletedProperty.SetValue(instance, wrapper);
+                    _patternLoaderOnCompletedProperty.SetValue(loader, wrapper);
                 }
                 else
                 {
-                    _patternLoaderOnCompletedField!.SetValue(instance, wrapper);
+                    _patternLoaderOnCompletedField!.SetValue(loader, wrapper);
                 }
 
-                _activePatternLoaderWrapper = wrapper;
-
-                if (loaderPtr != IntPtr.Zero)
-                {
-                    WrappedPatternLoaders[loaderPtr] = wrapper.Pointer;
-                }
-
-                if (wrapper.Pointer != IntPtr.Zero)
-                {
-                    if (OwnPatternLoaderWrappers.Count >= OwnPatternLoaderWrappersLimit)
-                    {
-                        PruneDeadPatternLoaderWrappers();
-                        if (OwnPatternLoaderWrappers.Count >= OwnPatternLoaderWrappersLimit)
-                        {
-                            OwnPatternLoaderWrappers.Clear();
-                        }
-                    }
-
-                    OwnPatternLoaderWrappers[wrapper.Pointer] = new WeakReference<object>(wrapper);
-                }
+                RememberPatternLoaderWrapper(loaderPtr, wrapper);
 
                 if (LogOnce("dualwrapper.installed"))
                 {
@@ -341,6 +263,118 @@ namespace STARGAZER_custom_chart
             {
                 MelonLogger.Warning($"[DualWrapper] 이중래퍼 설치 실패: {FormatExceptionMessage(ex)}");
             }
+        }
+
+        // 로더에 걸린 원래 콜백을 읽는다. 멤버가 없거나 형식이 다르면 까닭을 한 번만 남기고 null.
+        private static Il2CppSystem.Action<Il2CppMikazuki.Pattern>? ReadPatternLoaderOnCompleted(object loader)
+        {
+            Type loaderType = loader.GetType();
+            ResolvePatternLoaderOnCompletedMember(loaderType);
+            if (_patternLoaderOnCompletedProperty is null && _patternLoaderOnCompletedField is null)
+            {
+                if (LogOnce("dualwrapper.no-oncompleted"))
+                {
+                    MelonLogger.Warning($"[DualWrapper] {loaderType.FullName}.onCompleted 를 찾지 못해 2차 경로를 설치하지 못했습니다.");
+                }
+
+                return null;
+            }
+
+            object? rawAction = _patternLoaderOnCompletedProperty is not null
+                ? _patternLoaderOnCompletedProperty.GetValue(loader)
+                : _patternLoaderOnCompletedField!.GetValue(loader);
+
+            object? aliveAction = UnwrapAliveIl2Cpp(rawAction);
+            Il2CppSystem.Action<Il2CppMikazuki.Pattern>? origAction = aliveAction as Il2CppSystem.Action<Il2CppMikazuki.Pattern>
+                ?? (aliveAction as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<Il2CppSystem.Action<Il2CppMikazuki.Pattern>>();
+            if (origAction is not null && origAction.Pointer != IntPtr.Zero)
+            {
+                return origAction;
+            }
+
+            if (rawAction is not null && LogOnce($"dualwrapper.badtype.{rawAction.GetType().FullName}"))
+            {
+                MelonLogger.Warning($"[DualWrapper] onCompleted 값이 Action<Pattern>이 아닙니다({rawAction.GetType().FullName}).");
+            }
+
+            return null;
+        }
+
+        private static bool IsAlreadyWrapped(IntPtr loaderPtr, IntPtr callbackPtr)
+        {
+            if (loaderPtr != IntPtr.Zero
+                && WrappedPatternLoaders.TryGetValue(loaderPtr, out IntPtr wrapperPtr)
+                && wrapperPtr == callbackPtr)
+            {
+                return true;
+            }
+
+            // 지난 플레이에서 설치한 우리 래퍼가 살아있으면 다시 감싸지 않는다(겹겹이 쌓임 방지).
+            // 단, ResetPlaySessionState에서 _activePatternLoaderWrapper가 비워지므로 비동기 로드 중 GC되지 않도록 다시 강참조한다.
+            if (!OwnPatternLoaderWrappers.TryGetValue(callbackPtr, out WeakReference<object>? weakRef)
+                || !weakRef.TryGetTarget(out object? existingWrapper))
+            {
+                return false;
+            }
+
+            _activePatternLoaderWrapper = existingWrapper;
+            if (loaderPtr != IntPtr.Zero)
+            {
+                WrappedPatternLoaders[loaderPtr] = callbackPtr;
+            }
+
+            return true;
+        }
+
+        private static Il2CppSystem.Action<Il2CppMikazuki.Pattern> CreatePatternLoaderWrapper(
+            Il2CppSystem.Action<Il2CppMikazuki.Pattern> origAction)
+        {
+            Action<Il2CppMikazuki.Pattern> managedDelegate = pattern =>
+            {
+                try
+                {
+                    if (pattern != null && pattern.Pointer != IntPtr.Zero && IsCustomChartPlayActive)
+                    {
+                        ProbeNoteArrayMembers(pattern, PatternLoaderDualWrapperProbeSource);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[DualWrapper] Exception in pattern probe: {FormatExceptionMessage(ex)}");
+                }
+
+                if (origAction.Pointer != IntPtr.Zero)
+                {
+                    origAction.Invoke(pattern!);
+                }
+            };
+
+            return managedDelegate;
+        }
+
+        private static void RememberPatternLoaderWrapper(IntPtr loaderPtr, Il2CppSystem.Action<Il2CppMikazuki.Pattern> wrapper)
+        {
+            _activePatternLoaderWrapper = wrapper;
+            if (loaderPtr != IntPtr.Zero)
+            {
+                WrappedPatternLoaders[loaderPtr] = wrapper.Pointer;
+            }
+
+            if (wrapper.Pointer == IntPtr.Zero)
+            {
+                return;
+            }
+
+            if (OwnPatternLoaderWrappers.Count >= OwnPatternLoaderWrappersLimit)
+            {
+                PruneDeadPatternLoaderWrappers();
+                if (OwnPatternLoaderWrappers.Count >= OwnPatternLoaderWrappersLimit)
+                {
+                    OwnPatternLoaderWrappers.Clear();
+                }
+            }
+
+            OwnPatternLoaderWrappers[wrapper.Pointer] = new WeakReference<object>(wrapper);
         }
 
         private static void PruneDeadPatternLoaderWrappers()

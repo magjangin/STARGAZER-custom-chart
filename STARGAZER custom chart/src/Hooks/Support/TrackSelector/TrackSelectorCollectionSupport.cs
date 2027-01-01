@@ -173,48 +173,7 @@ namespace STARGAZER_custom_chart
             obj = alive;
 
             Type sourceType = obj.GetType();
-            var strategy = CastStrategyCache.GetOrAdd((sourceType, targetType), key =>
-            {
-                if (key.Target.IsAssignableFrom(key.Source))
-                {
-                    return (true, null, null);
-                }
-
-                MethodInfo? closedTryCast = null;
-                try
-                {
-                    MethodInfo[] methods = PatchResolutionLogic.SafeGetMethods(key.Source, BindingFlags.Public | BindingFlags.Instance);
-                    MethodInfo? openTryCast = null;
-                    for (int i = 0; i < methods.Length; i++)
-                    {
-                        MethodInfo m = methods[i];
-                        if (string.Equals(m.Name, "TryCast", StringComparison.Ordinal)
-                            && m.IsGenericMethodDefinition
-                            && PatchResolutionLogic.SafeGetParameterCount(m) == 0)
-                        {
-                            openTryCast = m;
-                            break;
-                        }
-                    }
-                    if (openTryCast is not null)
-                    {
-                        closedTryCast = openTryCast.MakeGenericMethod(key.Target);
-                    }
-                }
-                catch
-                {
-                }
-
-                ConstructorInfo? intPtrCtor = null;
-                try
-                {
-                    intPtrCtor = key.Target.GetConstructor(new[] { typeof(IntPtr) });
-                }
-                catch
-                {
-                }
-                return (false, closedTryCast, intPtrCtor);
-            });
+            var strategy = CastStrategyCache.GetOrAdd((sourceType, targetType), static key => BuildCastStrategy(key.Source, key.Target));
 
             if (strategy.Direct)
             {
@@ -257,6 +216,46 @@ namespace STARGAZER_custom_chart
             }
 
             return null;
+        }
+
+        // 형식 조합마다 한 번만 정한다: 그대로 쓰기 → TryCast<T>() → IntPtr 생성자.
+        private static (bool Direct, MethodInfo? TryCast, ConstructorInfo? IntPtrCtor) BuildCastStrategy(Type source, Type target)
+        {
+            if (target.IsAssignableFrom(source))
+            {
+                return (true, null, null);
+            }
+
+            MethodInfo? closedTryCast = null;
+            ConstructorInfo? intPtrCtor = null;
+            try
+            {
+                foreach (MethodInfo method in PatchResolutionLogic.SafeGetMethods(source, BindingFlags.Public | BindingFlags.Instance))
+                {
+                    if (string.Equals(method.Name, "TryCast", StringComparison.Ordinal)
+                        && method.IsGenericMethodDefinition
+                        && PatchResolutionLogic.SafeGetParameterCount(method) == 0)
+                    {
+                        closedTryCast = method.MakeGenericMethod(target);
+                        break;
+                    }
+                }
+            }
+            catch
+            {
+                // 대상 형식이 TryCast의 제약에 맞지 않으면 아래 IntPtr 생성자로 넘어간다.
+            }
+
+            try
+            {
+                intPtrCtor = target.GetConstructor(new[] { typeof(IntPtr) });
+            }
+            catch
+            {
+                // 생성자 정보를 못 읽으면 이 형식으로는 바꾸지 못한다(호출부가 null을 받는다).
+            }
+
+            return (false, closedTryCast, intPtrCtor);
         }
     }
 }

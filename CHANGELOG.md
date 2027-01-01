@@ -2,6 +2,19 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.8.13] - 2027-01-01
+
+리팩토링 중심이며 플레이 동작은 그대로입니다.
+
+### 리팩토링
+- 열두 파일의 긴 함수를 단계별로 나눴습니다: 노트 주입(`HookNoteProbes`), 배경음·배경 영상(`CustomBgmSupport.Loader`·`CustomBgaSupport`), 곡 목록(`TrackSelectorCollectionSupport`·`TrackUnlockAllPatch`), 훅 호출(`HookInvocationSupport`), 함수 찾기(`PatchResolutionLogic.MethodMatching`), 인코딩 판별(`SafeTextReader.EncodingDetection`), 노트 움직임(`NoteMotionSupport`).
+
+### 개선
+- 정리 과정에서 난 오류를 조용히 삼키지 않고 로그에 남깁니다(`DisposeQuietly`).
+
+### 확인
+- 무작위 입력 61,500건을 이전 버전과 견줘 결과가 같습니다. 시험 412개, `bodycheck`(게임 인터롭 포함) 통과.
+
 ## [1.8.12] - 2026-12-31
 
 ### 수정

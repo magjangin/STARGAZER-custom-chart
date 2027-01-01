@@ -47,8 +47,7 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
-            CustomAlbum? album = CurrentPlayAlbum;
-            string? bgaPath = album?.BgaPath;
+            string? bgaPath = CurrentPlayAlbum?.BgaPath;
             if (string.IsNullOrWhiteSpace(bgaPath) || !File.Exists(bgaPath))
             {
                 return;
@@ -62,93 +61,129 @@ namespace STARGAZER_custom_chart
 
             try
             {
-                Image? jacketImage = TryGetPlayerBaseImage(alivePlayer, PlayerBaseJacketNames);
-                if (jacketImage == null || jacketImage.Pointer == IntPtr.Zero)
+                if (!TryFindBgaAnchor(alivePlayer, out Image? jacketImage, out RectTransform? jacketRect, out Transform? parent))
                 {
-                    MelonLogger.Warning("[CustomBga] PlayerBase.jacket 이미지를 찾지 못해 BGA를 건너뜁니다.");
                     return;
-                }
-
-                RectTransform? jacketRect = jacketImage.rectTransform;
-                Transform? parent = jacketImage.transform.parent;
-                if (jacketRect == null || jacketRect.Pointer == IntPtr.Zero || parent == null || parent.Pointer == IntPtr.Zero)
-                {
-                    MelonLogger.Warning("[CustomBga] jacket 부모 Transform을 찾지 못해 BGA를 건너뜁니다.");
-                    return;
-                }
-
-                Transform? existing = parent.Find(CustomBgaObjectName);
-                if (existing != null && existing.Pointer != IntPtr.Zero)
-                {
-                    SafeDestroyUnityObject(existing.gameObject);
                 }
 
                 string fullPath = Path.GetFullPath(bgaPath);
-                int rtWidth = Screen.width >= 1920 ? 1920 : 1280;
-                int rtHeight = Screen.width >= 1920 ? 1080 : 720;
-
-                var renderTexture = new RenderTexture(rtWidth, rtHeight, 0, RenderTextureFormat.ARGB32);
-                // 부분 초기화 중 예외가 나도 CleanupCustomBga가 GPU/씬 리소스를 회수할 수 있게 생성 직후 정적 필드에 연결한다.
-                _customBgaRenderTexture = renderTexture;
-                renderTexture.name = "HwaCustomBgaRT";
-                if (!renderTexture.IsCreated() && !renderTexture.Create())
+                RenderTexture? renderTexture = CreateBgaRenderTexture();
+                if (renderTexture is null)
                 {
-                    CleanupCustomBga();
-                    MelonLogger.Warning("[CustomBga] RenderTexture 생성에 실패해 BGA를 건너뜁니다.");
                     return;
                 }
 
-                (GameObject overlayGo, RectTransform containerRect) = CreateBgaOverlayContainer(alivePlayer, jacketImage, jacketRect, parent);
-                float initialAspect = 16f / 9f;
-
-                // 같은 RenderTexture를 2장이 공유해 디코딩 1회로 어두운 꽉 찬 배경 + 중앙 16:9 원본을 만든다.
-                (RawImage bgImage, AspectRatioFitter bgFitter) = CreateBgaLayer(
-                    "BgaBgFill",
-                    containerRect,
-                    overlayGo.layer,
-                    renderTexture,
-                    new Color(0.28f, 0.28f, 0.28f, 1f),
-                    AspectRatioFitter.AspectMode.EnvelopeParent,
-                    initialAspect);
-
-                (RawImage fgImage, AspectRatioFitter fgFitter) = CreateBgaLayer(
-                    "BgaFgFit",
-                    containerRect,
-                    overlayGo.layer,
-                    renderTexture,
-                    Color.white,
-                    AspectRatioFitter.AspectMode.FitInParent,
-                    initialAspect);
-
-                VideoPlayer videoPlayer = CreateAndPrepareBgaVideoPlayer(overlayGo, fullPath, renderTexture);
-
-                _customBgaObject = overlayGo;
-                _customBgaBgImage = bgImage;
-                _customBgaFgImage = fgImage;
-                _customBgaBgFitter = bgFitter;
-                _customBgaFgFitter = fgFitter;
-                _customBgaVideoPlayer = videoPlayer;
-                _customBgaRenderTexture = renderTexture;
-                _customBgaPrepared = false;
-                _customBgaStarted = false;
-                _customBgaPausedByTimeScale = false;
-                _customBgaPrepareTimeoutWarned = false;
-                _customBgaSourceTimeoutWarned = false;
-                _customBgaPrepareStartedAtUnscaled = Time.unscaledTime;
-                _customBgaPreparedAtUnscaled = 0f;
-                _customBgaNextSourceSearchTime = 0f;
-                _customBgaNextDriftCheckTime = 0f;
-                _customBgaNextResyncTime = 0f;
-                _customBgaMusicSource = null;
-                _customBgaActive = true;
-
-                MelonLogger.Msg($"[CustomBga] BGA 준비 시작: {fullPath} ({rtWidth}x{rtHeight})");
+                BuildBgaLayers(alivePlayer, jacketImage!, jacketRect!, parent!, renderTexture, fullPath);
+                MelonLogger.Msg($"[CustomBga] BGA 준비 시작: {fullPath} ({renderTexture.width}x{renderTexture.height})");
             }
             catch (Exception ex)
             {
                 CleanupCustomBga();
                 LogRepeatedHookFailure("[CustomBga] 초기화 실패", ex);
             }
+        }
+
+        // 영상을 깔 자리(플레이 화면의 자켓과 그 부모)를 찾고, 남아 있던 이전 BGA 오브젝트를 치운다.
+        private static bool TryFindBgaAnchor(
+            object alivePlayer,
+            out Image? jacketImage,
+            out RectTransform? jacketRect,
+            out Transform? parent)
+        {
+            jacketRect = null;
+            parent = null;
+            jacketImage = TryGetPlayerBaseImage(alivePlayer, PlayerBaseJacketNames);
+            if (jacketImage == null || jacketImage.Pointer == IntPtr.Zero)
+            {
+                MelonLogger.Warning("[CustomBga] PlayerBase.jacket 이미지를 찾지 못해 BGA를 건너뜁니다.");
+                return false;
+            }
+
+            jacketRect = jacketImage.rectTransform;
+            parent = jacketImage.transform.parent;
+            if (jacketRect == null || jacketRect.Pointer == IntPtr.Zero || parent == null || parent.Pointer == IntPtr.Zero)
+            {
+                MelonLogger.Warning("[CustomBga] jacket 부모 Transform을 찾지 못해 BGA를 건너뜁니다.");
+                return false;
+            }
+
+            Transform? existing = parent.Find(CustomBgaObjectName);
+            if (existing != null && existing.Pointer != IntPtr.Zero)
+            {
+                SafeDestroyUnityObject(existing.gameObject);
+            }
+
+            return true;
+        }
+
+        private static RenderTexture? CreateBgaRenderTexture()
+        {
+            bool fullHd = Screen.width >= 1920;
+            var renderTexture = new RenderTexture(fullHd ? 1920 : 1280, fullHd ? 1080 : 720, 0, RenderTextureFormat.ARGB32);
+            // 부분 초기화 중 예외가 나도 CleanupCustomBga가 GPU/씬 리소스를 회수할 수 있게 생성 직후 정적 필드에 연결한다.
+            _customBgaRenderTexture = renderTexture;
+            renderTexture.name = "HwaCustomBgaRT";
+            if (!renderTexture.IsCreated() && !renderTexture.Create())
+            {
+                CleanupCustomBga();
+                MelonLogger.Warning("[CustomBga] RenderTexture 생성에 실패해 BGA를 건너뜁니다.");
+                return null;
+            }
+
+            return renderTexture;
+        }
+
+        private static void BuildBgaLayers(
+            object alivePlayer,
+            Image jacketImage,
+            RectTransform jacketRect,
+            Transform parent,
+            RenderTexture renderTexture,
+            string fullPath)
+        {
+            (GameObject overlayGo, RectTransform containerRect) = CreateBgaOverlayContainer(alivePlayer, jacketImage, jacketRect, parent);
+            const float InitialAspect = 16f / 9f;
+
+            // 같은 RenderTexture를 2장이 공유해 디코딩 1회로 어두운 꽉 찬 배경 + 중앙 16:9 원본을 만든다.
+            (RawImage bgImage, AspectRatioFitter bgFitter) = CreateBgaLayer(
+                "BgaBgFill",
+                containerRect,
+                overlayGo.layer,
+                renderTexture,
+                new Color(0.28f, 0.28f, 0.28f, 1f),
+                AspectRatioFitter.AspectMode.EnvelopeParent,
+                InitialAspect);
+
+            (RawImage fgImage, AspectRatioFitter fgFitter) = CreateBgaLayer(
+                "BgaFgFit",
+                containerRect,
+                overlayGo.layer,
+                renderTexture,
+                Color.white,
+                AspectRatioFitter.AspectMode.FitInParent,
+                InitialAspect);
+
+            VideoPlayer videoPlayer = CreateAndPrepareBgaVideoPlayer(overlayGo, fullPath, renderTexture);
+
+            _customBgaObject = overlayGo;
+            _customBgaBgImage = bgImage;
+            _customBgaFgImage = fgImage;
+            _customBgaBgFitter = bgFitter;
+            _customBgaFgFitter = fgFitter;
+            _customBgaVideoPlayer = videoPlayer;
+            _customBgaRenderTexture = renderTexture;
+            _customBgaPrepared = false;
+            _customBgaStarted = false;
+            _customBgaPausedByTimeScale = false;
+            _customBgaPrepareTimeoutWarned = false;
+            _customBgaSourceTimeoutWarned = false;
+            _customBgaPrepareStartedAtUnscaled = Time.unscaledTime;
+            _customBgaPreparedAtUnscaled = 0f;
+            _customBgaNextSourceSearchTime = 0f;
+            _customBgaNextDriftCheckTime = 0f;
+            _customBgaNextResyncTime = 0f;
+            _customBgaMusicSource = null;
+            _customBgaActive = true;
         }
 
         private static (GameObject OverlayGo, RectTransform ContainerRect) CreateBgaOverlayContainer(
@@ -378,80 +413,120 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
-            AudioSource? activeMusicSource = _customBgaMusicSource;
-            AudioClip? activeClip = null;
-            bool musicAlive = false;
-            if (activeMusicSource != null && activeMusicSource.Pointer != IntPtr.Zero)
-            {
-                activeClip = activeMusicSource.clip;
-                musicAlive = activeClip != null && activeClip.Pointer != IntPtr.Zero;
-            }
-
-            bool pausedByMusic = false;
-            if (musicAlive && activeMusicSource is not null && activeClip is not null)
-            {
-                float musicTimeNow = activeMusicSource.time;
-                float clipLength = activeClip.length;
-                pausedByMusic = !activeMusicSource.isPlaying && musicTimeNow > 0.01f && musicTimeNow < clipLength - 0.15f;
-            }
+            AudioSource? music = GetAliveBgaMusicSource(out AudioClip? clip);
 
             // 게임 일시정지(PausePopup)는 Time.timeScale을 0으로 내리지 않고 음원/내부 상태를 멈출 수 있으므로
             // Time.timeScale, AudioListener.pause, 재생 중인 BGM AudioSource의 일시정지 상태를 함께 확인한다.
+            bool pausedByMusic = music is not null && clip is not null && IsPausedMidway(music, clip);
             bool paused = Time.timeScale <= 0.0001f || AudioListener.pause || pausedByMusic;
-            if (paused && !_customBgaPausedByTimeScale)
+            if (paused)
             {
-                if (videoPlayer.isPlaying)
+                if (!_customBgaPausedByTimeScale)
                 {
-                    videoPlayer.Pause();
+                    if (videoPlayer.isPlaying)
+                    {
+                        videoPlayer.Pause();
+                    }
+                    _customBgaPausedByTimeScale = true;
                 }
-                _customBgaPausedByTimeScale = true;
                 return;
             }
 
-            if (!paused && _customBgaPausedByTimeScale)
+            if (_customBgaPausedByTimeScale)
             {
-                if (musicAlive && activeMusicSource is not null && activeMusicSource.isPlaying)
-                {
-                    float rawResumeTime = activeMusicSource.time;
-                    double resumeTime = double.IsFinite(rawResumeTime) ? Math.Max(0.0, rawResumeTime) : 0.0;
-                    double videoLength = videoPlayer.length;
-                    if (double.IsFinite(videoLength) && BgaSyncLogic.IsPastVideoEnd(resumeTime, videoLength))
-                    {
-                        // 영상이 음악보다 먼저 끝난 뒤의 일시정지 해제: 마지막 화면을 그대로 둔다.
-                        _customBgaPausedByTimeScale = false;
-                        _customBgaNextDriftCheckTime = Time.unscaledTime + 0.5f;
-                        return;
-                    }
-                    if (double.IsFinite(videoLength) && videoLength > 0.1 && resumeTime < videoLength - 0.1)
-                    {
-                        videoPlayer.time = resumeTime;
-                    }
-                }
+                ResumeBgaAfterPause(videoPlayer, music);
+                return;
+            }
+
+            if (Time.unscaledTime >= _customBgaNextDriftCheckTime)
+            {
+                _customBgaNextDriftCheckTime = Time.unscaledTime + 0.5f;
+                CorrectBgaDrift(videoPlayer, music);
+            }
+        }
+
+        // 영상이 따라가는 음원. 음원이나 클립이 이미 파괴됐으면 null.
+        private static AudioSource? GetAliveBgaMusicSource(out AudioClip? clip)
+        {
+            clip = null;
+            AudioSource? music = _customBgaMusicSource;
+            if (music == null || music.Pointer == IntPtr.Zero)
+            {
+                return null;
+            }
+
+            clip = music.clip;
+            return clip != null && clip.Pointer != IntPtr.Zero ? music : null;
+        }
+
+        private static bool IsPausedMidway(AudioSource music, AudioClip clip)
+        {
+            float musicTime = music.time;
+            float clipLength = clip.length;
+            return !music.isPlaying && musicTime > 0.01f && musicTime < clipLength - 0.15f;
+        }
+
+        private static void ResumeBgaAfterPause(VideoPlayer videoPlayer, AudioSource? music)
+        {
+            // 영상이 음악보다 먼저 끝난 뒤의 일시정지 해제라면 마지막 화면을 그대로 둔다.
+            if (TrySeekBgaToMusic(videoPlayer, music))
+            {
                 videoPlayer.Play();
-                _customBgaPausedByTimeScale = false;
-                _customBgaNextDriftCheckTime = Time.unscaledTime + 0.5f;
+            }
+
+            // Play가 예외를 던지면 여기까지 오지 않아 다음 프레임에 다시 시도한다.
+            _customBgaPausedByTimeScale = false;
+            _customBgaNextDriftCheckTime = Time.unscaledTime + 0.5f;
+        }
+
+        // 음악 위치로 영상을 옮긴다. 음악이 이미 영상 끝을 지났으면 false(다시 틀지 않음).
+        private static bool TrySeekBgaToMusic(VideoPlayer videoPlayer, AudioSource? music)
+        {
+            if (music is null || !music.isPlaying)
+            {
+                return true;
+            }
+
+            float rawResumeTime = music.time;
+            double resumeTime = double.IsFinite(rawResumeTime) ? Math.Max(0.0, rawResumeTime) : 0.0;
+            double videoLength = videoPlayer.length;
+            if (!double.IsFinite(videoLength))
+            {
+                return true;
+            }
+
+            if (BgaSyncLogic.IsPastVideoEnd(resumeTime, videoLength))
+            {
+                return false;
+            }
+
+            if (videoLength > 0.1 && resumeTime < videoLength - 0.1)
+            {
+                videoPlayer.time = resumeTime;
+            }
+
+            return true;
+        }
+
+        private static void CorrectBgaDrift(VideoPlayer videoPlayer, AudioSource? music)
+        {
+            if (music is null || !music.isPlaying)
+            {
                 return;
             }
 
-            if (!paused && Time.unscaledTime >= _customBgaNextDriftCheckTime)
+            double musicTime = music.time;
+            double videoTime = videoPlayer.time;
+            double drift = videoTime - musicTime;
+            if (double.IsFinite(musicTime)
+                && double.IsFinite(videoTime)
+                && Math.Abs(drift) > 0.25
+                && Time.unscaledTime >= _customBgaNextResyncTime
+                && !BgaSyncLogic.IsPastVideoEnd(musicTime, videoPlayer.length))
             {
-                _customBgaNextDriftCheckTime = Time.unscaledTime + 0.5f;
-                if (musicAlive && activeMusicSource is not null && activeMusicSource.isPlaying)
-                {
-                    double musicTime = activeMusicSource.time;
-                    double videoTime = videoPlayer.time;
-                    double drift = videoTime - musicTime;
-                    if (double.IsFinite(musicTime)
-                        && double.IsFinite(videoTime)
-                        && Math.Abs(drift) > 0.25
-                        && Time.unscaledTime >= _customBgaNextResyncTime
-                        && !BgaSyncLogic.IsPastVideoEnd(musicTime, videoPlayer.length))
-                    {
-                        videoPlayer.time = Math.Max(0.0, musicTime);
-                        _customBgaNextResyncTime = Time.unscaledTime + 1.5f;
-                        MelonLogger.Msg($"[CustomBga] 싱크 보정: video={videoTime:F3}s -> music={musicTime:F3}s (drift={drift:+0.000;-0.000}s)");
-                    }
-                }
+                videoPlayer.time = Math.Max(0.0, musicTime);
+                _customBgaNextResyncTime = Time.unscaledTime + 1.5f;
+                MelonLogger.Msg($"[CustomBga] 싱크 보정: video={videoTime:F3}s -> music={musicTime:F3}s (drift={drift:+0.000;-0.000}s)");
             }
         }
 

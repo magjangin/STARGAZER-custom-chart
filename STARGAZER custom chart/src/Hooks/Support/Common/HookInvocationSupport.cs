@@ -210,100 +210,49 @@ namespace STARGAZER_custom_chart
 
         private static void TryEnablePlayerBaseAutoPlay(object? playerBaseInstance)
         {
-            object? alivePlayer = UnwrapAliveIl2Cpp(playerBaseInstance);
-            if (alivePlayer is null)
+            object? player = UnwrapAliveIl2Cpp(playerBaseInstance);
+            if (player is null)
             {
                 return;
             }
-            playerBaseInstance = alivePlayer;
 
             try
             {
-                Type type = playerBaseInstance.GetType();
+                Type type = player.GetType();
                 if (_autoPlayOwnerType != type)
                 {
-                    const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-                    PropertyInfo? prop = null;
-                    try
-                    {
-                        prop = type.GetProperty("IsAutoPlay", Flags) ?? type.GetProperty("AutoPlay", Flags);
-                    }
-                    catch (AmbiguousMatchException)
-                    {
-                        PropertyInfo[] props = PatchResolutionLogic.SafeGetProperties(type, Flags);
-                        for (int i = 0; i < props.Length; i++)
-                        {
-                            PropertyInfo candidateProp = props[i];
-                            if (string.Equals(candidateProp.Name, "IsAutoPlay", StringComparison.Ordinal)
-                                || string.Equals(candidateProp.Name, "AutoPlay", StringComparison.Ordinal))
-                            {
-                                prop = candidateProp;
-                                break;
-                            }
-                        }
-                    }
-                    _autoPlayProp = (prop is not null && prop.CanWrite && prop.PropertyType == typeof(bool)) ? prop : null;
-
-                    FieldInfo? field = null;
-                    if (_autoPlayProp is null)
-                    {
-                        FieldInfo? candidate = ResolveFieldWithHierarchy(type, "IsAutoPlay")
-                            ?? ResolveFieldWithHierarchy(type, "isAutoPlay")
-                            ?? ResolveFieldWithHierarchy(type, "autoPlay");
-                        if (candidate is not null && candidate.FieldType == typeof(bool) && !candidate.IsInitOnly && !candidate.IsLiteral)
-                        {
-                            field = candidate;
-                        }
-                    }
-                    _autoPlayField = field;
-
-                    MethodInfo? setter = null;
-                    if (_autoPlayProp is null && _autoPlayField is null)
-                    {
-                        MethodInfo[] methods = PatchResolutionLogic.SafeGetMethods(type, Flags);
-                        for (int i = 0; i < methods.Length; i++)
-                        {
-                            MethodInfo m = methods[i];
-                            if ((string.Equals(m.Name, "set_IsAutoPlay", StringComparison.Ordinal)
-                                    || string.Equals(m.Name, "SetAutoPlay", StringComparison.Ordinal))
-                                && PatchResolutionLogic.SafeGetParameters(m) is { Length: 1 } p
-                                && p[0].ParameterType == typeof(bool))
-                            {
-                                setter = m;
-                                break;
-                            }
-                        }
-                    }
-                    _autoPlaySetter = setter;
-
+                    _autoPlayProp = FindAutoPlayProperty(type);
+                    _autoPlayField = _autoPlayProp is null ? FindAutoPlayField(type) : null;
+                    _autoPlaySetter = _autoPlayProp is null && _autoPlayField is null ? FindAutoPlaySetter(type) : null;
                     _autoPlayOwnerType = type;
                 }
 
-                bool applied = false;
+                bool applied = true;
                 if (_autoPlayProp is not null)
                 {
-                    _autoPlayProp.SetValue(playerBaseInstance, true);
-                    applied = true;
+                    _autoPlayProp.SetValue(player, true);
                 }
                 else if (_autoPlayField is not null)
                 {
-                    _autoPlayField.SetValue(playerBaseInstance, true);
-                    applied = true;
+                    _autoPlayField.SetValue(player, true);
                 }
                 else if (_autoPlaySetter is not null)
                 {
-                    _autoPlaySetter.Invoke(playerBaseInstance, SingleTrueArg);
-                    applied = true;
+                    _autoPlaySetter.Invoke(player, SingleTrueArg);
                 }
-                else if (LogOnce($"PlayerBaseAutoPlay.Missing.{type.FullName}"))
+                else
                 {
-                    MelonLogger.Warning($"[PlayerBaseAutoPlay] {type.FullName} 에서 IsAutoPlay 멤버를 찾지 못해 오토플레이를 적용할 수 없습니다.");
+                    applied = false;
+                    if (LogOnce($"PlayerBaseAutoPlay.Missing.{type.FullName}"))
+                    {
+                        MelonLogger.Warning($"[PlayerBaseAutoPlay] {type.FullName} 에서 IsAutoPlay 멤버를 찾지 못해 오토플레이를 적용할 수 없습니다.");
+                    }
                 }
 
                 if (EnableRuntimeProbeLogging)
                 {
-                    object? afterObj = TryGetMemberValue(playerBaseInstance, type, "IsAutoPlay")
-                        ?? TryGetMemberValue(playerBaseInstance, type, "isAutoPlay");
+                    object? afterObj = TryGetMemberValue(player, type, "IsAutoPlay")
+                        ?? TryGetMemberValue(player, type, "isAutoPlay");
                     MelonLogger.Msg($"[PlayerBaseAutoPlay] applied={applied} after={afterObj?.ToString() ?? "<unknown>"}");
                 }
             }
@@ -311,6 +260,61 @@ namespace STARGAZER_custom_chart
             {
                 MelonLogger.Warning($"[PlayerBaseAutoPlay] failed: {FormatExceptionMessage(ex)}");
             }
+        }
+
+        private const BindingFlags AutoPlayMemberFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+
+        private static PropertyInfo? FindAutoPlayProperty(Type type)
+        {
+            PropertyInfo? prop = null;
+            try
+            {
+                prop = type.GetProperty("IsAutoPlay", AutoPlayMemberFlags) ?? type.GetProperty("AutoPlay", AutoPlayMemberFlags);
+            }
+            catch (AmbiguousMatchException)
+            {
+                PropertyInfo[] props = PatchResolutionLogic.SafeGetProperties(type, AutoPlayMemberFlags);
+                for (int i = 0; i < props.Length; i++)
+                {
+                    PropertyInfo candidate = props[i];
+                    if (string.Equals(candidate.Name, "IsAutoPlay", StringComparison.Ordinal)
+                        || string.Equals(candidate.Name, "AutoPlay", StringComparison.Ordinal))
+                    {
+                        prop = candidate;
+                        break;
+                    }
+                }
+            }
+
+            return prop is not null && prop.CanWrite && prop.PropertyType == typeof(bool) ? prop : null;
+        }
+
+        private static FieldInfo? FindAutoPlayField(Type type)
+        {
+            FieldInfo? candidate = ResolveFieldWithHierarchy(type, "IsAutoPlay")
+                ?? ResolveFieldWithHierarchy(type, "isAutoPlay")
+                ?? ResolveFieldWithHierarchy(type, "autoPlay");
+            return candidate is not null && candidate.FieldType == typeof(bool) && !candidate.IsInitOnly && !candidate.IsLiteral
+                ? candidate
+                : null;
+        }
+
+        private static MethodInfo? FindAutoPlaySetter(Type type)
+        {
+            MethodInfo[] methods = PatchResolutionLogic.SafeGetMethods(type, AutoPlayMemberFlags);
+            for (int i = 0; i < methods.Length; i++)
+            {
+                MethodInfo method = methods[i];
+                if ((string.Equals(method.Name, "set_IsAutoPlay", StringComparison.Ordinal)
+                        || string.Equals(method.Name, "SetAutoPlay", StringComparison.Ordinal))
+                    && PatchResolutionLogic.SafeGetParameters(method) is { Length: 1 } parameters
+                    && parameters[0].ParameterType == typeof(bool))
+                {
+                    return method;
+                }
+            }
+
+            return null;
         }
 
         private static bool ShouldSkipInvocationLog(HookSite site)
