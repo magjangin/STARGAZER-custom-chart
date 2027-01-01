@@ -61,8 +61,6 @@ namespace STARGAZER_custom_chart
             bool hasMoreBytes,
             out string? decodedShiftJis)
         {
-            decodedShiftJis = null;
-
             bool gbOk = TryCheckStrict(Gb18030Strict, bytes, offset, length, hasMoreBytes);
             bool koOk = TryCheckStrict(Cp949Strict, bytes, offset, length, hasMoreBytes);
             bool jaOk = TryDecodeStrict(ShiftJisStrict, bytes, offset, length, hasMoreBytes, out decodedShiftJis);
@@ -76,55 +74,49 @@ namespace STARGAZER_custom_chart
             }
 
             // 2개 이상이거나 모두 손상 바이트로 strict 실패(okCount == 0)인 경우 바이트/문자 휴리스틱 점수로 최적 인코딩을 고른다.
+            // 점수가 같으면 먼저 본 쪽(한국어 → 일본어 → 중국어)이 이긴다.
+            bool scoreAll = okCount == 0;
             int bestScore = int.MinValue;
             Encoding? bestEncoding = null;
 
-            if ((koOk || okCount == 0) && Cp949Encoding is not null)
+            if ((koOk || scoreAll) && Cp949Encoding is not null)
             {
-                int score = ScoreCp949(bytes, offset, length);
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    bestEncoding = Cp949Encoding;
-                }
+                KeepBetterScore(ScoreCp949(bytes, offset, length), Cp949Encoding, ref bestScore, ref bestEncoding);
             }
 
-            if ((jaOk || okCount == 0) && ShiftJisEncoding is not null)
+            if ((jaOk || scoreAll) && ShiftJisEncoding is not null
+                && (decodedShiftJis ?? TryGetString(ShiftJisEncoding, bytes, offset, length)) is { } sjisText)
             {
-                string? sjisText = decodedShiftJis;
-                if (sjisText is null)
-                {
-                    try
-                    {
-                        sjisText = ShiftJisEncoding.GetString(bytes, offset, length);
-                    }
-                    catch
-                    {
-                    }
-                }
-
-                if (sjisText is not null)
-                {
-                    int score = ScoreShiftJis(bytes, offset, length, sjisText);
-                    if (score > bestScore)
-                    {
-                        bestScore = score;
-                        bestEncoding = ShiftJisEncoding;
-                    }
-                }
+                KeepBetterScore(ScoreShiftJis(bytes, offset, length, sjisText), ShiftJisEncoding, ref bestScore, ref bestEncoding);
             }
 
-            if ((gbOk || okCount == 0) && Gb18030Encoding is not null)
+            if ((gbOk || scoreAll) && Gb18030Encoding is not null)
             {
-                int score = ScoreGb18030(bytes, offset, length);
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    bestEncoding = Gb18030Encoding;
-                }
+                KeepBetterScore(ScoreGb18030(bytes, offset, length), Gb18030Encoding, ref bestScore, ref bestEncoding);
             }
 
             return bestEncoding ?? Gb18030Encoding ?? Cp949Encoding ?? ShiftJisEncoding ?? Utf8NoBom;
+        }
+
+        private static void KeepBetterScore(int score, Encoding candidate, ref int bestScore, ref Encoding? bestEncoding)
+        {
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestEncoding = candidate;
+            }
+        }
+
+        private static string? TryGetString(Encoding encoding, byte[] bytes, int offset, int length)
+        {
+            try
+            {
+                return encoding.GetString(bytes, offset, length);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
         }
 
         private static int ScoreShiftJis(byte[] bytes, int offset, int length, string decoded)

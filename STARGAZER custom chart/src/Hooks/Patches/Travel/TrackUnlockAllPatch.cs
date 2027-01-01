@@ -191,39 +191,7 @@ namespace STARGAZER_custom_chart
 
             try
             {
-                const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-                MethodInfo? getter = FindGetterByName(targetType, propName, expectedReturnType, Flags);
-
-                if (getter == null && alternatePropNames.Length > 0)
-                {
-                    foreach (string altName in alternatePropNames)
-                    {
-                        getter = FindGetterByName(targetType, altName, expectedReturnType, Flags);
-                        if (getter != null)
-                        {
-                            if (_warned.Add($"resolve.{key}.{getter.Name}"))
-                            {
-                                MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 대체 프로퍼티 '{getter.Name}' 으로 연결합니다.");
-                            }
-                            break;
-                        }
-                    }
-                }
-
-                // ELockType 같은 고유 enum 반환 타입이면 이름이 완전히 바뀌어도 유일한 인자 0개 getter로 폴백한다.
-                if (getter == null && expectedReturnType.IsEnum)
-                {
-                    MethodInfo? singleEnumGetter = FindSingleEnumGetter(targetType, expectedReturnType, Flags);
-                    if (singleEnumGetter is not null)
-                    {
-                        getter = singleEnumGetter;
-                        if (_warned.Add($"resolve.enum.{key}.{getter.Name}"))
-                        {
-                            MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 반환 타입({expectedReturnType.Name}) 유일 getter '{getter.Name}' 으로 연결합니다.");
-                        }
-                    }
-                }
-
+                MethodInfo? getter = ResolveGetter(targetType, expectedReturnType, key, propName, alternatePropNames);
                 ApplyPrefixPatch(harmony, getter, key, prefixMethodName);
             }
             catch (Exception ex)
@@ -233,6 +201,43 @@ namespace STARGAZER_custom_chart
                     MelonLogger.Warning($"[UnlockAllPatch] {key} 패치 중 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
                 }
             }
+        }
+
+        private static MethodInfo? ResolveGetter(
+            Type targetType,
+            Type expectedReturnType,
+            string key,
+            string propName,
+            string[] alternatePropNames)
+        {
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            MethodInfo? getter = FindGetterByName(targetType, propName, expectedReturnType, Flags);
+            if (getter != null)
+            {
+                return getter;
+            }
+
+            foreach (string altName in alternatePropNames)
+            {
+                getter = FindGetterByName(targetType, altName, expectedReturnType, Flags);
+                if (getter != null)
+                {
+                    if (_warned.Add($"resolve.{key}.{getter.Name}"))
+                    {
+                        MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 대체 프로퍼티 '{getter.Name}' 으로 연결합니다.");
+                    }
+                    return getter;
+                }
+            }
+
+            // ELockType 같은 고유 enum 반환 타입이면 이름이 완전히 바뀌어도 유일한 인자 0개 getter로 폴백한다.
+            getter = expectedReturnType.IsEnum ? FindSingleEnumGetter(targetType, expectedReturnType, Flags) : null;
+            if (getter != null && _warned.Add($"resolve.enum.{key}.{getter.Name}"))
+            {
+                MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 반환 타입({expectedReturnType.Name}) 유일 getter '{getter.Name}' 으로 연결합니다.");
+            }
+
+            return getter;
         }
 
         private static MethodInfo? FindSingleEnumGetter(Type targetType, Type expectedReturnType, BindingFlags flags)

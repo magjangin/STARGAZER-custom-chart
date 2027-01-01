@@ -157,122 +157,145 @@ namespace STARGAZER_custom_chart
 
         private static IEnumerator LoadCustomAudioClipCoroutine(string filePath, DateTime lastWriteUtc, AudioType audioType)
         {
-            UnityWebRequest? www = null;
-            DownloadHandlerAudioClip? downloadHandler = null;
-            bool cachedHandler = false;
-            bool cachedClip = false;
-            AudioClip? completedClip = null;
+            var request = new BgmRequest();
             try
             {
-                try
+                if (!TryPrepareBgmRequest(request, filePath, lastWriteUtc, audioType))
                 {
-                    string uri = FileStampPathLogic.ToFileUri(filePath);
-                    if (CustomConfig.RuntimeProbeLogging)
-                    {
-                        MelonLogger.Msg($"[CustomBgm] Starting load from uri: {uri} (audioType={audioType})");
-                    }
-                    www = UnityWebRequestMultimedia.GetAudioClip(uri, audioType);
-                    www.disposeDownloadHandlerOnDispose = false;
-                    downloadHandler = www.downloadHandler?.TryCast<DownloadHandlerAudioClip>();
-                    if (downloadHandler != null)
-                    {
-                        downloadHandler.streamAudio = false;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    if (ex is not IOException && ex is not UnauthorizedAccessException)
-                    {
-                        CustomBgmFailedCache[filePath] = lastWriteUtc;
-                    }
-                    MelonLogger.Error($"[CustomBgm] 커스텀 BGM 요청 준비 실패: {filePath}: {FormatExceptionMessage(ex)}");
                     yield break;
                 }
 
-                yield return www.SendWebRequest();
+                yield return request.Web!.SendWebRequest();
 
-                try
-                {
-                    if (www.result != UnityWebRequest.Result.Success)
-                    {
-                        CustomBgmFailedCache[filePath] = lastWriteUtc;
-                        MelonLogger.Error($"[CustomBgm] 커스텀 BGM 로드에 실패했습니다: {filePath} (audioType={audioType}): {www.error}");
-                    }
-                    else
-                    {
-                        AudioClip? clip = DownloadHandlerAudioClip.GetContent(www);
-                        if (clip != null && clip.Pointer != IntPtr.Zero)
-                        {
-                            completedClip = clip;
-                            clip.name = "CustomBGM_" + Path.GetFileNameWithoutExtension(filePath);
-                            clip.hideFlags |= HideFlags.DontUnloadUnusedAsset;
-                            EvictBgmCacheEntry(filePath);
-                            EnforceBgmCacheLimit(filePath);
-                            CustomBgmFailedCache.Remove(filePath);
-                            CustomBgmClipCache[filePath] = new BgmCacheEntry(clip, lastWriteUtc, ++_bgmAccessSeq);
-                            cachedClip = true;
-                            if (downloadHandler != null)
-                            {
-                                CustomBgmDownloadHandlerCache[filePath] = downloadHandler;
-                                cachedHandler = true;
-                            }
-                            if (CustomConfig.RuntimeProbeLogging)
-                            {
-                                MelonLogger.Msg($"[CustomBgm] Cached custom BGM: {filePath} clip={DescribeAudioClip(clip)}");
-                            }
-                        }
-                        else
-                        {
-                            CustomBgmFailedCache[filePath] = lastWriteUtc;
-                            MelonLogger.Error($"[CustomBgm] 로드된 클립이 null입니다: {filePath} (audioType={audioType})");
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    if (ex is not IOException && ex is not UnauthorizedAccessException)
-                    {
-                        CustomBgmFailedCache[filePath] = lastWriteUtc;
-                    }
-                    MelonLogger.Error($"[CustomBgm] 커스텀 BGM 디코딩 처리 실패: {filePath}: {FormatExceptionMessage(ex)}");
-                }
+                StoreLoadedBgm(request, filePath, lastWriteUtc, audioType);
             }
             finally
             {
                 CustomBgmLoadsInProgress.Remove(filePath);
-                if (!cachedClip && completedClip is not null)
+                ReleaseBgmRequest(request);
+                CompletePendingCustomBgmCallbacks(filePath, request.Clip);
+            }
+        }
+
+        // 음원 하나를 읽는 동안의 상태. 캐시에 넘기지 못한 것은 ReleaseBgmRequest가 정리한다.
+        private sealed class BgmRequest
+        {
+            public UnityWebRequest? Web;
+            public DownloadHandlerAudioClip? Handler;
+            public AudioClip? Clip;
+            public bool HandlerCached;
+            public bool ClipCached;
+        }
+
+        private static bool TryPrepareBgmRequest(BgmRequest request, string filePath, DateTime lastWriteUtc, AudioType audioType)
+        {
+            try
+            {
+                string uri = FileStampPathLogic.ToFileUri(filePath);
+                if (CustomConfig.RuntimeProbeLogging)
                 {
-                    SafeDestroyUnityObject(completedClip);
-                    completedClip = null;
+                    MelonLogger.Msg($"[CustomBgm] Starting load from uri: {uri} (audioType={audioType})");
                 }
-                if (!cachedHandler)
+
+                request.Web = UnityWebRequestMultimedia.GetAudioClip(uri, audioType);
+                request.Web.disposeDownloadHandlerOnDispose = false;
+                request.Handler = request.Web.downloadHandler?.TryCast<DownloadHandlerAudioClip>();
+                if (request.Handler != null)
                 {
-                    try
-                    {
-                        downloadHandler?.Dispose();
-                    }
-                    catch
-                    {
-                    }
-                    if (downloadHandler is null && www is not null)
-                    {
-                        try
-                        {
-                            www.downloadHandler?.Dispose();
-                        }
-                        catch
-                        {
-                        }
-                    }
+                    request.Handler.streamAudio = false;
                 }
-                try
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                MarkBgmFailedUnlessIo(filePath, lastWriteUtc, ex);
+                MelonLogger.Error($"[CustomBgm] 커스텀 BGM 요청 준비 실패: {filePath}: {FormatExceptionMessage(ex)}");
+                return false;
+            }
+        }
+
+        private static void StoreLoadedBgm(BgmRequest request, string filePath, DateTime lastWriteUtc, AudioType audioType)
+        {
+            try
+            {
+                UnityWebRequest web = request.Web!;
+                if (web.result != UnityWebRequest.Result.Success)
                 {
-                    www?.Dispose();
+                    CustomBgmFailedCache[filePath] = lastWriteUtc;
+                    MelonLogger.Error($"[CustomBgm] 커스텀 BGM 로드에 실패했습니다: {filePath} (audioType={audioType}): {web.error}");
+                    return;
                 }
-                catch
+
+                AudioClip? clip = DownloadHandlerAudioClip.GetContent(web);
+                if (clip == null || clip.Pointer == IntPtr.Zero)
                 {
+                    CustomBgmFailedCache[filePath] = lastWriteUtc;
+                    MelonLogger.Error($"[CustomBgm] 로드된 클립이 null입니다: {filePath} (audioType={audioType})");
+                    return;
                 }
-                CompletePendingCustomBgmCallbacks(filePath, completedClip);
+
+                request.Clip = clip;
+                clip.name = "CustomBGM_" + Path.GetFileNameWithoutExtension(filePath);
+                clip.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+                EvictBgmCacheEntry(filePath);
+                EnforceBgmCacheLimit(filePath);
+                CustomBgmFailedCache.Remove(filePath);
+                CustomBgmClipCache[filePath] = new BgmCacheEntry(clip, lastWriteUtc, ++_bgmAccessSeq);
+                request.ClipCached = true;
+                if (request.Handler != null)
+                {
+                    CustomBgmDownloadHandlerCache[filePath] = request.Handler;
+                    request.HandlerCached = true;
+                }
+
+                if (CustomConfig.RuntimeProbeLogging)
+                {
+                    MelonLogger.Msg($"[CustomBgm] Cached custom BGM: {filePath} clip={DescribeAudioClip(clip)}");
+                }
+            }
+            catch (Exception ex)
+            {
+                MarkBgmFailedUnlessIo(filePath, lastWriteUtc, ex);
+                MelonLogger.Error($"[CustomBgm] 커스텀 BGM 디코딩 처리 실패: {filePath}: {FormatExceptionMessage(ex)}");
+            }
+        }
+
+        // 잠긴 파일처럼 다시 시도하면 풀릴 수 있는 입출력 오류는 실패로 기억하지 않는다.
+        private static void MarkBgmFailedUnlessIo(string filePath, DateTime lastWriteUtc, Exception ex)
+        {
+            if (ex is not IOException && ex is not UnauthorizedAccessException)
+            {
+                CustomBgmFailedCache[filePath] = lastWriteUtc;
+            }
+        }
+
+        private static void ReleaseBgmRequest(BgmRequest request)
+        {
+            if (!request.ClipCached && request.Clip is not null)
+            {
+                SafeDestroyUnityObject(request.Clip);
+                request.Clip = null;
+            }
+
+            if (!request.HandlerCached)
+            {
+                // 형식이 예상과 달라 Handler로 잡지 못한 경우에도 네이티브 버퍼는 직접 놓아야 한다(disposeDownloadHandlerOnDispose=false).
+                DisposeQuietly(() => (request.Handler ?? request.Web?.downloadHandler)?.Dispose());
+            }
+
+            DisposeQuietly(() => request.Web?.Dispose());
+        }
+
+        private static void DisposeQuietly(Action dispose)
+        {
+            try
+            {
+                dispose();
+            }
+            catch (Exception ex)
+            {
+                LogRepeatedHookFailure("[CustomBgm] 음원 요청 정리 실패", ex);
             }
         }
 
@@ -347,74 +370,86 @@ namespace STARGAZER_custom_chart
                     // 공식 트랙을 건드리지 않도록 우리가 주입한 객체인지로 판별한다(TrackID는 원본과 동일해 못 씀).
                     // 어느 앨범 폴더의 음원을 쓸지도 이 조회 결과로 정해진다.
                     CustomAlbum? album = TryGetAlbumForTrack(aliveInstance);
-                    if (album is null)
-                    {
-                        return true;
-                    }
-
-                    // 대체 이름(예: LoadPreviewBGM)으로 연결된 경우에도 프리뷰 역할을 그대로 유지하도록 논리 이름을 먼저 본다.
-                    bool isPreview = BgmTargetIsPreviewCache.GetOrAdd(__originalMethod, static method =>
-                    {
-                        string? logicalName = TryGetResolvedTargetLogicalName(method);
-                        return logicalName is not null
-                            ? logicalName.EndsWith(".LoadPreviewClip", StringComparison.Ordinal)
-                            : method.Name.IndexOf("Preview", StringComparison.OrdinalIgnoreCase) >= 0;
-                    });
-                    string? path = isPreview ? album.PreviewPath : album.MusicPath;
-                    // 앨범 경로는 로드 시 이미 정규화돼 있다(CustomAlbum.TryLoad) — 커서 이동마다 GetFullPath 생략.
-                    string? fullPath = path is null ? null : ToServePath(path);
-
-                    // 캐시 적중 시에는 수정 시각(핫리로드)만 확인하고 즉시 서빙한다.
-                    if (fullPath is not null && TryGetCachedCustomBgm(fullPath, out AudioClip? clip) && clip is not null)
-                    {
-                        RecordLastServedBgmPath(fullPath, isPreview);
-                        if (LoggedServedBgmKeys.Add((fullPath, isPreview)))
-                        {
-                            MelonLogger.Msg($"[CustomBgm] Serving cached {__originalMethod.Name} for '{album.DisplayName}': {fullPath} (이후 같은 요청은 로그 생략)");
-                        }
-
-                        if (TryInvokeSingleArgCallback(__args[0], clip, "CustomBgm"))
-                        {
-                            return false;
-                        }
-
-                        return true;
-                    }
-
-                    bool fileExists = fullPath is not null && FileExistsThrottled(fullPath);
-                    bool startFailed = false;
-                    if (fullPath is not null && fileExists && !IsKnownFailedAudio(fullPath))
-                    {
-                        switch (TryQueueCustomBgmCallback(fullPath, __args[0], out AudioClip? readyClip))
-                        {
-                            case CustomAudioLoadState.Loading:
-                                RecordLastServedBgmPath(fullPath, isPreview);
-                                return false;
-                            case CustomAudioLoadState.Ready when readyClip is not null:
-                                RecordLastServedBgmPath(fullPath, isPreview);
-                                return !TryInvokeSingleArgCallback(__args[0], readyClip, "CustomBgm");
-                            default:
-                                // 스로틀된 존재 확인과 달리 지금 보니 파일이 없거나 이미 실패한 파일이다 → 원본으로.
-                                startFailed = true;
-                                break;
-                        }
-                    }
-
-                    // 곡 선택 커서가 움직일 때마다(프리뷰) 불리는 경로라 같은 원인은 1회만 남긴다(로그 파일 쓰기 폭주 방지).
-                    // 파일을 고치면 IsKnownFailedAudio가 수정 시각으로 실패 캐시를 풀어 다시 시도한다.
-                    string reason = path is null ? "음원 경로 없음"
-                        : startFailed ? "로드 시작 불가(파일 없음/이전 디코딩 실패)"
-                        : (fileExists ? "이전 디코딩 실패" : "파일 없음");
-                    if (LoggedMissingBgmKeys.Add((album.Name, isPreview, reason)))
-                    {
-                        MelonLogger.Warning($"[CustomBgm] 커스텀 음원을 쓸 수 없어 원본으로 되돌립니다({album.Name}, {reason}): {path ?? "<none>"}");
-                    }
+                    return album is null || !TryServeAlbumAudio(album, __originalMethod, __args[0]);
                 }
                 catch (Exception ex)
                 {
                     LogRepeatedHookFailure("[CustomBgm] CustomBgmLoaderPatch.Prefix 오류", ex, asError: true);
                 }
                 return true;
+            }
+
+            // 대체 이름(예: LoadPreviewBGM)으로 연결된 경우에도 프리뷰 역할을 그대로 유지하도록 논리 이름을 먼저 본다.
+            private static bool IsPreviewTarget(MethodBase originalMethod) =>
+                BgmTargetIsPreviewCache.GetOrAdd(originalMethod, static method =>
+                {
+                    string? logicalName = TryGetResolvedTargetLogicalName(method);
+                    return logicalName is not null
+                        ? logicalName.EndsWith(".LoadPreviewClip", StringComparison.Ordinal)
+                        : method.Name.IndexOf("Preview", StringComparison.OrdinalIgnoreCase) >= 0;
+                });
+
+            // true면 우리가 콜백을 맡았으니 원본 로더를 건너뛴다.
+            private static bool TryServeAlbumAudio(CustomAlbum album, MethodBase originalMethod, object callback)
+            {
+                bool isPreview = IsPreviewTarget(originalMethod);
+                string? path = isPreview ? album.PreviewPath : album.MusicPath;
+                if (path is null)
+                {
+                    WarnFallbackToOriginalAudio(album, isPreview, path, "음원 경로 없음");
+                    return false;
+                }
+
+                // 앨범 경로는 로드 시 이미 정규화돼 있다(CustomAlbum.TryLoad) — 커서 이동마다 GetFullPath 생략.
+                string fullPath = ToServePath(path);
+
+                // 캐시 적중 시에는 수정 시각(핫리로드)만 확인하고 즉시 서빙한다.
+                if (TryGetCachedCustomBgm(fullPath, out AudioClip? clip) && clip is not null)
+                {
+                    RecordLastServedBgmPath(fullPath, isPreview);
+                    if (LoggedServedBgmKeys.Add((fullPath, isPreview)))
+                    {
+                        MelonLogger.Msg($"[CustomBgm] Serving cached {originalMethod.Name} for '{album.DisplayName}': {fullPath} (이후 같은 요청은 로그 생략)");
+                    }
+
+                    return TryInvokeSingleArgCallback(callback, clip, "CustomBgm");
+                }
+
+                if (!FileExistsThrottled(fullPath))
+                {
+                    WarnFallbackToOriginalAudio(album, isPreview, path, "파일 없음");
+                    return false;
+                }
+
+                if (IsKnownFailedAudio(fullPath))
+                {
+                    WarnFallbackToOriginalAudio(album, isPreview, path, "이전 디코딩 실패");
+                    return false;
+                }
+
+                switch (TryQueueCustomBgmCallback(fullPath, callback, out AudioClip? readyClip))
+                {
+                    case CustomAudioLoadState.Loading:
+                        RecordLastServedBgmPath(fullPath, isPreview);
+                        return true;
+                    case CustomAudioLoadState.Ready when readyClip is not null:
+                        RecordLastServedBgmPath(fullPath, isPreview);
+                        return TryInvokeSingleArgCallback(callback, readyClip, "CustomBgm");
+                    default:
+                        // 스로틀된 존재 확인과 달리 지금 보니 파일이 없거나 이미 실패한 파일이다 → 원본으로.
+                        WarnFallbackToOriginalAudio(album, isPreview, path, "로드 시작 불가(파일 없음/이전 디코딩 실패)");
+                        return false;
+                }
+            }
+
+            // 곡 선택 커서가 움직일 때마다(프리뷰) 불리는 경로라 같은 원인은 1회만 남긴다(로그 파일 쓰기 폭주 방지).
+            // 파일을 고치면 IsKnownFailedAudio가 수정 시각으로 실패 캐시를 풀어 다시 시도한다.
+            private static void WarnFallbackToOriginalAudio(CustomAlbum album, bool isPreview, string? path, string reason)
+            {
+                if (LoggedMissingBgmKeys.Add((album.Name, isPreview, reason)))
+                {
+                    MelonLogger.Warning($"[CustomBgm] 커스텀 음원을 쓸 수 없어 원본으로 되돌립니다({album.Name}, {reason}): {path ?? "<none>"}");
+                }
             }
         }
     }

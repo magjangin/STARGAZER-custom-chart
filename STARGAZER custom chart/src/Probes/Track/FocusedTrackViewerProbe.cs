@@ -74,63 +74,9 @@ namespace STARGAZER_custom_chart
 
                 int newlyPatched = 0;
                 var postfixHarmony = new HarmonyMethod(FocusedTrackViewerPostfixMethod);
-
                 foreach (string expectedRole in FocusedTrackViewerHookMethodNames)
                 {
-                    List<MethodInfo> exactMatches = FilterMethodsByName(declaredMethods, expectedRole);
-                    List<MethodInfo> roleMatches = exactMatches.Count > 0
-                        ? exactMatches
-                        : FindAlternateMatchesInPriorityOrder(declaredMethods, expectedRole);
-
-                    if (roleMatches.Count == 0)
-                    {
-                        if (LogOnce($"FocusedTrackViewerProbe.Missing.{expectedRole}"))
-                        {
-                            LoggerInstance.Warning($"[FocusedTrackViewerProbe] {expectedRole} 메서드를 찾지 못했습니다(게임 업데이트로 이름이 바뀌었을 수 있음).");
-                        }
-                        continue;
-                    }
-
-                    bool roleAllowsSameFrameSkip = expectedRole is "FetchJacketImage" or "LoadPreviewBGM";
-
-                    for (int i = 0; i < roleMatches.Count; i++)
-                    {
-                        MethodInfo method = roleMatches[i];
-                        (Module Module, int Token)? tokenKey = TryGetMethodTokenKey(method);
-                        if (PatchedFocusedTrackViewerMethods.Contains(method)
-                            || (tokenKey is { } tk && PatchedFocusedTrackViewerTokenKeys.Contains(tk)))
-                        {
-                            PatchedFocusedTrackViewerRoles.Add(expectedRole);
-                            continue;
-                        }
-
-                        if (!string.Equals(method.Name, expectedRole, StringComparison.Ordinal)
-                            && LogOnce($"FocusedTrackViewerProbe.Resolve.{expectedRole}.{method.Name}"))
-                        {
-                            LoggerInstance.Warning($"[HookPatch][resolve] FocusedTrackViewer.{expectedRole} 대신 대체 이름 '{method.Name}' 으로 연결합니다.");
-                        }
-
-                        try
-                        {
-                            RuntimeHarmonyInstance.Patch(method, postfix: postfixHarmony);
-                            PatchedFocusedTrackViewerMethods.Add(method);
-                            if (tokenKey is { } addedTk)
-                            {
-                                PatchedFocusedTrackViewerTokenKeys.Add(addedTk);
-                                FocusedTokenAllowsSameFrameSkip[addedTk] = roleAllowsSameFrameSkip;
-                            }
-                            FocusedMethodAllowsSameFrameSkip[method] = roleAllowsSameFrameSkip;
-                            PatchedFocusedTrackViewerRoles.Add(expectedRole);
-                            newlyPatched++;
-                        }
-                        catch (Exception ex)
-                        {
-                            if (LogOnce($"FocusedTrackViewerProbe.PatchFail.{method.Name}"))
-                            {
-                                LoggerInstance.Warning($"[FocusedTrackViewerProbe] {method.Name} 패치 실패: {ex.GetType().Name}: {ex.Message}");
-                            }
-                        }
-                    }
+                    newlyPatched += PatchFocusedTrackViewerRole(declaredMethods, expectedRole, postfixHarmony);
                 }
 
                 HookHealth.Report("선택 화면 난이도(FocusedTrackViewer)", PatchedFocusedTrackViewerRoles.Count, FocusedTrackViewerHookMethodNames.Count);
@@ -146,6 +92,80 @@ namespace STARGAZER_custom_chart
             catch (Exception ex)
             {
                 LoggerInstance.Warning($"[FocusedTrackViewerProbe] 패치를 적용하지 못했습니다: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        // 역할 하나(예: FetchJacketImage)에 해당하는 메서드를 모두 찾아 건다. 새로 건 개수를 돌려준다.
+        private int PatchFocusedTrackViewerRole(List<MethodInfo> declaredMethods, string expectedRole, HarmonyMethod postfixHarmony)
+        {
+            List<MethodInfo> exactMatches = FilterMethodsByName(declaredMethods, expectedRole);
+            List<MethodInfo> roleMatches = exactMatches.Count > 0
+                ? exactMatches
+                : FindAlternateMatchesInPriorityOrder(declaredMethods, expectedRole);
+
+            if (roleMatches.Count == 0)
+            {
+                if (LogOnce($"FocusedTrackViewerProbe.Missing.{expectedRole}"))
+                {
+                    LoggerInstance.Warning($"[FocusedTrackViewerProbe] {expectedRole} 메서드를 찾지 못했습니다(게임 업데이트로 이름이 바뀌었을 수 있음).");
+                }
+                return 0;
+            }
+
+            int newlyPatched = 0;
+            bool roleAllowsSameFrameSkip = expectedRole is "FetchJacketImage" or "LoadPreviewBGM";
+            for (int i = 0; i < roleMatches.Count; i++)
+            {
+                if (TryPatchFocusedTrackViewerMethod(roleMatches[i], expectedRole, roleAllowsSameFrameSkip, postfixHarmony))
+                {
+                    newlyPatched++;
+                }
+            }
+
+            return newlyPatched;
+        }
+
+        private bool TryPatchFocusedTrackViewerMethod(
+            MethodInfo method,
+            string expectedRole,
+            bool allowsSameFrameSkip,
+            HarmonyMethod postfixHarmony)
+        {
+            (Module Module, int Token)? tokenKey = TryGetMethodTokenKey(method);
+            if (PatchedFocusedTrackViewerMethods.Contains(method)
+                || (tokenKey is { } knownKey && PatchedFocusedTrackViewerTokenKeys.Contains(knownKey)))
+            {
+                PatchedFocusedTrackViewerRoles.Add(expectedRole);
+                return false;
+            }
+
+            if (!string.Equals(method.Name, expectedRole, StringComparison.Ordinal)
+                && LogOnce($"FocusedTrackViewerProbe.Resolve.{expectedRole}.{method.Name}"))
+            {
+                LoggerInstance.Warning($"[HookPatch][resolve] FocusedTrackViewer.{expectedRole} 대신 대체 이름 '{method.Name}' 으로 연결합니다.");
+            }
+
+            try
+            {
+                RuntimeHarmonyInstance.Patch(method, postfix: postfixHarmony);
+                PatchedFocusedTrackViewerMethods.Add(method);
+                if (tokenKey is { } addedKey)
+                {
+                    PatchedFocusedTrackViewerTokenKeys.Add(addedKey);
+                    FocusedTokenAllowsSameFrameSkip[addedKey] = allowsSameFrameSkip;
+                }
+                FocusedMethodAllowsSameFrameSkip[method] = allowsSameFrameSkip;
+                PatchedFocusedTrackViewerRoles.Add(expectedRole);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                if (LogOnce($"FocusedTrackViewerProbe.PatchFail.{method.Name}"))
+                {
+                    LoggerInstance.Warning($"[FocusedTrackViewerProbe] {method.Name} 패치 실패: {ex.GetType().Name}: {ex.Message}");
+                }
+
+                return false;
             }
         }
 

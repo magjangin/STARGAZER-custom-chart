@@ -124,9 +124,8 @@ namespace STARGAZER_custom_chart
                     _noteMotionLastActiveFrame = frame;
                     _noteMotionActiveTick++;
                 }
-                IntPtr pointer = note.Pointer;
 
-                bool hasKnown = NoteMotionStates.TryGetValue(pointer, out NoteMotionState? known);
+                bool hasKnown = NoteMotionStates.TryGetValue(note.Pointer, out NoteMotionState? known);
                 if (hasKnown && known!.LastFrame == frame)
                 {
                     // 롱노트는 override가 base.Behaviour를 부르므로 한 프레임에 두 번 들어온다.
@@ -140,32 +139,22 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                bool isNewNote = !hasKnown;
-
                 Vector2 basePosition = transform.anchoredPosition;
-
-                NoteMotionState state;
-                if (isNewNote)
+                NoteMotionState state = hasKnown ? known! : CreateNoteMotionState(transform);
+                state.RectTransform = transform;
+                state.TransformPtr = transform.Pointer;
+                if (!hasKnown)
                 {
-                    state = CreateNoteMotionState(transform);
-                    state.RectTransform = transform;
-                    state.TransformPtr = transform.Pointer;
-                    NoteMotionStates[pointer] = state;
+                    NoteMotionStates[note.Pointer] = state;
+                }
+                else if (hasFrameGap)
+                {
+                    // 일시정지 복귀 첫 프레임에서는 위상/배율은 유지하되 속도 델타 계산은 건너뛴다.
+                    state.HasBase = false;
                 }
                 else
                 {
-                    state = known!;
-                    state.RectTransform = transform;
-                    state.TransformPtr = transform.Pointer;
-                    if (hasFrameGap)
-                    {
-                        // 일시정지 복귀 첫 프레임에서는 위상/배율은 유지하되 속도 델타 계산은 건너뛴다.
-                        state.HasBase = false;
-                    }
-                    else
-                    {
-                        UpdateNoteVelocity(state, basePosition, deltatime);
-                    }
+                    UpdateNoteVelocity(state, basePosition, deltatime);
                 }
 
                 state.BasePosition = basePosition;
@@ -174,30 +163,7 @@ namespace STARGAZER_custom_chart
                 state.LastFrame = frame;
                 state.LastActiveTick = _noteMotionActiveTick;
 
-                float offsetX = 0f;
-                float offsetY = 0f;
-
-                // 남은 시간 t에서의 위치는 P(t) = 판정선 + v·t 이므로, 배율 f를 먹인 위치는
-                // P(t·f) = P(t) + v·t·(f-1). 판정선 위치를 알 필요 없이 오프셋만으로 계산된다.
-                // t가 0으로 갈수록 오프셋도 0이라 어떤 배율이든 판정선에는 정확히 제때 도착한다.
-                if (state.ChaosFactor != 1f && state.HasVelocity)
-                {
-                    (offsetX, offsetY) = NoteMotionLogic.ComputeChaosOffset(state.VelocityX, state.VelocityY, deltatime, state.ChaosFactor);
-                }
-
-                if (CustomConfig.NoteSway)
-                {
-                    float sway = ComputeNoteSwayOffset(state.SwayPhase, deltatime);
-                    if (state.SwayOnX)
-                    {
-                        offsetX += sway;
-                    }
-                    else
-                    {
-                        offsetY += sway;
-                    }
-                }
-
+                (float offsetX, float offsetY) = ComputeNoteMotionOffset(state, deltatime);
                 if ((offsetX != 0f || offsetY != 0f) && float.IsFinite(offsetX) && float.IsFinite(offsetY))
                 {
                     Vector2 result = basePosition;
@@ -212,6 +178,35 @@ namespace STARGAZER_custom_chart
             {
                 WarnNoteMotionOnce("postfix", ex);
             }
+        }
+
+        private static (float X, float Y) ComputeNoteMotionOffset(NoteMotionState state, float deltatime)
+        {
+            float offsetX = 0f;
+            float offsetY = 0f;
+
+            // 남은 시간 t에서의 위치는 P(t) = 판정선 + v·t 이므로, 배율 f를 먹인 위치는
+            // P(t·f) = P(t) + v·t·(f-1). 판정선 위치를 알 필요 없이 오프셋만으로 계산된다.
+            // t가 0으로 갈수록 오프셋도 0이라 어떤 배율이든 판정선에는 정확히 제때 도착한다.
+            if (state.ChaosFactor != 1f && state.HasVelocity)
+            {
+                (offsetX, offsetY) = NoteMotionLogic.ComputeChaosOffset(state.VelocityX, state.VelocityY, deltatime, state.ChaosFactor);
+            }
+
+            if (CustomConfig.NoteSway)
+            {
+                float sway = ComputeNoteSwayOffset(state.SwayPhase, deltatime);
+                if (state.SwayOnX)
+                {
+                    offsetX += sway;
+                }
+                else
+                {
+                    offsetY += sway;
+                }
+            }
+
+            return (offsetX, offsetY);
         }
 
         // 노트가 어느 방향으로 얼마나 빨리 가는지를 게임에 묻지 않고 직접 잰다.
