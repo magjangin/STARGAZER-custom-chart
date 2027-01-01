@@ -357,43 +357,33 @@ namespace STARGAZER_custom_chart
         private void ResolveBmsPaths(string[] sortedFiles)
         {
             var generalBms = new List<string>();
-            var levelCandidates = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < sortedFiles.Length; i++)
+            var levelCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (string file in sortedFiles)
             {
-                string file = sortedFiles[i];
                 if (ChartExtensionRank(file) < 0)
                 {
                     continue;
                 }
 
-                string stem = Path.GetFileNameWithoutExtension(file);
-                string? matchedLevel = MatchLevelFromStem(stem);
-                if (matchedLevel is not null)
-                {
-                    if (!levelCandidates.TryGetValue(matchedLevel, out var candidates))
-                    {
-                        candidates = new List<string>();
-                        levelCandidates[matchedLevel] = candidates;
-                    }
-                    candidates.Add(file);
-
-                    if (!_levelBmsPaths.TryGetValue(matchedLevel, out string? current)
-                        || IsBetterLevelChart(file, current, matchedLevel))
-                    {
-                        _levelBmsPaths[matchedLevel] = file;
-                    }
-                }
-                else
+                string? level = MatchLevelFromStem(Path.GetFileNameWithoutExtension(file));
+                if (level is null)
                 {
                     generalBms.Add(file);
+                    continue;
+                }
+
+                levelCounts[level] = levelCounts.GetValueOrDefault(level) + 1;
+                if (!_levelBmsPaths.TryGetValue(level, out string? current) || IsBetterLevelChart(file, current, level))
+                {
+                    _levelBmsPaths[level] = file;
                 }
             }
 
-            foreach (var pair in levelCandidates)
+            foreach (var (level, count) in levelCounts)
             {
-                if (pair.Value.Count > 1)
+                if (count > 1)
                 {
-                    _warnings.Add($"{pair.Key} 난이도 차트 파일이 {pair.Value.Count}개 발견되어 '{Path.GetFileName(_levelBmsPaths[pair.Key])}' 를 사용합니다.");
+                    _warnings.Add($"{level} 난이도 차트 파일이 {count}개 발견되어 '{Path.GetFileName(_levelBmsPaths[level])}' 를 사용합니다.");
                 }
             }
 
@@ -403,12 +393,11 @@ namespace STARGAZER_custom_chart
                 _warnings.Add($"기본 차트(.bms/.bme/.bml) 파일이 {generalBms.Count}개 발견되어 '{Path.GetFileName(generalChart)}' 를 사용합니다.");
             }
 
-            BmsPath = generalChart is not null
-                ? generalChart
-                : (_levelBmsPaths.TryGetValue("stellar", out string? stellar) ? stellar
-                    : _levelBmsPaths.TryGetValue("cosmic", out string? cosmic) ? cosmic
-                    : _levelBmsPaths.TryGetValue("void", out string? @void) ? @void
-                    : null);
+            // 기본 차트가 없으면 어려운 난이도부터 대신 쓴다.
+            BmsPath = generalChart
+                ?? _levelBmsPaths.GetValueOrDefault("stellar")
+                ?? _levelBmsPaths.GetValueOrDefault("cosmic")
+                ?? _levelBmsPaths.GetValueOrDefault("void");
         }
 
         private static string? MatchLevelFromStem(string stem)

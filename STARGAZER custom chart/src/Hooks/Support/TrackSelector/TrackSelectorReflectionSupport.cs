@@ -134,65 +134,64 @@ namespace STARGAZER_custom_chart
                 return true;
             }
 
-            Type metaType = metaObj.GetType();
-            MemberSetter setter = ArtistInfosSetterCache.GetOrAdd(metaType, type =>
-            {
-                var propMatches = new List<PropertyInfo>();
-                foreach (PropertyInfo prop in PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags))
-                {
-                    if (!prop.CanWrite || PatchResolutionLogic.SafeGetIndexParameters(prop) is not { Length: 0 } || IsCompilerBackingMember(prop.Name))
-                    {
-                        continue;
-                    }
-
-                    if (MatchesShortTypeName(prop.PropertyType, "Dictionary<String,String>", matchGenericArgs: true))
-                    {
-                        propMatches.Add(prop);
-                    }
-                }
-
-                if (propMatches.Count == 1)
-                {
-                    return new MemberSetter(propMatches[0], null, null);
-                }
-
-                if (propMatches.Count > 1)
-                {
-                    if (LogOnce($"TrackSelector.artistInfos.ambiguousProp.{type.FullName}"))
-                    {
-                        MelonLogger.Warning($"[TrackSelector.Set] {type.FullName} 에 Dictionary<string,string> 프로퍼티 후보가 {propMatches.Count}개라 모호하여 연결하지 않습니다.");
-                    }
-                    return MemberSetter.Empty;
-                }
-
-                var fieldMatches = new List<FieldInfo>();
-                foreach (FieldInfo field in PatchResolutionLogic.SafeGetFields(type, InstanceMemberFlags))
-                {
-                    if (field.IsInitOnly || field.IsLiteral || IsCompilerBackingMember(field.Name))
-                    {
-                        continue;
-                    }
-
-                    if (MatchesShortTypeName(field.FieldType, "Dictionary<String,String>", matchGenericArgs: true))
-                    {
-                        fieldMatches.Add(field);
-                    }
-                }
-
-                if (fieldMatches.Count == 1)
-                {
-                    return new MemberSetter(null, fieldMatches[0], null);
-                }
-
-                if (fieldMatches.Count > 1 && LogOnce($"TrackSelector.artistInfos.ambiguousField.{type.FullName}"))
-                {
-                    MelonLogger.Warning($"[TrackSelector.Set] {type.FullName} 에 Dictionary<string,string> 필드 후보가 {fieldMatches.Count}개라 모호하여 연결하지 않습니다.");
-                }
-
-                return MemberSetter.Empty;
-            });
-
+            MemberSetter setter = ArtistInfosSetterCache.GetOrAdd(metaObj.GetType(), ResolveArtistInfosSetter);
             return !setter.IsEmpty && setter.TrySetValue(metaObj, dict);
+        }
+
+        // 이름으로 못 찾으면 형식이 Dictionary<string,string>인 멤버가 하나뿐일 때만 쓴다(프로퍼티 먼저, 없으면 필드).
+        private static MemberSetter ResolveArtistInfosSetter(Type type)
+        {
+            var properties = new List<PropertyInfo>();
+            foreach (PropertyInfo prop in PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags))
+            {
+                if (prop.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(prop) is { Length: 0 } && IsArtistInfosMember(prop.Name, prop.PropertyType))
+                {
+                    properties.Add(prop);
+                }
+            }
+
+            if (properties.Count == 1)
+            {
+                return new MemberSetter(properties[0], null, null);
+            }
+
+            if (properties.Count > 1)
+            {
+                WarnAmbiguousArtistInfos(type, "프로퍼티", "Prop", properties.Count);
+                return MemberSetter.Empty;
+            }
+
+            var fields = new List<FieldInfo>();
+            foreach (FieldInfo field in PatchResolutionLogic.SafeGetFields(type, InstanceMemberFlags))
+            {
+                if (!field.IsInitOnly && !field.IsLiteral && IsArtistInfosMember(field.Name, field.FieldType))
+                {
+                    fields.Add(field);
+                }
+            }
+
+            if (fields.Count == 1)
+            {
+                return new MemberSetter(null, fields[0], null);
+            }
+
+            if (fields.Count > 1)
+            {
+                WarnAmbiguousArtistInfos(type, "필드", "Field", fields.Count);
+            }
+
+            return MemberSetter.Empty;
+        }
+
+        private static bool IsArtistInfosMember(string name, Type memberType) =>
+            !IsCompilerBackingMember(name) && MatchesShortTypeName(memberType, "Dictionary<String,String>", matchGenericArgs: true);
+
+        private static void WarnAmbiguousArtistInfos(Type type, string kind, string key, int count)
+        {
+            if (LogOnce($"TrackSelector.artistInfos.ambiguous{key}.{type.FullName}"))
+            {
+                MelonLogger.Warning($"[TrackSelector.Set] {type.FullName} 에 Dictionary<string,string> {kind} 후보가 {count}개라 모호하여 연결하지 않습니다.");
+            }
         }
 
         private static void DetachArtistInfosDictionary(object sourceMeta, object targetMeta, string? artistOverride = null)

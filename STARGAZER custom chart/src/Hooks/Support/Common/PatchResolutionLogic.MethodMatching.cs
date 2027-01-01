@@ -273,50 +273,44 @@ namespace STARGAZER_custom_chart
                     continue;
                 }
 
-                MethodInfo[] declared = SafeGetMethods(type, AllDeclaredMethods);
-                if (declared.Length == 0)
-                {
-                    continue;
-                }
-
-                List<MethodInfo>? matches = null;
-                foreach (MethodInfo method in declared)
-                {
-                    if (method.IsAbstract || method.IsGenericMethod || method.IsGenericMethodDefinition || method.ContainsGenericParameters || !ContainsOrdinal(methodNames, method.Name))
-                    {
-                        continue;
-                    }
-
-                    if (ScoreSignature(method, expectedParamCount, expectedTypeNames, exactTypeNames: true) < 0)
-                    {
-                        continue;
-                    }
-
-                    (matches ??= new List<MethodInfo>()).Add(method);
-                }
-
-                if (matches is null)
-                {
-                    continue;
-                }
-
-                bool eligible;
-                try
-                {
-                    eligible = isEligibleType(type);
-                }
-                catch
-                {
-                    eligible = false;
-                }
-
-                if (eligible)
+                List<MethodInfo>? matches = CollectExactMatches(type, methodNames, expectedParamCount, expectedTypeNames);
+                if (matches is not null && IsEligible(type, isEligibleType))
                 {
                     candidates.AddRange(matches);
                 }
             }
 
             return (candidates.Count == 1 ? candidates[0] : null, candidates);
+        }
+
+        private static List<MethodInfo>? CollectExactMatches(
+            Type type, IReadOnlyCollection<string> methodNames, int expectedParamCount, string[] expectedTypeNames)
+        {
+            List<MethodInfo>? matches = null;
+            foreach (MethodInfo method in SafeGetMethods(type, AllDeclaredMethods))
+            {
+                if (!method.IsAbstract && !method.IsGenericMethod && !method.IsGenericMethodDefinition && !method.ContainsGenericParameters
+                    && ContainsOrdinal(methodNames, method.Name)
+                    && ScoreSignature(method, expectedParamCount, expectedTypeNames, exactTypeNames: true) >= 0)
+                {
+                    (matches ??= new List<MethodInfo>()).Add(method);
+                }
+            }
+
+            return matches;
+        }
+
+        // 확인하다 예외가 나는 타입은 걸 수 없는 타입으로 본다.
+        private static bool IsEligible(Type type, Func<Type, bool> isEligibleType)
+        {
+            try
+            {
+                return isEligibleType(type);
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private static bool ContainsOrdinal(IReadOnlyCollection<string> values, string target)

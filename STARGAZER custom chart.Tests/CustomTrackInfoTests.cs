@@ -36,6 +36,22 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal("12", info.Levels["cosmic"]);
         }
 
+        [Theory]
+        [InlineData("곡제목", "작곡")]
+        [InlineData("標題", "藝術家")]
+        [InlineData("曲名", "曲師")]
+        [InlineData("タイトル", "アーティスト")]
+        public void TryParse_AcceptsSameKeysAsOtherMods(string titleKey, string artistKey)
+        {
+            string path = Path.Combine(_tempDir, "info.txt");
+            File.WriteAllText(path, titleKey + " : A\n" + artistKey + " = B");
+
+            CustomTrackInfo? info = CustomTrackInfo.TryParse(path);
+
+            Assert.Equal("A", info!.Title);
+            Assert.Equal("B", info.Artist);
+        }
+
         [Fact]
         public void TryParse_SupportsMultilingualKeysAndLevels()
         {

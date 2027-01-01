@@ -130,44 +130,33 @@ namespace STARGAZER_custom_chart
         // 롱노트 마커는 #WAV 파일명으로 판단한다. 한국어/영어/중국어 키워드를 모두 지원:
         //   #WAV002 hold 시작.wav / #WAV003 hold 끝.wav / #WAV004 hold 开始.wav / #WAV005 hold 结束.wav
         // "홀드 시작"은 DEFLATE·PLATiNA LAB·PUMP IT UP RISE 차트의 표기다. 차트를 옮겨 와도 롱노트로 읽는다.
+        private static readonly string[] HoldWords = { "hold", "long", "롱", "홀드", "长", "長" };
+        private static readonly string[] HoldStartWords = { "시작", "start", "head", "开始", "開始", "起始", "起点", "头", "頭" };
+        private static readonly string[] HoldEndWords = { "끝", "end", "tail", "结束", "終了", "终止", "终点", "尾" };
+
         private static BmsNoteKind ClassifyNoteKind(string fileName)
         {
-            if (fileName.IndexOf("hold", StringComparison.OrdinalIgnoreCase) < 0
-                && fileName.IndexOf("long", StringComparison.OrdinalIgnoreCase) < 0
-                && fileName.IndexOf("롱", StringComparison.Ordinal) < 0
-                && fileName.IndexOf("홀드", StringComparison.Ordinal) < 0
-                && fileName.IndexOf("长", StringComparison.Ordinal) < 0
-                && fileName.IndexOf("長", StringComparison.Ordinal) < 0)
+            if (!ContainsAny(fileName, HoldWords))
             {
                 return BmsNoteKind.Normal;
             }
 
-            if (fileName.IndexOf("시작", StringComparison.Ordinal) >= 0
-                || fileName.IndexOf("start", StringComparison.OrdinalIgnoreCase) >= 0
-                || fileName.IndexOf("head", StringComparison.OrdinalIgnoreCase) >= 0
-                || fileName.IndexOf("开始", StringComparison.Ordinal) >= 0
-                || fileName.IndexOf("開始", StringComparison.Ordinal) >= 0
-                || fileName.IndexOf("起始", StringComparison.Ordinal) >= 0
-                || fileName.IndexOf("起点", StringComparison.Ordinal) >= 0
-                || fileName.IndexOf("头", StringComparison.Ordinal) >= 0
-                || fileName.IndexOf("頭", StringComparison.Ordinal) >= 0)
+            return ContainsAny(fileName, HoldStartWords) ? BmsNoteKind.HoldStart
+                : ContainsAny(fileName, HoldEndWords) ? BmsNoteKind.HoldEnd
+                : BmsNoteKind.Normal;
+        }
+
+        private static bool ContainsAny(string text, string[] words)
+        {
+            foreach (string word in words)
             {
-                return BmsNoteKind.HoldStart;
+                if (text.Contains(word, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
             }
 
-            if (fileName.IndexOf("끝", StringComparison.Ordinal) >= 0
-                || fileName.IndexOf("end", StringComparison.OrdinalIgnoreCase) >= 0
-                || fileName.IndexOf("tail", StringComparison.OrdinalIgnoreCase) >= 0
-                || fileName.IndexOf("结束", StringComparison.Ordinal) >= 0
-                || fileName.IndexOf("終了", StringComparison.Ordinal) >= 0
-                || fileName.IndexOf("终止", StringComparison.Ordinal) >= 0
-                || fileName.IndexOf("终点", StringComparison.Ordinal) >= 0
-                || fileName.IndexOf("尾", StringComparison.Ordinal) >= 0)
-            {
-                return BmsNoteKind.HoldEnd;
-            }
-
-            return BmsNoteKind.Normal;
+            return false;
         }
 
         private static bool IsIgnoredWavExtensionDirective(ReadOnlySpan<char> line)
@@ -201,15 +190,7 @@ namespace STARGAZER_custom_chart
                 lnList.Sort(static (a, b) =>
                 {
                     int cmp = a.MeasureIndex.CompareTo(b.MeasureIndex);
-                    if (cmp != 0)
-                    {
-                        return cmp;
-                    }
-
-                    long lhs = (long)a.Note.BeatNumerator * Math.Max(1, b.Note.BeatDenominator);
-                    long rhs = (long)b.Note.BeatNumerator * Math.Max(1, a.Note.BeatDenominator);
-                    cmp = lhs.CompareTo(rhs);
-                    return cmp != 0 ? cmp : a.Order.CompareTo(b.Order);
+                    return cmp != 0 ? cmp : CompareByBeat(a.Note, a.Order, b.Note, b.Order);
                 });
 
                 bool holding = false;
@@ -462,6 +443,20 @@ namespace STARGAZER_custom_chart
         // 정규화 레인이 아닌 원본 채널로 묶어야 7K/2P 확장 채널(예: 11과 18/21) 간 교차 오염을 막을 수 있다.
         private static void ApplyLnObjConversion(IEnumerable<BmsMeasure> measures, HashSet<string> lnObjNormalizedIds)
         {
+            foreach ((int originalChannel, List<BmsNoteEvent> channelNotes) in GroupNotesByOriginalChannel(measures))
+            {
+                if (originalChannel is (>= 51 and <= 59) or (>= 61 and <= 69))
+                {
+                    continue;
+                }
+
+                PromoteLnObjPairs(channelNotes, lnObjNormalizedIds);
+            }
+        }
+
+        // 마디 순서 → 마디 안 박자 순서(같은 박자는 읽은 순서)로 늘어놓은 채널별 노트.
+        private static Dictionary<int, List<BmsNoteEvent>> GroupNotesByOriginalChannel(IEnumerable<BmsMeasure> measures)
+        {
             var notesByChannel = new Dictionary<int, List<BmsNoteEvent>>();
             var orderedMeasures = new List<BmsMeasure>(measures);
             orderedMeasures.Sort(static (a, b) => a.Index.CompareTo(b.Index));
@@ -475,18 +470,10 @@ namespace STARGAZER_custom_chart
                     measureNotesBuffer.Add((measure.Notes[i], i));
                 }
 
-                // 각 마디 내 노트 정렬: 정확한 분수 교차곱 기준 박자 오름차순 + 동일 박자 삽입 순서 유지
-                measureNotesBuffer.Sort(static (a, b) =>
-                {
-                    long lhs = (long)a.Note.BeatNumerator * Math.Max(1, b.Note.BeatDenominator);
-                    long rhs = (long)b.Note.BeatNumerator * Math.Max(1, a.Note.BeatDenominator);
-                    int cmp = lhs.CompareTo(rhs);
-                    return cmp != 0 ? cmp : a.Order.CompareTo(b.Order);
-                });
+                measureNotesBuffer.Sort(static (a, b) => CompareByBeat(a.Note, a.Order, b.Note, b.Order));
 
-                for (int i = 0; i < measureNotesBuffer.Count; i++)
+                foreach ((BmsNoteEvent note, _) in measureNotesBuffer)
                 {
-                    BmsNoteEvent note = measureNotesBuffer[i].Note;
                     if (!notesByChannel.TryGetValue(note.OriginalChannel, out var list))
                     {
                         list = new List<BmsNoteEvent>();
@@ -496,34 +483,40 @@ namespace STARGAZER_custom_chart
                 }
             }
 
-            foreach (KeyValuePair<int, List<BmsNoteEvent>> kvp in notesByChannel)
+            return notesByChannel;
+        }
+
+        // 나눗셈 없이 분수를 교차곱으로 견줘 박자 오름차순으로 세운다. 같은 박자는 읽은 순서를 지킨다.
+        private static int CompareByBeat(BmsNoteEvent a, int orderA, BmsNoteEvent b, int orderB)
+        {
+            long lhs = (long)a.BeatNumerator * Math.Max(1, b.BeatDenominator);
+            long rhs = (long)b.BeatNumerator * Math.Max(1, a.BeatDenominator);
+            int cmp = lhs.CompareTo(rhs);
+            return cmp != 0 ? cmp : orderA.CompareTo(orderB);
+        }
+
+        private static void PromoteLnObjPairs(List<BmsNoteEvent> channelNotes, HashSet<string> lnObjNormalizedIds)
+        {
+            for (int i = 0; i < channelNotes.Count; i++)
             {
-                int origChannel = kvp.Key;
-                if ((origChannel is >= 51 and <= 59) || (origChannel is >= 61 and <= 69))
+                BmsNoteEvent current = channelNotes[i];
+                if (!lnObjNormalizedIds.Contains(current.SoundId)
+                    || (current.Kind != BmsNoteKind.Normal && current.Kind != BmsNoteKind.HoldEnd))
                 {
                     continue;
                 }
 
-                List<BmsNoteEvent> channelNotes = kvp.Value;
-                for (int i = 0; i < channelNotes.Count; i++)
+                BmsNoteKind? previous = i > 0 ? channelNotes[i - 1].Kind : null;
+                if (previous == BmsNoteKind.Normal)
                 {
-                    BmsNoteEvent current = channelNotes[i];
-                    if (lnObjNormalizedIds.Contains(current.SoundId)
-                        && (current.Kind == BmsNoteKind.Normal || current.Kind == BmsNoteKind.HoldEnd))
-                    {
-                        // 바로 직전 노트가 일반(Normal) 노드일 때만 롱노트 쌍으로 승격한다.
-                        // 이전 노트가 이미 HoldEnd/HoldStart이면 기존 롱노트를 감싸며 깨뜨리지 않도록 건너뛴다.
-                        if (i > 0 && channelNotes[i - 1].Kind == BmsNoteKind.Normal)
-                        {
-                            channelNotes[i - 1].Kind = BmsNoteKind.HoldStart;
-                            current.Kind = BmsNoteKind.HoldEnd;
-                        }
-                        else if (current.Kind == BmsNoteKind.HoldEnd
-                            && !(i > 0 && channelNotes[i - 1].Kind == BmsNoteKind.HoldStart))
-                        {
-                            current.Kind = BmsNoteKind.Normal;
-                        }
-                    }
+                    // 바로 직전 노트가 일반(Normal) 노드일 때만 롱노트 쌍으로 승격한다.
+                    // 이전 노트가 이미 HoldEnd/HoldStart이면 기존 롱노트를 감싸며 깨뜨리지 않도록 건너뛴다.
+                    channelNotes[i - 1].Kind = BmsNoteKind.HoldStart;
+                    current.Kind = BmsNoteKind.HoldEnd;
+                }
+                else if (current.Kind == BmsNoteKind.HoldEnd && previous != BmsNoteKind.HoldStart)
+                {
+                    current.Kind = BmsNoteKind.Normal;
                 }
             }
         }
