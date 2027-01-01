@@ -269,75 +269,86 @@ namespace STARGAZER_custom_chart
         // "targetlayer"가 <TargetLayer>k__BackingField에 걸릴 수 있다. 정확 일치를 먼저 보면 그런 오접속이 없다.
         private static MemberSetter ResolveMemberSetter(Type type, IReadOnlyList<string> names)
         {
-            PropertyInfo[] properties = PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags);
-            FieldInfo[] fields = PatchResolutionLogic.SafeGetFields(type, InstanceMemberFlags);
-
             // 멤버 이름 정규화(밑줄 제거 + 소문자)는 exact/partial 양쪽에서 재사용할 수 있도록 1회만 수행한다.
-            var writableProperties = new List<(PropertyInfo Member, string Normalized, bool IsBacking)>(properties.Length);
-            foreach (PropertyInfo property in properties)
+            var writableProperties = CollectWritableProperties(type);
+            var writableFields = CollectWritableFields(type);
+            MemberSetter? member = FindSetterInMembers(writableProperties, writableFields, names, exact: true)
+                ?? FindSetterInMembers(writableProperties, writableFields, names, exact: false);
+            if (member is not null)
             {
-                if (property.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(property) is { Length: 0 })
-                {
-                    writableProperties.Add((property, NormalizeMemberName(property.Name), IsCompilerBackingMember(property.Name)));
-                }
-            }
-
-            var writableFields = new List<(FieldInfo Member, string Normalized, bool IsBacking)>(fields.Length);
-            foreach (FieldInfo field in fields)
-            {
-                if (!field.IsInitOnly && !field.IsLiteral)
-                {
-                    writableFields.Add((field, NormalizeMemberName(field.Name), IsCompilerBackingMember(field.Name)));
-                }
-            }
-
-            MemberSetter? exactMatch = FindSetterInMembers(writableProperties, writableFields, names, exact: true);
-            if (exactMatch is not null)
-            {
-                return exactMatch;
-            }
-
-            MemberSetter? partialMatch = FindSetterInMembers(writableProperties, writableFields, names, exact: false);
-            if (partialMatch is not null)
-            {
-                return partialMatch;
+                return member;
             }
 
             MethodInfo[] methods = PatchResolutionLogic.SafeGetMethods(type, InstanceMemberFlags);
-            foreach (MethodInfo method in methods)
+            MethodInfo? accessor = FindOneArgumentMethod(methods, names, static name => name.StartsWith("set_", StringComparison.Ordinal));
+            if (accessor is not null)
             {
-                if (!method.IsGenericMethod
-                    && !method.IsGenericMethodDefinition
-                    && method.Name.StartsWith("set_", StringComparison.Ordinal)
-                    && PatchResolutionLogic.SafeGetParameterCount(method) == 1
-                    && NameMatchesAny(method.Name, names))
-                {
-                    return new MemberSetter(null, null, method);
-                }
+                return new MemberSetter(null, null, accessor);
             }
 
             // 마지막 폴백은 "Set"으로 시작하는 1인자 메서드(SetBeatInfo 등)만 본다. 예전엔 이름에 후보를 "포함"하는
             // 아무 1인자 메서드나 골라, 업데이트로 멤버가 사라지면 "notes"가 RemoveNotes(x)에, "owner"가 AddOwner(x)에
             // 걸려 세터 대신 부작용 있는 메서드를 호출할 수 있었다.
+            MethodInfo? setMethod = FindOneArgumentMethod(methods, names, static name =>
+                name.StartsWith("Set", StringComparison.OrdinalIgnoreCase) && !name.StartsWith("set_", StringComparison.Ordinal));
+            if (setMethod is null)
+            {
+                return MemberSetter.Empty;
+            }
+
+            if (LogOnce($"setter.method.{type.FullName}.{GetCandidatesKey(names)}"))
+            {
+                MelonLogger.Warning($"[HookPatch][resolve] {type.FullName} 에서 쓰기 가능한 멤버({GetCandidatesKey(names)})를 못 찾아 메서드 {setMethod.Name}(1인자)로 값을 넣습니다.");
+            }
+
+            return new MemberSetter(null, null, setMethod);
+        }
+
+        private static List<(PropertyInfo Member, string Normalized, bool IsBacking)> CollectWritableProperties(Type type)
+        {
+            PropertyInfo[] properties = PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags);
+            var writable = new List<(PropertyInfo Member, string Normalized, bool IsBacking)>(properties.Length);
+            foreach (PropertyInfo property in properties)
+            {
+                if (property.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(property) is { Length: 0 })
+                {
+                    writable.Add((property, NormalizeMemberName(property.Name), IsCompilerBackingMember(property.Name)));
+                }
+            }
+
+            return writable;
+        }
+
+        private static List<(FieldInfo Member, string Normalized, bool IsBacking)> CollectWritableFields(Type type)
+        {
+            FieldInfo[] fields = PatchResolutionLogic.SafeGetFields(type, InstanceMemberFlags);
+            var writable = new List<(FieldInfo Member, string Normalized, bool IsBacking)>(fields.Length);
+            foreach (FieldInfo field in fields)
+            {
+                if (!field.IsInitOnly && !field.IsLiteral)
+                {
+                    writable.Add((field, NormalizeMemberName(field.Name), IsCompilerBackingMember(field.Name)));
+                }
+            }
+
+            return writable;
+        }
+
+        private static MethodInfo? FindOneArgumentMethod(MethodInfo[] methods, IReadOnlyList<string> names, Func<string, bool> hasPrefix)
+        {
             foreach (MethodInfo method in methods)
             {
                 if (!method.IsGenericMethod
                     && !method.IsGenericMethodDefinition
-                    && method.Name.StartsWith("Set", StringComparison.OrdinalIgnoreCase)
-                    && !method.Name.StartsWith("set_", StringComparison.Ordinal)
+                    && hasPrefix(method.Name)
                     && PatchResolutionLogic.SafeGetParameterCount(method) == 1
                     && NameMatchesAny(method.Name, names))
                 {
-                    if (LogOnce($"setter.method.{type.FullName}.{GetCandidatesKey(names)}"))
-                    {
-                        MelonLogger.Warning($"[HookPatch][resolve] {type.FullName} 에서 쓰기 가능한 멤버({GetCandidatesKey(names)})를 못 찾아 메서드 {method.Name}(1인자)로 값을 넣습니다.");
-                    }
-
-                    return new MemberSetter(null, null, method);
+                    return method;
                 }
             }
 
-            return MemberSetter.Empty;
+            return null;
         }
 
         private static MemberSetter? FindSetterInMembers(

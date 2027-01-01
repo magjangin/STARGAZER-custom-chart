@@ -12,12 +12,12 @@ namespace STARGAZER_custom_chart
 
         private static readonly HashSet<string> TitleKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "곡 제목", "제목", "title", "name", "曲名", "歌曲名称", "歌名", "标题", "曲目",
+            "곡 제목", "곡제목", "제목", "title", "name", "曲名", "歌曲名称", "歌名", "标题", "標題", "曲目", "タイトル",
         };
 
         private static readonly HashSet<string> ArtistKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "아티스트", "artist", "composer", "작곡", "艺术家", "作曲", "曲师", "曲目作者", "作者",
+            "아티스트", "artist", "composer", "작곡", "艺术家", "藝術家", "作曲", "曲师", "曲師", "曲目作者", "作者", "アーティスト",
         };
 
         private static readonly HashSet<string> BgaKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

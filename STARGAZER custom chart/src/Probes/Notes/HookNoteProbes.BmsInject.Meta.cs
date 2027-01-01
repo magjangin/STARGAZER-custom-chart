@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
 
@@ -92,36 +93,53 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    // 값 타입(struct BeatInfo 등)은 Expression.Convert로 언박싱하면 임시 복사본만 수정되어
-                    // 원본 boxed object 값이 0으로 남는다. FieldInfo/PropertyInfo.SetValue 폴백을 쓰도록 null을 반환한다.
-                    if (field is not null && !field.IsInitOnly && !field.IsLiteral && !field.IsStatic && IsNumericPrimitive(field.FieldType) && field.DeclaringType is { IsValueType: false })
+                    if (CanCompileWrite(field) && IsNumericPrimitive(field.FieldType))
                     {
-                        ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
-                        ParameterExpression val = Expression.Parameter(typeof(int), "val");
-                        MemberExpression member = Expression.Field(Expression.Convert(inst, field.DeclaringType), field);
-                        return Expression.Lambda<Action<object, int>>(Expression.Assign(member, CoerceInt(val, field.FieldType)), inst, val).Compile();
+                        return CompileFieldWrite<int>(field);
                     }
 
-                    if (prop is not null && prop.CanWrite && IsNumericPrimitive(prop.PropertyType) && prop.SetMethod is { IsStatic: false } setter && prop.DeclaringType is { IsValueType: false })
+                    if (CanCompileWrite(prop) && IsNumericPrimitive(prop.PropertyType))
                     {
-                        ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
-                        ParameterExpression val = Expression.Parameter(typeof(int), "val");
-                        MethodCallExpression call = Expression.Call(Expression.Convert(inst, prop.DeclaringType), setter, CoerceInt(val, prop.PropertyType));
-                        return Expression.Lambda<Action<object, int>>(call, inst, val).Compile();
+                        return CompilePropertyWrite<int>(prop);
                     }
                 }
                 catch
                 {
+                    // 컴파일할 수 없는 멤버면 null → 호출부가 SetValue로 넣는다.
                 }
 
                 return null;
             }
 
+            // 값 타입(struct BeatInfo 등)은 Expression.Convert로 언박싱하면 임시 복사본만 수정되어
+            // 원본 boxed object 값이 0으로 남는다. FieldInfo/PropertyInfo.SetValue 폴백을 쓰도록 컴파일 대상에서 뺀다.
+            private static bool CanCompileWrite([NotNullWhen(true)] PropertyInfo? prop) =>
+                prop is { CanWrite: true, SetMethod: { IsStatic: false }, DeclaringType: { IsValueType: false } };
+
+            private static bool CanCompileWrite([NotNullWhen(true)] FieldInfo? field) =>
+                field is { IsInitOnly: false, IsLiteral: false, IsStatic: false, DeclaringType: { IsValueType: false } };
+
+            private static Action<object, T> CompilePropertyWrite<T>(PropertyInfo prop)
+            {
+                ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
+                ParameterExpression val = Expression.Parameter(typeof(T), "val");
+                MethodCallExpression call = Expression.Call(Expression.Convert(inst, prop.DeclaringType!), prop.SetMethod!, CoerceTo(val, prop.PropertyType));
+                return Expression.Lambda<Action<object, T>>(call, inst, val).Compile();
+            }
+
+            private static Action<object, T> CompileFieldWrite<T>(FieldInfo field)
+            {
+                ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
+                ParameterExpression val = Expression.Parameter(typeof(T), "val");
+                MemberExpression member = Expression.Field(Expression.Convert(inst, field.DeclaringType!), field);
+                return Expression.Lambda<Action<object, T>>(Expression.Assign(member, CoerceTo(val, field.FieldType)), inst, val).Compile();
+            }
+
+            private static Expression CoerceTo(ParameterExpression value, Type target) =>
+                target == value.Type ? value : Expression.Convert(value, target);
+
             internal static bool IsNumericPrimitive(Type type) =>
                 type.IsPrimitive && type != typeof(bool) && type != typeof(char) && type != typeof(IntPtr) && type != typeof(UIntPtr);
-
-            private static Expression CoerceInt(ParameterExpression intValue, Type target) =>
-                target == typeof(int) ? intValue : Expression.Convert(intValue, target);
 
             // 리플렉션 폴백용: 멤버 타입이 int가 아닌 숫자형이면 값을 그 타입으로 바꿔 SetValue의 축소 변환 실패를 피한다.
             internal static object CoerceIntForMember(int value, Type memberType) =>
@@ -129,61 +147,27 @@ namespace STARGAZER_custom_chart
                     ? value
                     : Convert.ChangeType(value, memberType, System.Globalization.CultureInfo.InvariantCulture);
 
-            public static Action<object, object?>? BuildObjectSetter(PropertyInfo? prop, FieldInfo? field)
+            public static Action<object, object?>? BuildObjectSetter(PropertyInfo? prop, FieldInfo? field) => BuildSetter<object?>(prop, field);
+
+            public static Action<object, double>? BuildDoubleSetter(PropertyInfo? prop, FieldInfo? field) => BuildSetter<double>(prop, field);
+
+            private static Action<object, T>? BuildSetter<T>(PropertyInfo? prop, FieldInfo? field)
             {
                 try
                 {
-                    if (prop is not null && prop.CanWrite && prop.SetMethod is { IsStatic: false } setter && prop.DeclaringType is { IsValueType: false })
+                    if (CanCompileWrite(prop))
                     {
-                        ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
-                        ParameterExpression val = Expression.Parameter(typeof(object), "val");
-                        MethodCallExpression call = Expression.Call(
-                            Expression.Convert(inst, prop.DeclaringType),
-                            setter,
-                            Expression.Convert(val, prop.PropertyType));
-                        return Expression.Lambda<Action<object, object?>>(call, inst, val).Compile();
+                        return CompilePropertyWrite<T>(prop);
                     }
 
-                    if (field is not null && !field.IsInitOnly && !field.IsLiteral && !field.IsStatic && field.DeclaringType is { IsValueType: false })
+                    if (CanCompileWrite(field))
                     {
-                        ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
-                        ParameterExpression val = Expression.Parameter(typeof(object), "val");
-                        MemberExpression member = Expression.Field(Expression.Convert(inst, field.DeclaringType), field);
-                        BinaryExpression assign = Expression.Assign(member, Expression.Convert(val, field.FieldType));
-                        return Expression.Lambda<Action<object, object?>>(assign, inst, val).Compile();
+                        return CompileFieldWrite<T>(field);
                     }
                 }
                 catch
                 {
-                }
-
-                return null;
-            }
-
-            public static Action<object, double>? BuildDoubleSetter(PropertyInfo? prop, FieldInfo? field)
-            {
-                try
-                {
-                    if (prop is not null && prop.CanWrite && prop.SetMethod is { IsStatic: false } setter && prop.DeclaringType is { IsValueType: false })
-                    {
-                        ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
-                        ParameterExpression val = Expression.Parameter(typeof(double), "val");
-                        Expression arg = prop.PropertyType == typeof(double) ? val : Expression.Convert(val, prop.PropertyType);
-                        MethodCallExpression call = Expression.Call(Expression.Convert(inst, prop.DeclaringType), setter, arg);
-                        return Expression.Lambda<Action<object, double>>(call, inst, val).Compile();
-                    }
-
-                    if (field is not null && !field.IsInitOnly && !field.IsLiteral && !field.IsStatic && field.DeclaringType is { IsValueType: false })
-                    {
-                        ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
-                        ParameterExpression val = Expression.Parameter(typeof(double), "val");
-                        Expression rhs = field.FieldType == typeof(double) ? val : Expression.Convert(val, field.FieldType);
-                        MemberExpression member = Expression.Field(Expression.Convert(inst, field.DeclaringType), field);
-                        return Expression.Lambda<Action<object, double>>(Expression.Assign(member, rhs), inst, val).Compile();
-                    }
-                }
-                catch
-                {
+                    // 컴파일할 수 없는 멤버면 null → 호출부가 SetValue로 넣는다.
                 }
 
                 return null;

@@ -315,38 +315,28 @@ namespace STARGAZER_custom_chart
             }
         }
 
+        // 순서가 뜻이다: UTF-16 LE의 표식(FF FE)은 UTF-32 LE 표식의 앞부분이라 UTF-32를 먼저 본다.
+        private static readonly (byte[] Mark, Encoding Encoding)[] ByteOrderMarks =
+        {
+            (new byte[] { 0xEF, 0xBB, 0xBF }, Encoding.UTF8),
+            (new byte[] { 0xFF, 0xFE, 0x00, 0x00 }, Encoding.UTF32),
+            (new byte[] { 0x00, 0x00, 0xFE, 0xFF }, Utf32BeNoBom),
+            (new byte[] { 0xFF, 0xFE }, Encoding.Unicode),
+            (new byte[] { 0xFE, 0xFF }, Encoding.BigEndianUnicode),
+        };
+
         private static bool TryDetectBomEncoding(byte[] probe, int read, out int bomLength, out Encoding encoding)
         {
-            if (read >= 3 && probe[0] == 0xEF && probe[1] == 0xBB && probe[2] == 0xBF)
+            foreach (var (mark, candidate) in ByteOrderMarks)
             {
-                bomLength = 3;
-                encoding = Encoding.UTF8;
-                return true;
+                if (probe.AsSpan(0, read).StartsWith(mark))
+                {
+                    bomLength = mark.Length;
+                    encoding = candidate;
+                    return true;
+                }
             }
-            if (read >= 4 && probe[0] == 0xFF && probe[1] == 0xFE && probe[2] == 0x00 && probe[3] == 0x00)
-            {
-                bomLength = 4;
-                encoding = Encoding.UTF32;
-                return true;
-            }
-            if (read >= 4 && probe[0] == 0x00 && probe[1] == 0x00 && probe[2] == 0xFE && probe[3] == 0xFF)
-            {
-                bomLength = 4;
-                encoding = Utf32BeNoBom;
-                return true;
-            }
-            if (read >= 2 && probe[0] == 0xFF && probe[1] == 0xFE)
-            {
-                bomLength = 2;
-                encoding = Encoding.Unicode;
-                return true;
-            }
-            if (read >= 2 && probe[0] == 0xFE && probe[1] == 0xFF)
-            {
-                bomLength = 2;
-                encoding = Encoding.BigEndianUnicode;
-                return true;
-            }
+
             bomLength = 0;
             encoding = Utf8NoBom;
             return false;

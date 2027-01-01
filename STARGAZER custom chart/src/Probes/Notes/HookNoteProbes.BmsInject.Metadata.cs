@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Concurrent;
 using System.Reflection;
 using MelonLoader;
@@ -170,65 +171,42 @@ namespace STARGAZER_custom_chart
             resolvedProp = null;
             resolvedField = null;
 
-            PropertyInfo[] props = PatchResolutionLogic.SafeGetProperties(ownerType, InstanceMemberFlags);
-            PropertyInfo? singleProp = null;
-            bool multipleProps = false;
-            for (int i = 0; i < props.Length; i++)
+            // 후보가 둘 이상이면 어느 것인지 알 수 없으므로 연결하지 않는다(프로퍼티가 모호하면 필드까지 본다).
+            resolvedProp = OnlyMatch(CollectWritableProperties(ownerType), p => !p.IsBacking && memberTypePredicate(p.Member.PropertyType)).Member;
+            if (resolvedProp is null)
             {
-                PropertyInfo p = props[i];
-                if (!p.CanWrite || PatchResolutionLogic.SafeGetIndexParameters(p) is not { Length: 0 }
-                    || IsCompilerBackingMember(p.Name) || !memberTypePredicate(p.PropertyType))
+                resolvedField = OnlyMatch(CollectWritableFields(ownerType), f => !f.IsBacking && memberTypePredicate(f.Member.FieldType)).Member;
+            }
+
+            MemberInfo? resolved = (MemberInfo?)resolvedProp ?? resolvedField;
+            if (resolved is not null && LogOnce($"BmsInject.resolve.{logKeySuffix}.{ownerType.FullName}"))
+            {
+                MelonLogger.Warning($"[HookPatch][resolve] {ownerType.FullName}.{expectedMemberName} 대신 타입 일치 {(resolvedProp is not null ? "프로퍼티" : "필드")} '{resolved.Name}' 로 연결합니다.");
+            }
+        }
+
+        /// <summary>조건에 맞는 항목이 정확히 하나일 때만 돌려준다. 없거나 둘 이상이면 기본값.</summary>
+        private static T? OnlyMatch<T>(List<T> items, Func<T, bool> predicate)
+        {
+            T? match = default;
+            bool found = false;
+            foreach (T item in items)
+            {
+                if (!predicate(item))
                 {
                     continue;
                 }
 
-                if (singleProp is not null)
+                if (found)
                 {
-                    multipleProps = true;
-                    break;
+                    return default;
                 }
 
-                singleProp = p;
+                match = item;
+                found = true;
             }
 
-            if (!multipleProps && singleProp is not null)
-            {
-                resolvedProp = singleProp;
-                if (LogOnce($"BmsInject.resolve.{logKeySuffix}.{ownerType.FullName}"))
-                {
-                    MelonLogger.Warning($"[HookPatch][resolve] {ownerType.FullName}.{expectedMemberName} 대신 타입 일치 프로퍼티 '{resolvedProp.Name}' 로 연결합니다.");
-                }
-                return;
-            }
-
-            FieldInfo[] fields = PatchResolutionLogic.SafeGetFields(ownerType, InstanceMemberFlags);
-            FieldInfo? singleField = null;
-            bool multipleFields = false;
-            for (int i = 0; i < fields.Length; i++)
-            {
-                FieldInfo f = fields[i];
-                if (f.IsInitOnly || f.IsLiteral || IsCompilerBackingMember(f.Name) || !memberTypePredicate(f.FieldType))
-                {
-                    continue;
-                }
-
-                if (singleField is not null)
-                {
-                    multipleFields = true;
-                    break;
-                }
-
-                singleField = f;
-            }
-
-            if (!multipleFields && singleField is not null)
-            {
-                resolvedField = singleField;
-                if (LogOnce($"BmsInject.resolve.{logKeySuffix}.{ownerType.FullName}"))
-                {
-                    MelonLogger.Warning($"[HookPatch][resolve] {ownerType.FullName}.{expectedMemberName} 대신 타입 일치 필드 '{resolvedField.Name}' 로 연결합니다.");
-                }
-            }
+            return match;
         }
 
         private static ConstructorInfo? SafeGetDefaultConstructor(Type type)
