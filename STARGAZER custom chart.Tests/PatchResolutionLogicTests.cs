@@ -588,5 +588,64 @@ namespace STARGAZER_custom_chart.Tests
             if (reason is null) Assert.Null(actual);
             else Assert.Contains(reason, actual);
         }
+
+        [Fact]
+        public void FindDispatchTableMismatches_DetectsDuplicatesMissingHandlersPhaseAndOrphans()
+        {
+            var specs = new[]
+            {
+                ("A.Load", true),
+                ("A.Load", true),
+                ("B.Show", false),
+                ("C.MissingHandler", true),
+            };
+            var handlers = new System.Collections.Generic.Dictionary<string, bool>
+            {
+                ["A.Load"] = true,
+                ["B.Show"] = true,
+                ["D.OrphanHandler"] = false,
+            };
+            var focused = new[] { "A.Load", "E.OrphanFocused" };
+
+            var problems = PatchResolutionLogic.FindDispatchTableMismatches(specs, handlers, focused);
+
+            Assert.Contains(problems, p => p.Contains("중복") && p.Contains("A.Load"));
+            Assert.Contains(problems, p => p.Contains("단계 불일치") && p.Contains("B.Show"));
+            Assert.Contains(problems, p => p.Contains("핸들러 없음") && p.Contains("C.MissingHandler"));
+            Assert.Contains(problems, p => p.Contains("PatchSpec 없는 핸들러") && p.Contains("D.OrphanHandler"));
+            Assert.Contains(problems, p => p.Contains("PatchSpec 없는 포커스") && p.Contains("E.OrphanFocused"));
+        }
+
+        private sealed class FakeOuterForNested
+        {
+            public sealed class _Load_d__5 { }
+            public sealed class Hold__Info { }
+            public sealed class INNER_ResultData { }
+            public sealed class AmbiguousItemOne { }
+            public sealed class AmbiguousItemTwo { }
+        }
+
+        [Fact]
+        public void IsCompilerGeneratedClosureType_RequiresDigitsAfterStateMachineMarker()
+        {
+            Assert.True(PatchResolutionLogic.IsCompilerGeneratedClosureType(typeof(FakeOuterForNested._Load_d__5)));
+            Assert.False(PatchResolutionLogic.IsCompilerGeneratedClosureType(typeof(FakeOuterForNested.Hold__Info)));
+        }
+
+        [Fact]
+        public void ResolveNestedType_ExactFallbackAndAmbiguousBehavior()
+        {
+            var (exact, exactFallback) = PatchResolutionLogic.ResolveNestedType(typeof(FakeOuterForNested), "INNER_ResultData", "Result");
+            Assert.Equal(typeof(FakeOuterForNested.INNER_ResultData), exact);
+            Assert.False(exactFallback);
+
+            var (fallback, usedFallback) = PatchResolutionLogic.ResolveNestedType(typeof(FakeOuterForNested), "OldResult", "Result");
+            Assert.Equal(typeof(FakeOuterForNested.INNER_ResultData), fallback);
+            Assert.True(usedFallback);
+
+            var (ambiguous, ambigFallback) = PatchResolutionLogic.ResolveNestedType(typeof(FakeOuterForNested), "Missing", "AmbiguousItem");
+            Assert.Null(ambiguous);
+            Assert.False(ambigFallback);
+        }
     }
 }
