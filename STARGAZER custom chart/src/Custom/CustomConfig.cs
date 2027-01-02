@@ -145,6 +145,10 @@ namespace STARGAZER_custom_chart
                 "메모리에 유지할 커스텀 자켓 Sprite/Texture2D 최대 개수 (0 = 무제한, 초과 시 가장 오래 안 쓴 자켓부터 메모리 해제)"),
             new ConfigEntry("BgaEnabled", "true",
                 "커스텀 곡 BGA(배경 영상) 재생 여부 (true = 앨범 폴더의 bga.mp4/webm 등 자동 재생, false = 끄기)"),
+
+            new ConfigEntry("SmokeTest", "false",
+                "무인 점검 (true = 게임을 켜면 소리 없이 커스텀 곡 하나를 자동 연주하고 로그에 [SmokeTest] PASS/FAIL을 남김, false = 끄기)",
+                "모드가 잘 도는지 볼 때만 켜고, 다 보았으면 false로 되돌리세요. 기록은 저장되지 않습니다."),
         };
 
         private static readonly Dictionary<string, string> DefaultsByKey = BuildDefaultsMap();
@@ -208,6 +212,7 @@ namespace STARGAZER_custom_chart
         public static int BgmCacheMaxEntries => Current.BgmCacheMaxEntries;
         public static int JacketCacheMaxEntries => Current.JacketCacheMaxEntries;
         public static bool BgaEnabled => Current.BgaEnabled;
+        public static bool SmokeTest => Current.SmokeTest;
 
         public static string FolderPath => Path.Combine(ResolveBaseDirectory(), FolderName);
 
@@ -274,6 +279,13 @@ namespace STARGAZER_custom_chart
                 settings.BgmCacheMaxEntries = ReadNonNegativeCacheLimit(values, "BgmCacheMaxEntries", settings.BgmCacheMaxEntries);
                 settings.JacketCacheMaxEntries = ReadNonNegativeCacheLimit(values, "JacketCacheMaxEntries", settings.JacketCacheMaxEntries);
                 settings.BgaEnabled = ReadBool(values, "BgaEnabled", settings.BgaEnabled);
+                settings.SmokeTest = ReadBool(values, "SmokeTest", settings.SmokeTest);
+                if (settings.SmokeTest)
+                {
+                    // 점검은 늘 같은 조건으로 돈다. 파일의 값은 그대로 둔다.
+                    settings.AutoPlay = true;
+                    settings.AllPerfect = false;
+                }
 
                 LogSettingsSummary(settings);
             }
@@ -309,6 +321,7 @@ namespace STARGAZER_custom_chart
                 BgmCacheMaxEntries = GetDefaultInt("BgmCacheMaxEntries"),
                 JacketCacheMaxEntries = GetDefaultInt("JacketCacheMaxEntries"),
                 BgaEnabled = GetDefaultBool("BgaEnabled"),
+                SmokeTest = GetDefaultBool("SmokeTest"),
             };
         }
 
@@ -402,6 +415,7 @@ namespace STARGAZER_custom_chart
             public int BgmCacheMaxEntries;
             public int JacketCacheMaxEntries;
             public bool BgaEnabled;
+            public bool SmokeTest;
         }
 
         private sealed class ConfigEntry

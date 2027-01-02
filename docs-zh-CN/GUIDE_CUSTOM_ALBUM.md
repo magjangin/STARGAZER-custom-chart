@@ -110,6 +110,7 @@ void = 8
 | `FocusedHarmonyInvocationLogging` | `true` | 开启 `VerboseInvocationLogging` 时仅输出主要 Hook |
 | `RuntimeProbeLogging` | `false` | 是否输出运行时探针详细日志 |
 | `TrackSelectorVerboseLogging` | `false` | 是否输出 `TrackSelector.Set` 注入详细日志 |
+| `SmokeTest` | `false` | 无人检查（`true` = 启动后静音自动演奏一首自定义曲，并在日志中写入 `[SmokeTest] PASS`/`FAIL`。不保存记录，结束前请让游戏窗口保持在最前） |
 
 ### 音符演出
 

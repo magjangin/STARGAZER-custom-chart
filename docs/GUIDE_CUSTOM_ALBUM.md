@@ -111,6 +111,7 @@ void = 8
 | `FocusedHarmonyInvocationLogging` | `true` | `VerboseInvocationLogging` 활성 시 주요 훅만 출력 |
 | `RuntimeProbeLogging` | `false` | 런타임 프로브 상세 로그 출력 여부 |
 | `TrackSelectorVerboseLogging` | `false` | `TrackSelector.Set` 주입 상세 로그 출력 여부 |
+| `SmokeTest` | `false` | 무인 점검 (`true` = 게임을 켜면 소리 없이 커스텀 곡 하나를 자동 연주하고 로그에 `[SmokeTest] PASS`/`FAIL`을 남김. 기록은 저장되지 않으며, 끝날 때까지 게임 창을 앞에 두어야 함) |
 
 ### 노트 연출
 
