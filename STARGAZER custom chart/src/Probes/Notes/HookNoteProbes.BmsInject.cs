@@ -381,16 +381,7 @@ namespace STARGAZER_custom_chart
             BmsInjectStats stats,
             long injectStartTimestamp)
         {
-            bool chartHasNotes = false;
-            for (int i = 0; i < chart.Measures.Count; i++)
-            {
-                if (chart.Measures[i].Notes.Count > 0)
-                {
-                    chartHasNotes = true;
-                    break;
-                }
-            }
-            if (builtAreas.Count == 0 || (chartHasNotes && stats.NotesCreated == 0))
+            if (builtAreas.Count == 0 || (ChartHasAnyNotes(chart) && stats.NotesCreated == 0))
             {
                 MelonLogger.Warning($"[BmsInject] 생성된 Area({builtAreas.Count}) 또는 노트({stats.NotesCreated})가 비어 있어 원본 차트를 보존합니다: {Path.GetFileName(bmsPath)}");
                 return false;
@@ -431,6 +422,31 @@ namespace STARGAZER_custom_chart
             return areasCreated > 0;
         }
 
+        private static bool ChartHasAnyNotes(BmsChart chart)
+        {
+            for (int i = 0; i < chart.Measures.Count; i++)
+            {
+                if (chart.Measures[i].Notes.Count > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string FormatSkippedChannels(HashSet<int> skippedChannels)
+        {
+            if (skippedChannels.Count == 0)
+            {
+                return "<none>";
+            }
+
+            var sortedSkipped = new List<int>(skippedChannels);
+            sortedSkipped.Sort();
+            return string.Join(",", sortedSkipped);
+        }
+
         private static void LogInjectionCompleted(
             BmsChart chart,
             string bmsPath,
@@ -439,13 +455,7 @@ namespace STARGAZER_custom_chart
             BmsInjectStats stats,
             long injectStartTimestamp)
         {
-            string skippedChannelsText = "<none>";
-            if (stats.SkippedChannels.Count > 0)
-            {
-                var sortedSkipped = new List<int>(stats.SkippedChannels);
-                sortedSkipped.Sort();
-                skippedChannelsText = string.Join(",", sortedSkipped);
-            }
+            string skippedChannelsText = FormatSkippedChannels(stats.SkippedChannels);
 
             MelonLogger.Msg($"[BmsInject] 완료: file={Path.GetFileName(bmsPath)} level={CustomChartPlayLevelKey ?? "<default>"} bpm={chart.Bpm} areasCreated={areasCreated} "
                 + $"notesCreated={stats.NotesCreated}(hold {stats.HoldStarts}시작/{stats.HoldEnds}끝) notesFailed={stats.NotesFailed} skippedByChannel={stats.NotesSkippedChannel}(channels={skippedChannelsText}) "
