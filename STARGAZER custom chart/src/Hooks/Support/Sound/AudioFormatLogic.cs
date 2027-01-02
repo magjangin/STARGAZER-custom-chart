@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 namespace STARGAZER_custom_chart
 {
@@ -28,6 +29,28 @@ namespace STARGAZER_custom_chart
     {
         // 판별에 필요한 머리 길이. Ogg 첫 페이지(27바이트 헤더 + 세그먼트 표 + 코덱 식별 패킷)까지 넉넉히 덮는다.
         internal const int SniffLength = 512;
+
+        // 파일 머리(최대 SniffLength 바이트)를 읽어 실제 음원 형식을 판별한다.
+        // 부분 읽기(read < SniffLength)가 발생해도 EOF나 상한까지 반복해 헤더가 잘리지 않게 한다.
+        internal static SniffedAudioFormat SniffFile(string filePath)
+        {
+            Span<byte> head = stackalloc byte[SniffLength];
+            int totalRead = 0;
+            using (var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                while (totalRead < head.Length)
+                {
+                    int read = stream.Read(head.Slice(totalRead));
+                    if (read <= 0)
+                    {
+                        break;
+                    }
+                    totalRead += read;
+                }
+            }
+
+            return Sniff(head.Slice(0, totalRead));
+        }
 
         internal static SniffedAudioFormat Sniff(ReadOnlySpan<byte> head)
         {

@@ -35,6 +35,7 @@ namespace STARGAZER_custom_chart
         private static int _lastScanAssemblyCount = -1;
         private static bool _lockTypeEnumValidated;
         private static bool _lockTypeEnumMatches = true;
+        private static string? _lockTypeEnumHealthNote;
 
         public static void Initialize(HarmonyLib.Harmony harmony)
         {
@@ -62,15 +63,28 @@ namespace STARGAZER_custom_chart
             _lastScanAssemblyCount = currentAssemblyCount;
 
             int patchedBefore = _patched.Count;
+            Type? lockTypeEnum = StargazerCustomChartMod.ResolveGameType(LockTypeEnumName);
+            bool lockTypeValid = ValidateLockTypeEnumConstant(lockTypeEnum);
+            PatchAllUnlockTargets(harmony, lockTypeEnum, lockTypeValid);
 
+            string? healthNote = lockTypeEnum is null
+                ? "ELockType 미발견"
+                : (lockTypeValid ? null : _lockTypeEnumHealthNote);
+            HookHealth.Report("전곡 해금", _patched.Count, TotalPatchCount, healthNote);
+            if (_patched.Count != patchedBefore)
+            {
+                MelonLogger.Msg($"[UnlockAllPatch] 전곡 해금 패치 적용 ({_patched.Count}/{TotalPatchCount}개 훅 등록)");
+            }
+        }
+
+        private static void PatchAllUnlockTargets(HarmonyLib.Harmony harmony, Type? lockTypeEnum, bool lockTypeValid)
+        {
             // 대상 타입을 컴파일 타임 typeof 대신 ResolveGameType(네임스페이스 변경 시 짧은 이름 폴백)으로 찾고,
             // 각 패치를 개별 try/catch로 격리해 한 타입이 바뀌어도 나머지 해금 패치가 살아남도록 한다.
             Type? innerTrackDataType = StargazerCustomChartMod.ResolveGameType(InnerTrackDataTypeName);
             Type? iTrackDataType = StargazerCustomChartMod.ResolveGameType(ITrackDataTypeName);
             Type? unlockModuleType = StargazerCustomChartMod.ResolveGameType(UnlockDataModuleTypeName);
             Type? currencyModuleType = StargazerCustomChartMod.ResolveGameType(CurrencyModuleTypeName);
-            Type? lockTypeEnum = StargazerCustomChartMod.ResolveGameType(LockTypeEnumName);
-            bool lockTypeValid = ValidateLockTypeEnumConstant(lockTypeEnum);
 
             // 1. INNER_TrackData.get_IsUnlocked
             PatchGetter(harmony, innerTrackDataType, InnerTrackDataTypeName, typeof(bool), "IsUnlocked", nameof(Get_IsUnlocked_Prefix), "Unlocked");
@@ -98,15 +112,6 @@ namespace STARGAZER_custom_chart
 
             // 7. UserDataLoader.INNER_CurrencyModule.GetVolts
             PatchMethod(harmony, currencyModuleType, CurrencyModuleTypeName, "GetVolts", nameof(CurrencyModule_GetVolts_Prefix), typeof(long), preferredParamCount: 0, expectedFirstParamShortName: null, "GetVolt", "GetCurrency");
-
-            string? healthNote = lockTypeEnum is null
-                ? "ELockType 미발견"
-                : (lockTypeValid ? null : "ELockType.NONE 값 변경됨");
-            HookHealth.Report("전곡 해금", _patched.Count, TotalPatchCount, healthNote);
-            if (_patched.Count != patchedBefore)
-            {
-                MelonLogger.Msg($"[UnlockAllPatch] 전곡 해금 패치 적용 ({_patched.Count}/{TotalPatchCount}개 훅 등록)");
-            }
         }
 
         private static bool ValidateLockTypeEnumConstant(Type? lockTypeEnum)
@@ -124,6 +129,7 @@ namespace STARGAZER_custom_chart
             _lockTypeEnumValidated = true;
             string? problem = PatchResolutionLogic.DescribeEnumMismatch(lockTypeEnum, typeof(ELockType), "NONE", (int)ELockType.NONE);
             _lockTypeEnumMatches = problem is null;
+            _lockTypeEnumHealthNote = problem;
             if (problem is not null && _warned.Add("enum.ELockType"))
             {
                 MelonLogger.Warning($"[UnlockAllPatch] LockType 패치를 건너뜁니다: {problem}");

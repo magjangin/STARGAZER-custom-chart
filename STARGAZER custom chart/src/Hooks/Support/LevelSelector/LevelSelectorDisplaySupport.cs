@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Reflection;
 using System.Text;
 using MelonLoader;
 using UnityEngine;
@@ -104,11 +102,12 @@ namespace STARGAZER_custom_chart
                 int seen = 0;
                 foreach (object? rawSelectionLevel in EnumerateCollectionItems(levels, 12))
                 {
-                    // 빈 칸도 자리를 차지한다. 건너뛰면 뒤 항목의 순서 폴백(Cosmic/Stellar/Void)이 한 칸씩 밀린다.
-                    if (ApplyLevelToSelectorItem(rawSelectionLevel, seen++, info.Levels))
+                    if (TryApplyLevelToSelectionItem(rawSelectionLevel, seen, info.Levels))
                     {
                         applied++;
                     }
+                    // 빈 칸도 자리를 차지한다. 건너뛰면 뒤 항목의 순서 폴백(Cosmic/Stellar/Void)이 한 칸씩 밀린다.
+                    seen++;
                 }
 
                 // 리프레시마다 불리는 경로라 문자열 키를 만들지 않고 (적용, 본 수) 조합별로 1회만 남긴다.
@@ -123,12 +122,15 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        private static bool ApplyLevelToSelectorItem(object? rawSelectionLevel, int orderIndex, IReadOnlyDictionary<string, string> levels)
+        private static bool TryApplyLevelToSelectionItem(object? rawSelectionLevel, int orderIndex, IReadOnlyDictionary<string, string> levels)
         {
             object? selectionLevel = UnwrapAliveIl2Cpp(rawSelectionLevel);
-            object? levelItem = selectionLevel is null
-                ? null
-                : UnwrapAliveIl2Cpp(TryGetMemberByType(selectionLevel, "LevelItem", SelectionLevelItemNames));
+            if (selectionLevel is null)
+            {
+                return false;
+            }
+
+            object? levelItem = UnwrapAliveIl2Cpp(TryGetMemberByType(selectionLevel, "LevelItem", SelectionLevelItemNames));
             if (levelItem is null)
             {
                 return false;
@@ -137,9 +139,10 @@ namespace STARGAZER_custom_chart
             // SelectionItem<ELevels>.selectedValue는 제네릭이라 리플렉션으로 읽으면 enum이 아닌
             // 포인터성 정수가 나온다(실측: 847634592). LevelItem의 오브젝트 이름이
             // "Cosmic"/"Stellar"/"Void"로 정확히 들어있어 그걸 키로 쓰고, 실패 시 순서로 폴백한다.
+            string? rawObjectName = TryGetMemberValue(levelItem, levelItem.GetType(), "name")?.ToString();
             string? levelKey = LevelKeyResolutionLogic.ResolveLevelKey(
                 enumText: null,
-                objectName: TryGetMemberValue(levelItem, levelItem.GetType(), "name")?.ToString(),
+                objectName: rawObjectName,
                 orderIndex: orderIndex,
                 fallbackKey: null,
                 knownLevels: levels);
@@ -324,111 +327,6 @@ namespace STARGAZER_custom_chart
             return sb.ToString();
         }
 
-        private static readonly string[] LevelUnitSetterCandidates = { "Set", "SetLevel", "FetchLevelText", "SetText" };
-        private static readonly string[] LevelItemSetterCandidates = { "FetchLevelText", "SetLevelText", "Set", "SetText" };
-        private static readonly string[] TextProviderSetterCandidates = { "DoTextSetter", "SetText", "Set" };
-
-        private static readonly ConcurrentDictionary<Type, (MethodInfo? Method, Action<object, string>? FastInvoke)> LevelUnitSetterCache = new();
-        private static readonly ConcurrentDictionary<Type, (MethodInfo? Method, Action<object, string>? FastInvoke)> LevelItemSetterCache = new();
-        private static readonly ConcurrentDictionary<Type, (MethodInfo? Setter, Action<object, string>? FastSetter, PropertyInfo? TextProp, Action<object, object?>? FastTextPropSetter)> TextProviderSetterCache = new();
-
-        [ThreadStatic]
-        private static object?[]? _singleStringArgBuffer;
-
-        private static void InvokeSingleStringSetter(MethodInfo? method, Action<object, string>? fastInvoke, object target, string value)
-        {
-            if (fastInvoke is not null)
-            {
-                fastInvoke(target, value);
-                return;
-            }
-
-            object?[] buffer = _singleStringArgBuffer ??= new object?[1];
-            buffer[0] = value;
-            try
-            {
-                method!.Invoke(target, buffer);
-            }
-            finally
-            {
-                buffer[0] = null;
-            }
-        }
-
-        private static MethodInfo? ResolveSingleStringSetterMethod(Type type, IReadOnlyList<string> candidates)
-        {
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-
-            for (int i = 0; i < candidates.Count; i++)
-            {
-                string candidate = candidates[i];
-                MethodInfo? found;
-                try
-                {
-                    found = type.GetMethod(candidate, flags, null, SingleStringParamTypes, null);
-                }
-                catch (AmbiguousMatchException)
-                {
-                    try
-                    {
-                        found = type.GetMethod(candidate, flags | BindingFlags.DeclaredOnly, null, SingleStringParamTypes, null);
-                    }
-                    catch
-                    {
-                        found = null;
-                    }
-                }
-                catch
-                {
-                    found = null;
-                }
-
-                if (found is not null)
-                {
-                    if (i > 0 && LogOnce($"setter.resolve.{type.FullName}.{candidates[0]}"))
-                    {
-                        MelonLogger.Warning($"[HookPatch][resolve] {type.FullName}.{candidates[0]}(string) 대신 대체 세터 '{found.Name}(string)' 으로 연결합니다.");
-                    }
-
-                    return found;
-                }
-            }
-
-            return null;
-        }
-
-        private static bool TryInvokeLevelUnitSet(object levelUnit, string levelValue)
-        {
-            try
-            {
-                Type type = levelUnit.GetType();
-                (MethodInfo? setter, Action<object, string>? fastInvoke) = LevelUnitSetterCache.GetOrAdd(
-                    type,
-                    static t =>
-                    {
-                        MethodInfo? method = ResolveSingleStringSetterMethod(t, LevelUnitSetterCandidates);
-                        return (method, CompiledMemberHelper.BuildSingleStringMethod(method));
-                    });
-
-                if (setter is null && fastInvoke is null)
-                {
-                    return false;
-                }
-
-                InvokeSingleStringSetter(setter, fastInvoke, levelUnit, levelValue);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                // 곡 선택 커서 이동마다 불리는 경로라 같은 실패를 반복해 찍지 않는다.
-                if (LogOnce($"CustomLevel.LevelUnitSetFail.{levelUnit.GetType().FullName}"))
-                {
-                    MelonLogger.Warning($"[CustomLevel] LevelUnit.Set 호출 실패(이후 같은 실패는 로그 생략): {ex.Message}");
-                }
-                return false;
-            }
-        }
-
         // 플레이 화면(Play.Widgets.CurrentTrackViewer). 여기 levelText는 LevelItem이 아니라
         // TextProvider라서 DoTextSetter(string)로 직접 쓴다.
         private static void ApplyCustomLevelDisplayToPlayScene(object? viewer)
@@ -468,65 +366,6 @@ namespace STARGAZER_custom_chart
             {
                 MelonLogger.Warning($"[CustomLevel][Play] 난이도 표시 덮어쓰기 실패: {ex.GetType().Name}: {ex.Message}");
             }
-        }
-
-        private static bool TrySetTextProviderText(object textProvider, string value)
-        {
-            Type type = textProvider.GetType();
-            (MethodInfo? setter, Action<object, string>? fastSetter, PropertyInfo? textProp, Action<object, object?>? fastTextPropSetter) =
-                TextProviderSetterCache.GetOrAdd(
-                    type,
-                    static t =>
-                    {
-                        MethodInfo? resolvedSetter = ResolveSingleStringSetterMethod(t, TextProviderSetterCandidates);
-                        PropertyInfo? resolvedProp = ResolveWritableProperty(t, "Text") ?? ResolveWritableProperty(t, "text");
-                        return (
-                            resolvedSetter,
-                            CompiledMemberHelper.BuildSingleStringMethod(resolvedSetter),
-                            resolvedProp,
-                            CompiledMemberHelper.BuildObjectSetter(resolvedProp, null));
-                    });
-
-            // textChain까지 전파하는 게임 자체 세터를 우선 사용한다.
-            try
-            {
-                if (setter is not null || fastSetter is not null)
-                {
-                    InvokeSingleStringSetter(setter, fastSetter, textProvider, value);
-                    return true;
-                }
-            }
-            catch (Exception ex)
-            {
-                if (LogOnce($"CustomLevel.DoTextSetterFail.{type.FullName}"))
-                {
-                    MelonLogger.Warning($"[CustomLevel][Play] DoTextSetter 실패(이후 같은 실패는 로그 생략): {ex.Message}");
-                }
-            }
-
-            try
-            {
-                if (fastTextPropSetter is not null)
-                {
-                    fastTextPropSetter(textProvider, value);
-                    return true;
-                }
-
-                if (textProp is not null && textProp.CanWrite)
-                {
-                    textProp.SetValue(textProvider, value);
-                    return true;
-                }
-            }
-            catch (Exception ex)
-            {
-                if (LogOnce($"CustomLevel.TextPropFail.{type.FullName}"))
-                {
-                    MelonLogger.Warning($"[CustomLevel][Play] Text 프로퍼티 쓰기 실패(이후 같은 실패는 로그 생략): {ex.Message}");
-                }
-            }
-
-            return false;
         }
 
         // 결과 씬(PlayInfoViewer.ShowPlayInfo). 여기 levelText는 리스트가 아니라 LevelItem 하나이고,
@@ -581,37 +420,6 @@ namespace STARGAZER_custom_chart
             catch (Exception ex)
             {
                 MelonLogger.Warning($"[CustomLevel][Result] 난이도 표시 덮어쓰기 실패: {ex.GetType().Name}: {ex.Message}");
-            }
-        }
-
-        private static bool TryInvokeFetchLevelText(object levelItem, string levelValue)
-        {
-            try
-            {
-                Type type = levelItem.GetType();
-                (MethodInfo? setter, Action<object, string>? fastInvoke) = LevelItemSetterCache.GetOrAdd(
-                    type,
-                    static t =>
-                    {
-                        MethodInfo? method = ResolveSingleStringSetterMethod(t, LevelItemSetterCandidates);
-                        return (method, CompiledMemberHelper.BuildSingleStringMethod(method));
-                    });
-
-                if (setter is null && fastInvoke is null)
-                {
-                    return false;
-                }
-
-                InvokeSingleStringSetter(setter, fastInvoke, levelItem, levelValue);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                if (LogOnce($"CustomLevel.FetchLevelTextFail.{levelItem.GetType().FullName}"))
-                {
-                    MelonLogger.Warning($"[CustomLevel] FetchLevelText 호출 실패(이후 같은 실패는 로그 생략): {ex.Message}");
-                }
-                return false;
             }
         }
     }

@@ -75,6 +75,7 @@ namespace STARGAZER_custom_chart
         private static int _lastScanAssemblyCount = -1;
         private static bool _judgementEnumValidated;
         private static bool _judgementEnumMatches = true;
+        private static string? _judgementEnumHealthNote;
 
         public static void Initialize(HarmonyLib.Harmony harmony)
         {
@@ -95,7 +96,7 @@ namespace STARGAZER_custom_chart
 
             if (!ValidateJudgementEnumConstant())
             {
-                HookHealth.Report("올 퍼펙트 판정", _patched.Count, Targets.Length, "EJudgements.BLUE 값 변경됨");
+                HookHealth.Report("올 퍼펙트 판정", _patched.Count, Targets.Length, _judgementEnumHealthNote);
                 return;
             }
 
@@ -240,6 +241,7 @@ namespace STARGAZER_custom_chart
             _judgementEnumMatches = problem is null;
             if (problem is not null)
             {
+                _judgementEnumHealthNote = problem;
                 WarnOnce("enum.EJudgements", $"[JudgePatch] 올 퍼펙트 패치를 비활성화합니다: {problem}");
             }
 

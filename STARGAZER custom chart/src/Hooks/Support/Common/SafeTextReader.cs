@@ -261,50 +261,18 @@ namespace STARGAZER_custom_chart
 
                 while (read > 0)
                 {
-                    int firstNonAscii = IndexOfNonAscii(probe, read);
-                    if (firstNonAscii < 0)
+                    Encoding? detected = DetectEncodingFromNonAsciiChunk(stream, probe, ref read, probeCapacity);
+                    if (detected is not null)
                     {
-                        if (stream.Position >= stream.Length)
-                        {
-                            return Utf8NoBom;
-                        }
-
-                        read = ReadStreamChunk(stream, probe, 0, chunkTarget);
-                        continue;
+                        return detected;
                     }
 
-                    bool hasMoreBytes = stream.Position < stream.Length;
-                    // 첫 비-ASCII 문자가 8KB 경계 끝자락에 걸렸을 때 멀티바이트 완성 + 후속 문맥 확보를 위해 최대 64바이트를 더 읽는다.
-                    if (hasMoreBytes && read - firstNonAscii < 32 && probeCapacity > read)
+                    if (stream.Position >= stream.Length)
                     {
-                        int extra = ReadStreamChunk(stream, probe, read, probeCapacity - read);
-                        read += extra;
-                        hasMoreBytes = stream.Position < stream.Length;
-                    }
-
-                    int validateLen = hasMoreBytes ? TrimIncompleteUtf8Tail(probe, read) : read;
-                    if (validateLen <= firstNonAscii && hasMoreBytes && probeCapacity > read)
-                    {
-                        int extra = ReadStreamChunk(stream, probe, read, probeCapacity - read);
-                        read += extra;
-                        hasMoreBytes = stream.Position < stream.Length;
-                        validateLen = hasMoreBytes ? TrimIncompleteUtf8Tail(probe, read) : read;
-                    }
-
-                    if (validateLen <= firstNonAscii)
-                    {
-                        return DetectLegacyEncoding(probe, 0, read, hasMoreBytes, out _);
-                    }
-
-                    try
-                    {
-                        Utf8Strict.GetCharCount(probe, 0, validateLen);
                         return Utf8NoBom;
                     }
-                    catch (DecoderFallbackException)
-                    {
-                        return DetectLegacyEncoding(probe, 0, read, hasMoreBytes, out _);
-                    }
+
+                    read = ReadStreamChunk(stream, probe, 0, chunkTarget);
                 }
 
                 return Utf8NoBom;
@@ -312,6 +280,46 @@ namespace STARGAZER_custom_chart
             finally
             {
                 System.Buffers.ArrayPool<byte>.Shared.Return(probe);
+            }
+        }
+
+        private static Encoding? DetectEncodingFromNonAsciiChunk(FileStream stream, byte[] probe, ref int read, int probeCapacity)
+        {
+            int firstNonAscii = IndexOfNonAscii(probe, read);
+            if (firstNonAscii < 0)
+            {
+                return null;
+            }
+
+            bool hasMoreBytes = stream.Position < stream.Length;
+            // 첫 비-ASCII 문자가 8KB 경계 끝자락에 걸렸을 때 멀티바이트 완성 + 후속 문맥 확보를 위해 최대 64바이트를 더 읽는다.
+            if (hasMoreBytes && read - firstNonAscii < 32 && probeCapacity > read)
+            {
+                read += ReadStreamChunk(stream, probe, read, probeCapacity - read);
+                hasMoreBytes = stream.Position < stream.Length;
+            }
+
+            int validateLen = hasMoreBytes ? TrimIncompleteUtf8Tail(probe, read) : read;
+            if (validateLen <= firstNonAscii && hasMoreBytes && probeCapacity > read)
+            {
+                read += ReadStreamChunk(stream, probe, read, probeCapacity - read);
+                hasMoreBytes = stream.Position < stream.Length;
+                validateLen = hasMoreBytes ? TrimIncompleteUtf8Tail(probe, read) : read;
+            }
+
+            if (validateLen <= firstNonAscii)
+            {
+                return DetectLegacyEncoding(probe, 0, read, hasMoreBytes, out _);
+            }
+
+            try
+            {
+                Utf8Strict.GetCharCount(probe, 0, validateLen);
+                return Utf8NoBom;
+            }
+            catch (DecoderFallbackException)
+            {
+                return DetectLegacyEncoding(probe, 0, read, hasMoreBytes, out _);
             }
         }
 
@@ -355,7 +363,7 @@ namespace STARGAZER_custom_chart
             return -1;
         }
 
-        private static int ReadStreamChunk(FileStream stream, byte[] buffer, int offset, int maxCount)
+        internal static int ReadStreamChunk(FileStream stream, byte[] buffer, int offset, int maxCount)
         {
             int total = 0;
             while (total < maxCount)

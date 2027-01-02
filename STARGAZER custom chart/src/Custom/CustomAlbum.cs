@@ -249,14 +249,7 @@ namespace STARGAZER_custom_chart
 
             try
             {
-                Span<byte> head = stackalloc byte[AudioFormatLogic.SniffLength];
-                int read;
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                {
-                    read = stream.Read(head);
-                }
-
-                SniffedAudioFormat sniffed = AudioFormatLogic.Sniff(head.Slice(0, read));
+                SniffedAudioFormat sniffed = AudioFormatLogic.SniffFile(path);
                 string? reason = AudioFormatLogic.DescribeUnsupported(sniffed) ?? AudioFormatLogic.DescribeUncertain(sniffed);
                 if (reason is not null)
                 {

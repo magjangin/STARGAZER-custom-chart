@@ -339,5 +339,21 @@ namespace STARGAZER_custom_chart.Tests
 
             Assert.Throws<InvalidDataException>(() => SafeTextReader.ReadAllTextShared(bigPath));
         }
+
+        [Fact]
+        public void ReadStreamChunk_ReadsOffsetAndStopsAtEof()
+        {
+            string path = Path.Combine(_tempDir, "chunk.bin");
+            byte[] payload = { 1, 2, 3, 4, 5 };
+            File.WriteAllBytes(path, payload);
+
+            var buffer = new byte[10];
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                int read = SafeTextReader.ReadStreamChunk(stream, buffer, offset: 2, maxCount: 8);
+                Assert.Equal(5, read);
+                Assert.Equal(new byte[] { 0, 0, 1, 2, 3, 4, 5, 0, 0, 0 }, buffer);
+            }
+        }
     }
 }
