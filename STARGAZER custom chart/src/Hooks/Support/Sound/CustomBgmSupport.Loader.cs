@@ -106,14 +106,7 @@ namespace STARGAZER_custom_chart
             SniffedAudioFormat sniffed;
             try
             {
-                Span<byte> head = stackalloc byte[AudioFormatLogic.SniffLength];
-                int read;
-                using (var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                {
-                    read = stream.Read(head);
-                }
-
-                sniffed = AudioFormatLogic.Sniff(head.Slice(0, read));
+                sniffed = AudioFormatLogic.SniffFile(fullPath);
             }
             catch (Exception ex)
             {

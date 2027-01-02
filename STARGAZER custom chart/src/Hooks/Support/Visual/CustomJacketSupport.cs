@@ -316,16 +316,7 @@ namespace STARGAZER_custom_chart
 
             int length = (int)stream.Length;
             var bytes = new byte[length];
-            int offset = 0;
-            while (offset < length)
-            {
-                int read = stream.Read(bytes, offset, length - offset);
-                if (read <= 0)
-                {
-                    break;
-                }
-                offset += read;
-            }
+            int offset = SafeTextReader.ReadStreamChunk(stream, bytes, 0, length);
 
             if (offset != length)
             {

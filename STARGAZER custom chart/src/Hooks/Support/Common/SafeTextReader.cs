@@ -355,7 +355,7 @@ namespace STARGAZER_custom_chart
             return -1;
         }
 
-        private static int ReadStreamChunk(FileStream stream, byte[] buffer, int offset, int maxCount)
+        internal static int ReadStreamChunk(FileStream stream, byte[] buffer, int offset, int maxCount)
         {
             int total = 0;
             while (total < maxCount)
