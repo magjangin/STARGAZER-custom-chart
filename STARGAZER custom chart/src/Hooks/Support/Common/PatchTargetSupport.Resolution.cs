@@ -373,16 +373,16 @@ namespace STARGAZER_custom_chart
 
         private static MethodInfo? PickBestByNameAndSignature(MethodInfo[] methods, string methodName, PatchSpec spec, Type declaringType)
         {
-            var matched = new List<MethodInfo>();
+            List<MethodInfo>? matched = null;
             for (int i = 0; i < methods.Length; i++)
             {
                 if (string.Equals(methods[i].Name, methodName, StringComparison.Ordinal))
                 {
-                    matched.Add(methods[i]);
+                    (matched ??= new List<MethodInfo>(2)).Add(methods[i]);
                 }
             }
 
-            if (matched.Count == 0)
+            if (matched is null)
             {
                 return null;
             }

@@ -357,28 +357,30 @@ namespace STARGAZER_custom_chart
             IReadOnlyList<string> names,
             bool exact)
         {
-            for (int i = 0; i < names.Count; i++)
+            PropertyInfo? prop = FindMatchingMember(writableProperties, names, exact);
+            if (prop is not null)
             {
-                string candidate = names[i];
-                for (int j = 0; j < writableProperties.Count; j++)
-                {
-                    var entry = writableProperties[j];
-                    if ((exact || !entry.IsBacking) && NormalizedNameMatches(entry.Normalized, candidate, exact))
-                    {
-                        return new MemberSetter(entry.Member, null, null);
-                    }
-                }
+                return new MemberSetter(prop, null, null);
             }
 
+            FieldInfo? field = FindMatchingMember(writableFields, names, exact);
+            return field is not null ? new MemberSetter(null, field, null) : null;
+        }
+
+        private static TMember? FindMatchingMember<TMember>(
+            List<(TMember Member, string Normalized, bool IsBacking)> members,
+            IReadOnlyList<string> names,
+            bool exact) where TMember : MemberInfo
+        {
             for (int i = 0; i < names.Count; i++)
             {
                 string candidate = names[i];
-                for (int j = 0; j < writableFields.Count; j++)
+                for (int j = 0; j < members.Count; j++)
                 {
-                    var entry = writableFields[j];
+                    var entry = members[j];
                     if ((exact || !entry.IsBacking) && NormalizedNameMatches(entry.Normalized, candidate, exact))
                     {
-                        return new MemberSetter(null, entry.Member, null);
+                        return entry.Member;
                     }
                 }
             }

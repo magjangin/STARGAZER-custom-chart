@@ -366,10 +366,7 @@ namespace STARGAZER_custom_chart
                 return false;
             }
 
-            if (templateExprHolder is not null && TryGetMemberValue(targetProp, ExprHolderMemberCandidateNames) is null)
-            {
-                TrySetValueByNameCandidates(targetProp, ExpressionHolderNames, templateExprHolder);
-            }
+            ApplyTemplateExpressionHolder(targetProp, templateExprHolder, onlyIfUnset: true);
 
             if (linkedEnumVal is not null)
             {
@@ -381,6 +378,21 @@ namespace STARGAZER_custom_chart
             }
 
             return true;
+        }
+
+        private static void ApplyTemplateExpressionHolder(object targetProp, object? templateExprHolder, bool onlyIfUnset = false)
+        {
+            if (templateExprHolder is null)
+            {
+                return;
+            }
+
+            if (onlyIfUnset && TryGetMemberValue(targetProp, ExprHolderMemberCandidateNames) is not null)
+            {
+                return;
+            }
+
+            TrySetValueByNameCandidates(targetProp, ExpressionHolderNames, templateExprHolder);
         }
 
         private static object? TryAttachDefaultNoteProperty(
@@ -398,11 +410,7 @@ namespace STARGAZER_custom_chart
                 object? created = propMeta.DefaultCtor.Invoke(null);
                 if (created is not null)
                 {
-                    if (templateExprHolder is not null)
-                    {
-                        TrySetValueByNameCandidates(created, ExpressionHolderNames, templateExprHolder);
-                    }
-
+                    ApplyTemplateExpressionHolder(created, templateExprHolder);
                     TrySetValueByNameCandidates(newNote, NotePropertyNames, created);
                 }
 
@@ -429,11 +437,7 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
-            if (templateExprHolder is not null)
-            {
-                TrySetValueByNameCandidates(created, ExpressionHolderNames, templateExprHolder);
-            }
-
+            ApplyTemplateExpressionHolder(created, templateExprHolder);
             SetLinkedStateByName(created, linkedState);
             TrySetValueByNameCandidates(newNote, NotePropertyNames, created);
         }

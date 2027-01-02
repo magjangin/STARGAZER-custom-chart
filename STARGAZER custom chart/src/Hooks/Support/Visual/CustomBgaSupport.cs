@@ -306,8 +306,9 @@ namespace STARGAZER_custom_chart
                     videoPlayer.Stop();
                     videoPlayer.targetTexture = null;
                 }
-                catch
+                catch (Exception ex)
                 {
+                    LogRepeatedHookFailure("[CustomBga] VideoPlayer 정리 실패", ex);
                 }
             }
 
@@ -323,8 +324,9 @@ namespace STARGAZER_custom_chart
                 {
                     rt.Release();
                 }
-                catch
+                catch (Exception ex)
                 {
+                    LogRepeatedHookFailure("[CustomBga] RenderTexture 해제 실패", ex);
                 }
                 SafeDestroyUnityObject(rt);
             }

@@ -77,13 +77,7 @@ namespace STARGAZER_custom_chart
 
             if (CustomBgmDownloadHandlerCache.Remove(fullPath, out DownloadHandlerAudioClip? handler))
             {
-                try
-                {
-                    handler.Dispose();
-                }
-                catch
-                {
-                }
+                DisposeQuietly(handler.Dispose);
             }
         }
 

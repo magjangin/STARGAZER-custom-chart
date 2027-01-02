@@ -218,36 +218,33 @@ namespace STARGAZER_custom_chart
             stream.Seek(-tailCount, SeekOrigin.End);
             Span<byte> tail = stackalloc byte[4];
             int read = stream.Read(tail.Slice(0, tailCount));
-            if (read < tailCount)
-            {
-                return false;
-            }
+            return read >= tailCount && BufferEndsWithNewLine(tail.Slice(0, tailCount), encoding.CodePage);
+        }
 
-            if (encoding.CodePage == 12000)
+        // 순수 로직(xUnit 대상): 파일 끝 바이트가 인코딩별 개행(\n / \r)인지 판별한다.
+        internal static bool BufferEndsWithNewLine(ReadOnlySpan<byte> tail, int codePage)
+        {
+            switch (codePage)
             {
-                uint codePoint = (uint)(tail[0] | (tail[1] << 8) | (tail[2] << 16) | (tail[3] << 24));
-                return codePoint == '\n' || codePoint == '\r';
+                case 12000:
+                    if (tail.Length < 4) return false;
+                    uint le32 = (uint)(tail[0] | (tail[1] << 8) | (tail[2] << 16) | (tail[3] << 24));
+                    return le32 == '\n' || le32 == '\r';
+                case 12001:
+                    if (tail.Length < 4) return false;
+                    uint be32 = (uint)((tail[0] << 24) | (tail[1] << 16) | (tail[2] << 8) | tail[3]);
+                    return be32 == '\n' || be32 == '\r';
+                case 1200:
+                    if (tail.Length < 2) return false;
+                    char le16 = (char)(tail[0] | (tail[1] << 8));
+                    return le16 == '\n' || le16 == '\r';
+                case 1201:
+                    if (tail.Length < 2) return false;
+                    char be16 = (char)((tail[0] << 8) | tail[1]);
+                    return be16 == '\n' || be16 == '\r';
+                default:
+                    return tail.Length >= 1 && (tail[0] == (byte)'\n' || tail[0] == (byte)'\r');
             }
-
-            if (encoding.CodePage == 12001)
-            {
-                uint codePoint = (uint)((tail[0] << 24) | (tail[1] << 16) | (tail[2] << 8) | tail[3]);
-                return codePoint == '\n' || codePoint == '\r';
-            }
-
-            if (encoding.CodePage == 1200)
-            {
-                char ch = (char)(tail[0] | (tail[1] << 8));
-                return ch == '\n' || ch == '\r';
-            }
-
-            if (encoding.CodePage == 1201)
-            {
-                char ch = (char)((tail[0] << 8) | tail[1]);
-                return ch == '\n' || ch == '\r';
-            }
-
-            return tail[0] == (byte)'\n' || tail[0] == (byte)'\r';
         }
 
         private static readonly char[] ConfigSeparators = { '=', ':', '＝', '：' };

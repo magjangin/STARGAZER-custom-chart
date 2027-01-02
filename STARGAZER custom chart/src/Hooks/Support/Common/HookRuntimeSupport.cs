@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace STARGAZER_custom_chart
 {
@@ -122,6 +123,37 @@ namespace STARGAZER_custom_chart
             catch
             {
             }
+        }
+
+        internal static string FormatKeyValuePairs<TValue>(
+            IReadOnlyDictionary<string, TValue> entries,
+            string kvSeparator,
+            string entrySeparator,
+            string prefix = "",
+            string emptyText = "",
+            Func<TValue, string>? valueFormatter = null)
+        {
+            if (entries.Count == 0)
+            {
+                return emptyText;
+            }
+
+            var sb = new StringBuilder(prefix);
+            bool first = true;
+            foreach (KeyValuePair<string, TValue> kvp in entries)
+            {
+                if (!first)
+                {
+                    sb.Append(entrySeparator);
+                }
+
+                first = false;
+                sb.Append(kvp.Key);
+                sb.Append(kvSeparator);
+                sb.Append(valueFormatter is null ? kvp.Value : valueFormatter(kvp.Value));
+            }
+
+            return sb.ToString();
         }
 
         private static List<string> CollectAlbumPreloadPaths(int maxEntries, Func<CustomAlbum, string?> selectPath)

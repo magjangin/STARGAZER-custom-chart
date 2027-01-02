@@ -216,24 +216,37 @@ namespace STARGAZER_custom_chart
                 return null;
             }
 
+            private static bool TryGetInstanceMethodParams(MethodInfo? method, int expectedCount, [NotNullWhen(true)] out ParameterInfo[]? parameters)
+            {
+                parameters = null;
+                if (method is null || method.IsStatic || method.DeclaringType is null)
+                {
+                    return false;
+                }
+
+                ParameterInfo[]? resolved = PatchResolutionLogic.SafeGetParameters(method);
+                if (resolved is null || resolved.Length != expectedCount)
+                {
+                    return false;
+                }
+
+                parameters = resolved;
+                return true;
+            }
+
             public static Func<object, int, object?>? BuildIntIndexerGetter(MethodInfo? getItemMethod)
             {
                 try
                 {
-                    if (getItemMethod is null || getItemMethod.IsStatic || getItemMethod.DeclaringType is null)
-                    {
-                        return null;
-                    }
-
-                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(getItemMethod);
-                    if (parameters is not { Length: 1 } || parameters[0].ParameterType != typeof(int))
+                    if (!TryGetInstanceMethodParams(getItemMethod, 1, out ParameterInfo[]? parameters)
+                        || parameters[0].ParameterType != typeof(int))
                     {
                         return null;
                     }
 
                     ParameterExpression col = Expression.Parameter(typeof(object), "col");
                     ParameterExpression idx = Expression.Parameter(typeof(int), "idx");
-                    MethodCallExpression call = Expression.Call(Expression.Convert(col, getItemMethod.DeclaringType), getItemMethod, idx);
+                    MethodCallExpression call = Expression.Call(Expression.Convert(col, getItemMethod!.DeclaringType!), getItemMethod, idx);
                     return Expression.Lambda<Func<object, int, object?>>(Expression.Convert(call, typeof(object)), col, idx).Compile();
                 }
                 catch
@@ -246,13 +259,7 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (addMethod is null || addMethod.IsStatic || addMethod.DeclaringType is null)
-                    {
-                        return null;
-                    }
-
-                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(addMethod);
-                    if (parameters is not { Length: 1 })
+                    if (!TryGetInstanceMethodParams(addMethod, 1, out ParameterInfo[]? parameters))
                     {
                         return null;
                     }
@@ -260,7 +267,7 @@ namespace STARGAZER_custom_chart
                     ParameterExpression col = Expression.Parameter(typeof(object), "col");
                     ParameterExpression item = Expression.Parameter(typeof(object), "item");
                     MethodCallExpression call = Expression.Call(
-                        Expression.Convert(col, addMethod.DeclaringType),
+                        Expression.Convert(col, addMethod!.DeclaringType!),
                         addMethod,
                         Expression.Convert(item, parameters[0].ParameterType));
                     return Expression.Lambda<Action<object, object?>>(Expression.Block(typeof(void), call), col, item).Compile();
@@ -275,19 +282,13 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (clearMethod is null || clearMethod.IsStatic || clearMethod.DeclaringType is null)
-                    {
-                        return null;
-                    }
-
-                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(clearMethod);
-                    if (parameters is not { Length: 0 })
+                    if (!TryGetInstanceMethodParams(clearMethod, 0, out _))
                     {
                         return null;
                     }
 
                     ParameterExpression col = Expression.Parameter(typeof(object), "col");
-                    MethodCallExpression call = Expression.Call(Expression.Convert(col, clearMethod.DeclaringType), clearMethod);
+                    MethodCallExpression call = Expression.Call(Expression.Convert(col, clearMethod!.DeclaringType!), clearMethod);
                     return Expression.Lambda<Action<object>>(Expression.Block(typeof(void), call), col).Compile();
                 }
                 catch
@@ -300,20 +301,15 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (method is null || method.IsStatic || method.DeclaringType is null)
-                    {
-                        return null;
-                    }
-
-                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(method);
-                    if (parameters is not { Length: 1 } || parameters[0].ParameterType != typeof(string))
+                    if (!TryGetInstanceMethodParams(method, 1, out ParameterInfo[]? parameters)
+                        || parameters[0].ParameterType != typeof(string))
                     {
                         return null;
                     }
 
                     ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                     ParameterExpression val = Expression.Parameter(typeof(string), "val");
-                    MethodCallExpression call = Expression.Call(Expression.Convert(inst, method.DeclaringType), method, val);
+                    MethodCallExpression call = Expression.Call(Expression.Convert(inst, method!.DeclaringType!), method, val);
                     return Expression.Lambda<Action<object, string>>(Expression.Block(typeof(void), call), inst, val).Compile();
                 }
                 catch
@@ -326,13 +322,7 @@ namespace STARGAZER_custom_chart
             {
                 try
                 {
-                    if (method is null || method.IsStatic || method.DeclaringType is null)
-                    {
-                        return null;
-                    }
-
-                    ParameterInfo[]? parameters = PatchResolutionLogic.SafeGetParameters(method);
-                    if (parameters is not { Length: 1 })
+                    if (!TryGetInstanceMethodParams(method, 1, out ParameterInfo[]? parameters))
                     {
                         return null;
                     }
@@ -346,7 +336,7 @@ namespace STARGAZER_custom_chart
                     ParameterExpression inst = Expression.Parameter(typeof(object), "inst");
                     ParameterExpression arg = Expression.Parameter(typeof(object), "arg");
                     MethodCallExpression call = Expression.Call(
-                        Expression.Convert(inst, method.DeclaringType),
+                        Expression.Convert(inst, method!.DeclaringType!),
                         method,
                         Expression.Convert(arg, paramType));
                     return Expression.Lambda<Action<object, object?>>(Expression.Block(typeof(void), call), inst, arg).Compile();

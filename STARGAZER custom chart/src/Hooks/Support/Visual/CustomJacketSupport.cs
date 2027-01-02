@@ -90,13 +90,7 @@ namespace STARGAZER_custom_chart
 
         private static void RecordRecentServedJacket(string fullPath)
         {
-            for (int i = RecentServedJacketPaths.Count - 1; i >= 0; i--)
-            {
-                if (string.Equals(RecentServedJacketPaths[i], fullPath, StringComparison.OrdinalIgnoreCase))
-                {
-                    RecentServedJacketPaths.RemoveAt(i);
-                }
-            }
+            RemoveRecentServedJacket(fullPath);
 
             RecentServedJacketPaths.Add(fullPath);
             if (RecentServedJacketPaths.Count > RecentServedJacketKeepCount)
@@ -130,8 +124,9 @@ namespace STARGAZER_custom_chart
                 {
                     texFromSprite = cached.Sprite.texture;
                 }
-                catch
+                catch (Exception ex)
                 {
+                    LogRepeatedHookFailure("[CustomJacket] 자켓 텍스처 참조 조회 실패", ex);
                 }
                 SafeDestroyUnityObject(cached.Sprite);
             }
@@ -285,32 +280,34 @@ namespace STARGAZER_custom_chart
             return false;
         }
 
-        private static byte[]? TryReadJacketBytes(string fullPath, DateTime lastWriteUtc, long fileLength)
+        private static bool ValidateJacketLength(long fileLength, string fullPath, DateTime lastWriteUtc)
         {
             if (fileLength <= 0)
             {
                 CustomJacketFailedCache[fullPath] = lastWriteUtc;
-                return null;
+                return false;
             }
 
             if (fileLength > MaxJacketFileBytes)
             {
                 CustomJacketFailedCache[fullPath] = lastWriteUtc;
                 MelonLogger.Warning($"[CustomJacket] 자켓 이미지가 너무 큽니다({fileLength} bytes > {MaxJacketFileBytes}): {fullPath}");
+                return false;
+            }
+
+            return true;
+        }
+
+        private static byte[]? TryReadJacketBytes(string fullPath, DateTime lastWriteUtc, long fileLength)
+        {
+            if (!ValidateJacketLength(fileLength, fullPath, lastWriteUtc))
+            {
                 return null;
             }
 
             using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            if (stream.Length <= 0)
+            if (!ValidateJacketLength(stream.Length, fullPath, lastWriteUtc))
             {
-                CustomJacketFailedCache[fullPath] = lastWriteUtc;
-                return null;
-            }
-
-            if (stream.Length > MaxJacketFileBytes)
-            {
-                CustomJacketFailedCache[fullPath] = lastWriteUtc;
-                MelonLogger.Warning($"[CustomJacket] 자켓 이미지가 너무 큽니다({stream.Length} bytes > {MaxJacketFileBytes}): {fullPath}");
                 return null;
             }
 

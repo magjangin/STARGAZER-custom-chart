@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Reflection;
 using MelonLoader;
 
@@ -141,46 +140,59 @@ namespace STARGAZER_custom_chart
         // 이름으로 못 찾으면 형식이 Dictionary<string,string>인 멤버가 하나뿐일 때만 쓴다(프로퍼티 먼저, 없으면 필드).
         private static MemberSetter ResolveArtistInfosSetter(Type type)
         {
-            var properties = new List<PropertyInfo>();
-            foreach (PropertyInfo prop in PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags))
+            (PropertyInfo? prop, int propCount) = FindUniqueCandidate(
+                PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags),
+                static p => p.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(p) is { Length: 0 } && IsArtistInfosMember(p.Name, p.PropertyType));
+            if (propCount == 1)
             {
-                if (prop.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(prop) is { Length: 0 } && IsArtistInfosMember(prop.Name, prop.PropertyType))
-                {
-                    properties.Add(prop);
-                }
+                return new MemberSetter(prop, null, null);
             }
 
-            if (properties.Count == 1)
+            if (propCount > 1)
             {
-                return new MemberSetter(properties[0], null, null);
-            }
-
-            if (properties.Count > 1)
-            {
-                WarnAmbiguousArtistInfos(type, "프로퍼티", "Prop", properties.Count);
+                WarnAmbiguousArtistInfos(type, "프로퍼티", "Prop", propCount);
                 return MemberSetter.Empty;
             }
 
-            var fields = new List<FieldInfo>();
-            foreach (FieldInfo field in PatchResolutionLogic.SafeGetFields(type, InstanceMemberFlags))
+            (FieldInfo? field, int fieldCount) = FindUniqueCandidate(
+                PatchResolutionLogic.SafeGetFields(type, InstanceMemberFlags),
+                static f => !f.IsInitOnly && !f.IsLiteral && IsArtistInfosMember(f.Name, f.FieldType));
+            if (fieldCount == 1)
             {
-                if (!field.IsInitOnly && !field.IsLiteral && IsArtistInfosMember(field.Name, field.FieldType))
-                {
-                    fields.Add(field);
-                }
+                return new MemberSetter(null, field, null);
             }
 
-            if (fields.Count == 1)
+            if (fieldCount > 1)
             {
-                return new MemberSetter(null, fields[0], null);
-            }
-
-            if (fields.Count > 1)
-            {
-                WarnAmbiguousArtistInfos(type, "필드", "Field", fields.Count);
+                WarnAmbiguousArtistInfos(type, "필드", "Field", fieldCount);
             }
 
             return MemberSetter.Empty;
+        }
+
+        private static (T? Single, int Count) FindUniqueCandidate<T>(T[] items, Func<T, bool> predicate) where T : class
+        {
+            T? single = null;
+            int count = 0;
+            for (int i = 0; i < items.Length; i++)
+            {
+                if (!predicate(items[i]))
+                {
+                    continue;
+                }
+
+                count++;
+                if (count == 1)
+                {
+                    single = items[i];
+                }
+                else
+                {
+                    single = null;
+                }
+            }
+
+            return (single, count);
         }
 
         private static bool IsArtistInfosMember(string name, Type memberType) =>
