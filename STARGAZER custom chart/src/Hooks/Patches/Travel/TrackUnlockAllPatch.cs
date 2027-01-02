@@ -150,35 +150,22 @@ namespace STARGAZER_custom_chart
             string key = $"{targetTypeLabel}.get_{propName}";
             if (_patched.Contains(key)) return;
 
-            if (targetType is null)
-            {
-                if (_warned.Add($"type.{targetTypeLabel}"))
-                {
-                    MelonLogger.Warning($"[UnlockAllPatch] {targetTypeLabel} 타입을 찾을 수 없습니다.");
-                }
-                return;
-            }
+            if (!WarnIfTargetTypePresent(targetType, targetTypeLabel)) return;
 
             if (expectedReturnType is null)
             {
-                if (_warned.Add($"ret.{key}"))
-                {
-                    MelonLogger.Warning($"[UnlockAllPatch] {key} 기대 반환 타입을 찾을 수 없습니다.");
-                }
+                WarnOnce($"ret.{key}", $"[UnlockAllPatch] {key} 기대 반환 타입을 찾을 수 없습니다.");
                 return;
             }
 
             try
             {
-                MethodInfo? getter = ResolveGetter(targetType, expectedReturnType, key, propName, alternatePropNames);
+                MethodInfo? getter = ResolveGetter(targetType!, expectedReturnType, key, propName, alternatePropNames);
                 ApplyPrefixPatch(harmony, getter, key, prefixMethodName);
             }
             catch (Exception ex)
             {
-                if (_warned.Add($"ex.{key}"))
-                {
-                    MelonLogger.Warning($"[UnlockAllPatch] {key} 패치 중 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
-                }
+                WarnOnce($"ex.{key}", $"[UnlockAllPatch] {key} 패치 중 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
             }
         }
 
@@ -225,13 +212,8 @@ namespace STARGAZER_custom_chart
             foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(targetType, flags))
             {
                 if (candidate.DeclaringType == targetType
-                    && !candidate.IsAbstract
-                    && !candidate.IsGenericMethod
-                    && !candidate.IsGenericMethodDefinition
-                    && !candidate.ContainsGenericParameters
                     && candidate.Name.StartsWith("get_", StringComparison.Ordinal)
-                    && PatchResolutionLogic.SafeGetParameterCount(candidate) == 0
-                    && candidate.ReturnType == expectedReturnType)
+                    && IsParameterlessConcreteGetter(candidate, expectedReturnType))
                 {
                     if (single is not null)
                     {
@@ -245,15 +227,30 @@ namespace STARGAZER_custom_chart
             return single;
         }
 
+        private static bool IsParameterlessConcreteGetter(MethodInfo candidate, Type expectedReturnType)
+        {
+            try
+            {
+                return !candidate.IsAbstract
+                    && !candidate.IsGenericMethod
+                    && !candidate.IsGenericMethodDefinition
+                    && !candidate.ContainsGenericParameters
+                    && PatchResolutionLogic.SafeGetParameterCount(candidate) == 0
+                    && candidate.ReturnType == expectedReturnType;
+            }
+            catch
+            {
+                // 업데이트로 반환 형식이 깨진 인터롭 메서드 하나가 다른 정상 후보 탐색을 중단하지 않도록 건너뛴다.
+                return false;
+            }
+        }
+
         private static MethodInfo? FindGetterByName(Type targetType, string propName, Type expectedReturnType, BindingFlags flags)
         {
             try
             {
                 MethodInfo? found = AccessTools.PropertyGetter(targetType, propName);
-                if (found != null
-                    && !found.IsAbstract
-                    && PatchResolutionLogic.SafeGetParameterCount(found) == 0
-                    && found.ReturnType == expectedReturnType)
+                if (found != null && IsParameterlessConcreteGetter(found, expectedReturnType))
                 {
                     return found;
                 }
@@ -265,19 +262,33 @@ namespace STARGAZER_custom_chart
             string getterName = $"get_{propName}";
             foreach (MethodInfo candidate in PatchResolutionLogic.SafeGetMethods(targetType, flags))
             {
-                if (!candidate.IsAbstract
-                    && !candidate.IsGenericMethod
-                    && !candidate.IsGenericMethodDefinition
-                    && !candidate.ContainsGenericParameters
-                    && string.Equals(candidate.Name, getterName, StringComparison.Ordinal)
-                    && PatchResolutionLogic.SafeGetParameterCount(candidate) == 0
-                    && candidate.ReturnType == expectedReturnType)
+                if (string.Equals(candidate.Name, getterName, StringComparison.Ordinal)
+                    && IsParameterlessConcreteGetter(candidate, expectedReturnType))
                 {
                     return candidate;
                 }
             }
 
             return null;
+        }
+
+        private static bool WarnIfTargetTypePresent(Type? targetType, string targetTypeLabel)
+        {
+            if (targetType is not null)
+            {
+                return true;
+            }
+
+            WarnOnce($"type.{targetTypeLabel}", $"[UnlockAllPatch] {targetTypeLabel} 타입을 찾을 수 없습니다.");
+            return false;
+        }
+
+        private static void WarnOnce(string key, string message)
+        {
+            if (_warned.Add(key))
+            {
+                MelonLogger.Warning(message);
+            }
         }
 
         private static void PatchMethod(
@@ -294,36 +305,26 @@ namespace STARGAZER_custom_chart
             string key = $"{targetTypeLabel}.{methodName}";
             if (_patched.Contains(key)) return;
 
-            if (targetType is null)
-            {
-                if (_warned.Add($"type.{targetTypeLabel}"))
-                {
-                    MelonLogger.Warning($"[UnlockAllPatch] {targetTypeLabel} 타입을 찾을 수 없습니다.");
-                }
-                return;
-            }
+            if (!WarnIfTargetTypePresent(targetType, targetTypeLabel)) return;
 
             try
             {
                 var (method, fallbackReason, wasAmbiguous, candidateCount) = PatchResolutionLogic.ResolveUnlockMethodCandidate(
-                    targetType,
+                    targetType!,
                     methodName,
                     expectedReturnType,
                     preferredParamCount,
                     expectedFirstParamShortName,
                     alternateMethodNames);
 
-                if (fallbackReason is not null && method is not null && _warned.Add($"resolve.method.{key}.{method.Name}"))
+                if (fallbackReason is not null && method is not null)
                 {
-                    MelonLogger.Warning($"[UnlockAllPatch][resolve] {key} 대신 {fallbackReason} 후보 '{method.Name}' 로 연결합니다.");
+                    WarnOnce($"resolve.method.{key}.{method.Name}", $"[UnlockAllPatch][resolve] {key} 대신 {fallbackReason} 후보 '{method.Name}' 로 연결합니다.");
                 }
 
                 if (wasAmbiguous)
                 {
-                    if (_warned.Add(key + "#ambiguous"))
-                    {
-                        MelonLogger.Warning($"[UnlockAllPatch] {key} 후보 {candidateCount}개가 모호해 엉뚱한 오버로드를 건드리지 않도록 건너뜁니다.");
-                    }
+                    WarnOnce(key + "#ambiguous", $"[UnlockAllPatch] {key} 후보 {candidateCount}개가 모호해 엉뚱한 오버로드를 건드리지 않도록 건너뜁니다.");
                     return;
                 }
 
@@ -331,10 +332,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                if (_warned.Add($"ex.{key}"))
-                {
-                    MelonLogger.Warning($"[UnlockAllPatch] {key} 패치 중 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
-                }
+                WarnOnce($"ex.{key}", $"[UnlockAllPatch] {key} 패치 중 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
             }
         }
 
