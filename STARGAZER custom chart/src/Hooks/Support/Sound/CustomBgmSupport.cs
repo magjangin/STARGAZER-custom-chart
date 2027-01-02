@@ -29,7 +29,7 @@ namespace STARGAZER_custom_chart
                 }
                 catch (Exception ex)
                 {
-                    MelonLogger.Warning($"[BgmDebug] 음원 확인 실패({album.Name}): {ex.GetType().Name}: {ex.Message}");
+                    MelonLogger.Warning($"[BgmDebug] 음원 확인 실패({album.Name}): {FormatExceptionMessage(ex)}");
                 }
             }
         }
@@ -89,31 +89,7 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
-            var pinned = new List<string>(7) { keepPath };
-            if (_lastServedBgmPath is not null)
-            {
-                pinned.Add(_lastServedBgmPath);
-            }
-            if (_lastServedPreviewPath is not null)
-            {
-                pinned.Add(_lastServedPreviewPath);
-            }
-            if (CurrentPlayAlbum?.MusicPath is { } m)
-            {
-                pinned.Add(ToServePath(m));
-            }
-            if (CurrentPlayAlbum?.PreviewPath is { } p)
-            {
-                pinned.Add(ToServePath(p));
-            }
-            if (LevelSelectorAlbum?.MusicPath is { } sm)
-            {
-                pinned.Add(ToServePath(sm));
-            }
-            if (LevelSelectorAlbum?.PreviewPath is { } sp)
-            {
-                pinned.Add(ToServePath(sp));
-            }
+            List<string> pinned = CollectPinnedBgmPaths(keepPath);
 
             while (CustomBgmClipCache.Count >= maxEntries)
             {
@@ -129,6 +105,22 @@ namespace STARGAZER_custom_chart
 
                 EvictBgmCacheEntry(oldestKey);
             }
+        }
+
+        private static List<string> CollectPinnedBgmPaths(string keepPath)
+        {
+            var pinned = new List<string>(7) { keepPath };
+            if (_lastServedBgmPath is not null) pinned.Add(_lastServedBgmPath);
+            if (_lastServedPreviewPath is not null) pinned.Add(_lastServedPreviewPath);
+            AddPinnedAlbumAudioPaths(pinned, CurrentPlayAlbum);
+            AddPinnedAlbumAudioPaths(pinned, LevelSelectorAlbum);
+            return pinned;
+        }
+
+        private static void AddPinnedAlbumAudioPaths(List<string> pinned, CustomAlbum? album)
+        {
+            if (album?.MusicPath is { } musicPath) pinned.Add(ToServePath(musicPath));
+            if (album?.PreviewPath is { } previewPath) pinned.Add(ToServePath(previewPath));
         }
 
         private const int MaxConcurrentBgmPreloads = 2;
@@ -152,7 +144,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[CustomBgm] 프리로드 큐 코루틴 시작 실패: {ex.GetType().Name}: {ex.Message}");
+                MelonLogger.Warning($"[CustomBgm] 프리로드 큐 코루틴 시작 실패: {FormatExceptionMessage(ex)}");
             }
         }
 

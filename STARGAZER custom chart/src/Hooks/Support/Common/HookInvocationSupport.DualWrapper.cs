@@ -126,48 +126,16 @@ namespace STARGAZER_custom_chart
         private static PropertyInfo? FindSinglePatternActionProperty(Type loaderType, BindingFlags flags)
         {
             PropertyInfo[] props = PatchResolutionLogic.SafeGetProperties(loaderType, flags);
-            PropertyInfo? single = null;
-            for (int i = 0; i < props.Length; i++)
-            {
-                PropertyInfo p = props[i];
-                if (!p.CanRead || !p.CanWrite || PatchResolutionLogic.SafeGetIndexParameters(p) is not { Length: 0 }
-                    || IsCompilerBackingMember(p.Name) || !IsPatternActionType(p.PropertyType))
-                {
-                    continue;
-                }
-
-                if (single is not null)
-                {
-                    return null;
-                }
-
-                single = p;
-            }
-
-            return single;
+            return FindUniqueCandidate(props, static p =>
+                p.CanRead && p.CanWrite && PatchResolutionLogic.SafeGetIndexParameters(p) is { Length: 0 }
+                && !IsCompilerBackingMember(p.Name) && IsPatternActionType(p.PropertyType)).Single;
         }
 
         private static FieldInfo? FindSinglePatternActionField(Type loaderType, BindingFlags flags)
         {
             FieldInfo[] fields = PatchResolutionLogic.SafeGetFields(loaderType, flags);
-            FieldInfo? single = null;
-            for (int i = 0; i < fields.Length; i++)
-            {
-                FieldInfo f = fields[i];
-                if (f.IsInitOnly || f.IsLiteral || IsCompilerBackingMember(f.Name) || !IsPatternActionType(f.FieldType))
-                {
-                    continue;
-                }
-
-                if (single is not null)
-                {
-                    return null;
-                }
-
-                single = f;
-            }
-
-            return single;
+            return FindUniqueCandidate(fields, static f =>
+                !f.IsInitOnly && !f.IsLiteral && !IsCompilerBackingMember(f.Name) && IsPatternActionType(f.FieldType)).Single;
         }
 
         public const string BmsInjectPathFeature = "BMS 채보 주입 경로";

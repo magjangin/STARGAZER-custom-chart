@@ -127,14 +127,7 @@ namespace STARGAZER_custom_chart
                 return AudioType.UNKNOWN;
             }
 
-            AudioType? byContent = sniffed switch
-            {
-                SniffedAudioFormat.OggVorbis => AudioType.OGGVORBIS,
-                SniffedAudioFormat.Mpeg => AudioType.MPEG,
-                SniffedAudioFormat.Wav => AudioType.WAV,
-                SniffedAudioFormat.Aiff => AudioType.AIFF,
-                _ => null,
-            };
+            AudioType? byContent = MapSniffedAudioType(sniffed);
 
             if (byContent is null)
             {
@@ -154,6 +147,15 @@ namespace STARGAZER_custom_chart
 
             return byContent.Value;
         }
+
+        private static AudioType? MapSniffedAudioType(SniffedAudioFormat sniffed) => sniffed switch
+        {
+            SniffedAudioFormat.OggVorbis => AudioType.OGGVORBIS,
+            SniffedAudioFormat.Mpeg => AudioType.MPEG,
+            SniffedAudioFormat.Wav => AudioType.WAV,
+            SniffedAudioFormat.Aiff => AudioType.AIFF,
+            _ => null,
+        };
 
         private static IEnumerator LoadCustomAudioClipCoroutine(string filePath, DateTime lastWriteUtc, AudioType audioType)
         {
@@ -235,29 +237,34 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                request.Clip = clip;
-                clip.name = "CustomBGM_" + Path.GetFileNameWithoutExtension(filePath);
-                clip.hideFlags |= HideFlags.DontUnloadUnusedAsset;
-                EvictBgmCacheEntry(filePath);
-                EnforceBgmCacheLimit(filePath);
-                CustomBgmFailedCache.Remove(filePath);
-                CustomBgmClipCache[filePath] = new BgmCacheEntry(clip, lastWriteUtc, ++_bgmAccessSeq);
-                request.ClipCached = true;
-                if (request.Handler != null)
-                {
-                    CustomBgmDownloadHandlerCache[filePath] = request.Handler;
-                    request.HandlerCached = true;
-                }
-
-                if (CustomConfig.RuntimeProbeLogging)
-                {
-                    MelonLogger.Msg($"[CustomBgm] Cached custom BGM: {filePath} clip={DescribeAudioClip(clip)}");
-                }
+                CacheDecodedAudioClip(request, filePath, lastWriteUtc, clip);
             }
             catch (Exception ex)
             {
                 MarkBgmFailedUnlessIo(filePath, lastWriteUtc, ex);
                 MelonLogger.Error($"[CustomBgm] 커스텀 BGM 디코딩 처리 실패: {filePath}: {FormatExceptionMessage(ex)}");
+            }
+        }
+
+        private static void CacheDecodedAudioClip(BgmRequest request, string filePath, DateTime lastWriteUtc, AudioClip clip)
+        {
+            request.Clip = clip;
+            clip.name = "CustomBGM_" + Path.GetFileNameWithoutExtension(filePath);
+            clip.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+            EvictBgmCacheEntry(filePath);
+            EnforceBgmCacheLimit(filePath);
+            CustomBgmFailedCache.Remove(filePath);
+            CustomBgmClipCache[filePath] = new BgmCacheEntry(clip, lastWriteUtc, ++_bgmAccessSeq);
+            request.ClipCached = true;
+            if (request.Handler != null)
+            {
+                CustomBgmDownloadHandlerCache[filePath] = request.Handler;
+                request.HandlerCached = true;
+            }
+
+            if (CustomConfig.RuntimeProbeLogging)
+            {
+                MelonLogger.Msg($"[CustomBgm] Cached custom BGM: {filePath} clip={DescribeAudioClip(clip)}");
             }
         }
 

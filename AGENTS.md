@@ -2,7 +2,7 @@
 
 식스타 게이트: 스타게이저(`Sixtar Gate: STARGAZER`)용 MelonLoader(`v0.7.5`, `net6.0`, Unity `2022.3.50f1` x64 IL2CPP) 커스텀 BMS 채보·음원·자켓 주입 및 영구 보존 모드입니다.
 - **Steam App ID**: `3446490` / **Steam Build ID**: `21205351` (Depot `3446491`, Manifest `9032179953170623906`, 게임 `1.0.7.001`)
-- **검증 상태**: xUnit(`net8.0`, 460개) + `bodycheck`(`net8.0` 도구가 모드 본체 69개 파일을 `net6.0` 참조로 컴파일 검사) + 실기 스모크/플레이 검증 완료(`v1.9.1` 기준, 이번 `v1.9.2` 리팩토링은 오프라인 검증 — 상세: [CHANGELOG.md](CHANGELOG.md))
+- **검증 상태**: xUnit(`net8.0`, 494개) + `bodycheck`(`net8.0` 도구가 모드 본체 72개 파일을 `net6.0` 참조로 컴파일 검사) + 실기 스모크/플레이 검증 완료(`v1.9.1` 기준, `v1.9.2`·이번 `v1.9.3` 리팩토링은 오프라인 검증 — 상세: [CHANGELOG.md](CHANGELOG.md))
 
 ## 핵심 불변 규칙 (Always-On Invariants · Do-Not-Touch 보호 구역)
 

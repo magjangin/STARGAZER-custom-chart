@@ -26,6 +26,7 @@
     <Compile Include="..\STARGAZER custom chart\src\Bms\BmsChart.PostProcess.cs" Link="Source\BmsChart.PostProcess.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Bms\BmsChart.Helpers.cs" Link="Source\BmsChart.Helpers.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Core\GameVersionLogic.cs" Link="Source\GameVersionLogic.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Custom\AlbumDiscoveryLogic.cs" Link="Source\AlbumDiscoveryLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Custom\CustomAlbum.cs" Link="Source\CustomAlbum.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Custom\CustomAlbum.Discovery.cs" Link="Source\CustomAlbum.Discovery.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Custom\CustomConfig.cs" Link="Source\CustomConfig.cs" />
@@ -39,6 +40,7 @@
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\FileStampPathLogic.cs" Link="Source\FileStampPathLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\RepeatedLogLogic.cs" Link="Source\RepeatedLogLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.cs" Link="Source\SafeTextReader.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.FileIo.cs" Link="Source\SafeTextReader.FileIo.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.EncodingDetection.cs" Link="Source\SafeTextReader.EncodingDetection.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\TextNormalizer.cs" Link="Source\TextNormalizer.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\LevelSelector\LevelKeyResolutionLogic.cs" Link="Source\LevelKeyResolutionLogic.cs" />

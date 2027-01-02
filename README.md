@@ -80,8 +80,8 @@ STARGAZER custom chart/
     ├── STARGAZER custom chart.csproj    # C# 프로젝트 파일 (빌드 후 게임 Mods 폴더로 자동 복사)
     ├── Properties/                      # 어셈블리 정보
     └── src/                             # 소스 코드
-        ├── Core/                        # 모드 진입점(ModEntry.cs), 훅 상태 요약·업데이트 감지(HookHealth.cs), 버전 판정 순수 로직(GameVersionLogic.cs)
-        ├── Custom/                      # hwa 앨범 스캔, info.txt / config.txt 다국어 파서
+        ├── Core/                        # 모드 진입점(ModEntry.cs), 훅 상태 요약·업데이트 감지(HookHealth.cs), 버전 판정 순수 로직(GameVersionLogic.cs), 내장 무인 점검(SmokeTest.cs)
+        ├── Custom/                      # hwa 앨범 스캔, 탐색 순수 로직(AlbumDiscoveryLogic.cs), info.txt / config.txt 다국어 파서
         ├── Bms/                         # BMS 파서 (파일 타임스탬프 캐시 포함)
         ├── Hooks/
         │   ├── Patches/                 # Harmony 패치 클래스 (Prefix/Postfix 단계 분리 공용 훅, 판정, 노트 연출, 해금, 기록 보호)
