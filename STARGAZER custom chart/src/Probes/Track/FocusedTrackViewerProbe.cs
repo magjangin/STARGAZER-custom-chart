@@ -91,7 +91,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                LoggerInstance.Warning($"[FocusedTrackViewerProbe] 패치를 적용하지 못했습니다: {ex.GetType().Name}: {ex.Message}");
+                LoggerInstance.Warning($"[FocusedTrackViewerProbe] 패치를 적용하지 못했습니다: {FormatExceptionMessage(ex)}");
             }
         }
 
@@ -162,7 +162,7 @@ namespace STARGAZER_custom_chart
             {
                 if (LogOnce($"FocusedTrackViewerProbe.PatchFail.{method.Name}"))
                 {
-                    LoggerInstance.Warning($"[FocusedTrackViewerProbe] {method.Name} 패치 실패: {ex.GetType().Name}: {ex.Message}");
+                    LoggerInstance.Warning($"[FocusedTrackViewerProbe] {method.Name} 패치 실패: {FormatExceptionMessage(ex)}");
                 }
 
                 return false;

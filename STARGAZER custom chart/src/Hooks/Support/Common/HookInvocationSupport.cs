@@ -305,7 +305,9 @@ namespace STARGAZER_custom_chart
             for (int i = 0; i < methods.Length; i++)
             {
                 MethodInfo method = methods[i];
-                if ((string.Equals(method.Name, "set_IsAutoPlay", StringComparison.Ordinal)
+                if (!method.IsGenericMethodDefinition
+                    && !method.ContainsGenericParameters
+                    && (string.Equals(method.Name, "set_IsAutoPlay", StringComparison.Ordinal)
                         || string.Equals(method.Name, "SetAutoPlay", StringComparison.Ordinal))
                     && PatchResolutionLogic.SafeGetParameters(method) is { Length: 1 } parameters
                     && parameters[0].ParameterType == typeof(bool))
@@ -346,7 +348,7 @@ namespace STARGAZER_custom_chart
 
         private static string BuildInvocationSignature(MethodBase method, object? instance, object[] args)
         {
-            var builder = new StringBuilder();
+            var builder = new StringBuilder(128);
             builder.Append(method.DeclaringType?.FullName ?? "<unknown-type>");
             builder.Append('.');
             builder.Append(method.Name);

@@ -84,7 +84,7 @@ namespace STARGAZER_custom_chart
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[TrackSelector.Set] 처리 실패: {ex.GetType().Name}: {ex.Message}");
+                MelonLogger.Warning($"[TrackSelector.Set] 처리 실패: {FormatExceptionMessage(ex)}");
             }
         }
 

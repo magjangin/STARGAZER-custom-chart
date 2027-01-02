@@ -147,6 +147,9 @@ namespace STARGAZER_custom_chart
         private static string DescribeParameters(ParameterInfo[]? parameters)
             => parameters is null ? "?" : JoinWithSeparator(parameters, ", ", static p => $"{p.ParameterType.FullName} {p.Name}");
 
+        [ThreadStatic]
+        private static object?[]? _singleCallbackArgBuffer;
+
         private static bool TryInvokeSingleArgCallback(object? callback, object? arg, string logTag)
         {
             object? aliveCallback = UnwrapAliveIl2Cpp(callback);
@@ -184,7 +187,16 @@ namespace STARGAZER_custom_chart
                 }
                 else
                 {
-                    invoke.Invoke(callback, new[] { arg });
+                    object?[] args = _singleCallbackArgBuffer ??= new object?[1];
+                    args[0] = arg;
+                    try
+                    {
+                        invoke.Invoke(callback, args);
+                    }
+                    finally
+                    {
+                        args[0] = null;
+                    }
                 }
                 return true;
             }

@@ -13,7 +13,7 @@ namespace STARGAZER_custom_chart
         // 가장 구체적인 후보가 여럿(서로 대입 불가)이면 모호하므로 null을 돌려준다.
         internal static ConstructorInfo? PickSingleArgumentConstructor(IEnumerable<ConstructorInfo> constructors, Type argType)
         {
-            var assignable = new List<(ConstructorInfo Ctor, Type ParamType)>();
+            List<(ConstructorInfo Ctor, Type ParamType)>? assignable = null;
             foreach (ConstructorInfo candidate in constructors)
             {
                 ParameterInfo[]? parameters = SafeGetParameters(candidate);
@@ -30,8 +30,13 @@ namespace STARGAZER_custom_chart
 
                 if (paramType.IsAssignableFrom(argType))
                 {
-                    assignable.Add((candidate, paramType));
+                    (assignable ??= new List<(ConstructorInfo, Type)>(2)).Add((candidate, paramType));
                 }
+            }
+
+            if (assignable is null)
+            {
+                return null;
             }
 
             ConstructorInfo? best = null;
