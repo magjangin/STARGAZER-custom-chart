@@ -104,44 +104,8 @@ namespace STARGAZER_custom_chart
                 int seen = 0;
                 foreach (object? rawSelectionLevel in EnumerateCollectionItems(levels, 12))
                 {
-                    object? selectionLevel = UnwrapAliveIl2Cpp(rawSelectionLevel);
-                    if (selectionLevel is null)
-                    {
-                        // 빈 칸도 자리를 차지한다. 건너뛰면 뒤 항목의 순서 폴백(Cosmic/Stellar/Void)이 한 칸씩 밀린다.
-                        seen++;
-                        continue;
-                    }
-
-                    object? levelItem = UnwrapAliveIl2Cpp(TryGetMemberByType(selectionLevel, "LevelItem", SelectionLevelItemNames));
-                    if (levelItem is null)
-                    {
-                        seen++;
-                        continue;
-                    }
-
-                    // SelectionItem<ELevels>.selectedValue는 제네릭이라 리플렉션으로 읽으면 enum이 아닌
-                    // 포인터성 정수가 나온다(실측: 847634592). LevelItem의 오브젝트 이름이
-                    // "Cosmic"/"Stellar"/"Void"로 정확히 들어있어 그걸 키로 쓰고, 실패 시 순서로 폴백한다.
-                    string? rawObjectName = TryGetMemberValue(levelItem, levelItem.GetType(), "name")?.ToString();
-                    string? levelKey = LevelKeyResolutionLogic.ResolveLevelKey(
-                        enumText: null,
-                        objectName: rawObjectName,
-                        orderIndex: seen,
-                        fallbackKey: null,
-                        knownLevels: info.Levels);
-
-                    seen++;
-
-                    if (levelKey is null || !info.Levels.TryGetValue(levelKey, out string? levelValue))
-                    {
-                        if (LogOnce("CustomLevelDisplay.miss"))
-                        {
-                            MelonLogger.Warning($"[CustomLevel][LevelSelector] 항목 해석 실패: name={levelKey ?? "<null>"}");
-                        }
-                        continue;
-                    }
-
-                    if (TryInvokeFetchLevelText(levelItem, levelValue))
+                    // 빈 칸도 자리를 차지한다. 건너뛰면 뒤 항목의 순서 폴백(Cosmic/Stellar/Void)이 한 칸씩 밀린다.
+                    if (ApplyLevelToSelectorItem(rawSelectionLevel, seen++, info.Levels))
                     {
                         applied++;
                     }
@@ -157,6 +121,39 @@ namespace STARGAZER_custom_chart
             {
                 LogRepeatedHookFailure("[CustomLevel] 난이도 표시 덮어쓰기 실패", ex);
             }
+        }
+
+        private static bool ApplyLevelToSelectorItem(object? rawSelectionLevel, int orderIndex, IReadOnlyDictionary<string, string> levels)
+        {
+            object? selectionLevel = UnwrapAliveIl2Cpp(rawSelectionLevel);
+            object? levelItem = selectionLevel is null
+                ? null
+                : UnwrapAliveIl2Cpp(TryGetMemberByType(selectionLevel, "LevelItem", SelectionLevelItemNames));
+            if (levelItem is null)
+            {
+                return false;
+            }
+
+            // SelectionItem<ELevels>.selectedValue는 제네릭이라 리플렉션으로 읽으면 enum이 아닌
+            // 포인터성 정수가 나온다(실측: 847634592). LevelItem의 오브젝트 이름이
+            // "Cosmic"/"Stellar"/"Void"로 정확히 들어있어 그걸 키로 쓰고, 실패 시 순서로 폴백한다.
+            string? levelKey = LevelKeyResolutionLogic.ResolveLevelKey(
+                enumText: null,
+                objectName: TryGetMemberValue(levelItem, levelItem.GetType(), "name")?.ToString(),
+                orderIndex: orderIndex,
+                fallbackKey: null,
+                knownLevels: levels);
+
+            if (levelKey is null || !levels.TryGetValue(levelKey, out string? levelValue))
+            {
+                if (LogOnce("CustomLevelDisplay.miss"))
+                {
+                    MelonLogger.Warning($"[CustomLevel][LevelSelector] 항목 해석 실패: name={levelKey ?? "<null>"}");
+                }
+                return false;
+            }
+
+            return TryInvokeFetchLevelText(levelItem, levelValue);
         }
 
         // 곡 선택 화면(SELECT MUSIC)의 COSMIC/STELLAR/VOID 배지는 LevelSelector가 아니라

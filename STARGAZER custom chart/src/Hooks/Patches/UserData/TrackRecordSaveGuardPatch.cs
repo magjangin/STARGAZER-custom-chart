@@ -45,14 +45,7 @@ namespace STARGAZER_custom_chart
                     allPerfectCustomOnly = CustomConfig.AllPerfectCustomOnly;
                     autoPlayEnabled = CustomConfig.AutoPlay;
                     object? result = UnwrapAliveIl2Cpp(__args is { Length: > 0 } ? __args[0] : null);
-                    object? playData = UnwrapAliveIl2Cpp(result is null
-                        ? null
-                        : TryGetMemberByType(result, "TravelArgs", ResultPlayDataNames));
-                    object? playTrack = UnwrapAliveIl2Cpp(playData is not null
-                        ? TryGetMemberByType(playData, "ITrackData", ResultPlayTrackNames)
-                        : (result is not null
-                            ? TryGetMemberByType(result, "ITrackData", ResultPlayTrackNames)
-                            : null));
+                    object? playTrack = result is null ? null : ReadPlayTrack(result);
                     CustomAlbum? album = playTrack is null ? null : TryGetAlbumForTrack(playTrack);
 
                     SaveGuardDecision decision = SaveGuardLogic.Evaluate(
@@ -64,35 +57,7 @@ namespace STARGAZER_custom_chart
                         allPerfectCustomOnly: allPerfectCustomOnly,
                         autoPlayEnabled: autoPlayEnabled);
 
-                    switch (decision)
-                    {
-                        case SaveGuardDecision.BlockDefensiveNullResult:
-                            MelonLogger.Warning($"[SaveGuard] 결과 인자가 비어 있지만 커스텀 곡({activeAlbumName}) 플레이 중이므로 저장을 방어적으로 차단합니다.");
-                            return false;
-                        case SaveGuardDecision.BlockDefensiveMissingTrack:
-                            MelonLogger.Warning($"[SaveGuard] PlayTrack 추출에 실패했으나 커스텀 곡({activeAlbumName}) 플레이 중이므로 저장을 방어적으로 차단합니다.");
-                            return false;
-                        case SaveGuardDecision.BlockDefensiveTrackMismatch:
-                            MelonLogger.Warning($"[SaveGuard] 결과의 PlayTrack이 주입한 커스텀 트랙으로 식별되지 않지만 커스텀 곡({activeAlbumName}) 플레이 중이므로 저장을 방어적으로 차단합니다 — 업데이트로 결과 트랙이 복사/래핑됐는지 확인하세요.");
-                            return false;
-                        case SaveGuardDecision.BlockCustomTrack:
-                            MelonLogger.Msg($"[SaveGuard] 커스텀 트랙({album!.Name}) 저장을 막았습니다 — 공식 Starting Point 기록 보호.");
-                            return false;
-                        case SaveGuardDecision.BlockOfficialAllPerfect:
-                            if (LogOnce("SaveGuard.OfficialAllPerfect"))
-                            {
-                                MelonLogger.Msg("[SaveGuard] AllPerfect가 공식 곡에도 활성화되어 있으므로 공식 기록 저장을 차단합니다 (이후 같은 로그는 생략).");
-                            }
-                            return false;
-                        case SaveGuardDecision.BlockOfficialAutoPlay:
-                            if (LogOnce("SaveGuard.OfficialAutoPlay"))
-                            {
-                                MelonLogger.Msg("[SaveGuard] autoplay=true라 공식 곡의 자동 연주 결과를 기록에 저장하지 않습니다 (이후 같은 로그는 생략).");
-                            }
-                            return false;
-                        default:
-                            return true;
-                    }
+                    return LogAndAllow(decision, activeAlbumName, album);
                 }
                 catch (Exception ex)
                 {
@@ -113,6 +78,46 @@ namespace STARGAZER_custom_chart
 
                     MelonLogger.Warning($"[SaveGuard] 저장 차단 판정 실패, 원본 동작을 따릅니다: {ex.GetType().Name}: {ex.Message}");
                     return true;
+                }
+            }
+
+            private static object? ReadPlayTrack(object result)
+            {
+                object? playData = UnwrapAliveIl2Cpp(TryGetMemberByType(result, "TravelArgs", ResultPlayDataNames));
+                return UnwrapAliveIl2Cpp(TryGetMemberByType(playData ?? result, "ITrackData", ResultPlayTrackNames));
+            }
+
+            /// <returns>원본 저장을 그대로 진행할지</returns>
+            private static bool LogAndAllow(SaveGuardDecision decision, string activeAlbumName, CustomAlbum? album)
+            {
+                switch (decision)
+                {
+                    case SaveGuardDecision.BlockDefensiveNullResult:
+                        MelonLogger.Warning($"[SaveGuard] 결과 인자가 비어 있지만 커스텀 곡({activeAlbumName}) 플레이 중이므로 저장을 방어적으로 차단합니다.");
+                        return false;
+                    case SaveGuardDecision.BlockDefensiveMissingTrack:
+                        MelonLogger.Warning($"[SaveGuard] PlayTrack 추출에 실패했으나 커스텀 곡({activeAlbumName}) 플레이 중이므로 저장을 방어적으로 차단합니다.");
+                        return false;
+                    case SaveGuardDecision.BlockDefensiveTrackMismatch:
+                        MelonLogger.Warning($"[SaveGuard] 결과의 PlayTrack이 주입한 커스텀 트랙으로 식별되지 않지만 커스텀 곡({activeAlbumName}) 플레이 중이므로 저장을 방어적으로 차단합니다 — 업데이트로 결과 트랙이 복사/래핑됐는지 확인하세요.");
+                        return false;
+                    case SaveGuardDecision.BlockCustomTrack:
+                        MelonLogger.Msg($"[SaveGuard] 커스텀 트랙({album!.Name}) 저장을 막았습니다 — 공식 Starting Point 기록 보호.");
+                        return false;
+                    case SaveGuardDecision.BlockOfficialAllPerfect:
+                        if (LogOnce("SaveGuard.OfficialAllPerfect"))
+                        {
+                            MelonLogger.Msg("[SaveGuard] AllPerfect가 공식 곡에도 활성화되어 있으므로 공식 기록 저장을 차단합니다 (이후 같은 로그는 생략).");
+                        }
+                        return false;
+                    case SaveGuardDecision.BlockOfficialAutoPlay:
+                        if (LogOnce("SaveGuard.OfficialAutoPlay"))
+                        {
+                            MelonLogger.Msg("[SaveGuard] autoplay=true라 공식 곡의 자동 연주 결과를 기록에 저장하지 않습니다 (이후 같은 로그는 생략).");
+                        }
+                        return false;
+                    default:
+                        return true;
                 }
             }
         }

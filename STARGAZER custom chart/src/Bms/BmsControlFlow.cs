@@ -6,7 +6,7 @@ using System.Globalization;
 namespace STARGAZER_custom_chart
 {
     /// <summary>
-    /// BMS 제어 구문을 풀어 고른 갈래의 줄만 남깁니다. 리듬게임 모드 여덟 곳이 namespace만 다른 같은 파일을 씁니다(한 곳만 고치지 말 것).
+    /// BMS 제어 구문을 풀어 고른 갈래의 줄만 남깁니다. 리듬게임 모드 아홉 곳이 namespace만 다른 같은 파일을 씁니다(한 곳만 고치지 말 것).
     /// 받는 것: <c>#RANDOM</c>·<c>#SETRANDOM</c>·<c>#IF</c>·<c>#ELSEIF</c>·<c>#ELSE</c>·<c>#ENDIF</c>(<c>#IFEND</c>·<c>#END IF</c>)·<c>#ENDRANDOM</c>,
     /// <c>#SWITCH</c>·<c>#SETSWITCH</c>·<c>#CASE</c>·<c>#SKIP</c>·<c>#DEF</c>·<c>#ENDSW</c>.
     ///

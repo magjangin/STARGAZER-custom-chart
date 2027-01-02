@@ -13,6 +13,30 @@ namespace STARGAZER_custom_chart
         private const BindingFlags AllDeclaredMethods =
             BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
+        /// <summary>
+        /// 실행 중에 찾은 게임 열거형이 빌드할 때 쓴 것과 같은지 본다. 훅이 ref로 값을 직접 쓰므로, 짧은 이름 폴백으로 다른 타입을
+        /// 골랐거나 이름이 가리키는 값이 바뀌었으면 Harmony 예외(또는 엉뚱한 값 쓰기)를 기다리지 않고 미리 그 훅을 빼야 한다.
+        /// </summary>
+        /// <param name="expectedValue">빌드에 굳은 값(컴파일 때의 값)</param>
+        /// <returns>같으면 null, 다르면 로그에 쓸 이유</returns>
+        internal static string? DescribeEnumMismatch(Type runtimeEnum, Type compiledEnum, string memberName, int expectedValue)
+        {
+            if (runtimeEnum != compiledEnum)
+            {
+                return $"런타임 열거형({runtimeEnum.FullName})이 컴파일 시 인터롭 타입({compiledEnum.FullName})과 다릅니다.";
+            }
+
+            if (!Enum.TryParse(runtimeEnum, memberName, out object? parsed) || parsed is null)
+            {
+                return $"{runtimeEnum.Name}.{memberName} 이(가) 없습니다.";
+            }
+
+            int runtimeValue = Convert.ToInt32(parsed);
+            return runtimeValue == expectedValue
+                ? null
+                : $"{runtimeEnum.Name}.{memberName} 값이 바뀌었습니다({expectedValue} -> {runtimeValue}).";
+        }
+
         internal static string StripGenericArity(string typeName)
         {
             int tick = typeName.IndexOf('`');

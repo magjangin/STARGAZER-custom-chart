@@ -65,14 +65,14 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                int? rawTrackCount = TryGetCollectionCount(tracks);
-                if (rawTrackCount == 0 || (rawTrackCount is null && !HasAnyCollectionItem(tracks)))
+                int trackCount = TryGetCollectionCount(tracks) ?? -1; // -1 = 개수를 못 읽음
+                if (trackCount == 0 || (trackCount < 0 && !HasAnyCollectionItem(tracks)))
                 {
                     MelonLogger.Msg("[TrackSelector.Set] 트랙 리스트가 비어 있습니다.");
                     return;
                 }
 
-                int trackCount = rawTrackCount ?? 0;
+                trackCount = Math.Max(trackCount, 0);
                 int enumerateLimit = Math.Max(8, trackCount > 0 ? trackCount : 2048);
 
                 if (EnableTrackSelectorVerboseLogging)
@@ -80,50 +80,55 @@ namespace STARGAZER_custom_chart
                     LogTrackSelectorSample(tracks, trackCount);
                 }
 
-                // 앨범마다 기존 복제본을 재사용한다. 목록(정렬·필터로 새로 만든 목록 포함)에 이미 들어 있는 복제본은
-                // 다시 넣지 않는다 — 첫 항목 검사만으로는 정렬된 목록 중간의 복제본을 못 보고 중복 삽입할 수 있다.
-                // 1회 순회로 목록에 이미 든 커스텀 트랙 포인터와 복제 원본 후보(비커스텀)를 함께 수집한다.
-                (HashSet<IntPtr> presentClonePtrs, List<object> nonCustomTracks) = CollectPresentClonesAndCandidates(tracks, trackCount, enumerateLimit);
-
-                IntPtr?[] clonePtrs = CollectClonePointers(albums);
-
-                List<int> missingAlbums = CustomTrackInjectionLogic.FindAlbumsMissingFromList(clonePtrs, presentClonePtrs);
-                int alreadyPresent = albums.Count - missingAlbums.Count;
-                if (missingAlbums.Count == 0)
-                {
-                    HookHealth.ReportCurrent(InjectionHealthFeature, albums.Count, albums.Count);
-                    if (EnableTrackSelectorVerboseLogging)
-                    {
-                        MelonLogger.Msg("[TrackSelector.Set] 모든 커스텀 트랙이 이미 목록에 있어 추가 주입을 건너뜁니다.");
-                    }
-                    return;
-                }
-
-                // 새로 복제해야 하는 앨범이 있을 때만 복제 원본을 찾는다(재사용만 하면 원본 탐색 불필요).
-                object? source = null;
-                Type? concreteTrackType = null;
-                Type? concreteMetaType = null;
-                if (HasAnyNullClonePtr(missingAlbums, clonePtrs))
-                {
-                    source = ResolveCloneSourceAndTypes(nonCustomTracks, out concreteTrackType, out concreteMetaType);
-                }
-
-                List<(object Track, CustomAlbum Album)> pending = BuildPendingCustomTracks(
-                    albums, missingAlbums, source, concreteTrackType, concreteMetaType, out int reused);
-
-                if (pending.Count == 0)
-                {
-                    MelonLogger.Warning("[TrackSelector.Set] 넣을 커스텀 트랙이 없어(복제 실패/원본 없음) 주입을 건너뜁니다.");
-                    HookHealth.ReportCurrent(InjectionHealthFeature, alreadyPresent, albums.Count, source is null ? "복제 원본(startingpoint) 또는 복제 형식 없음" : "트랙 복제 실패");
-                    return;
-                }
-
-                InsertPendingCustomTracks(tracks, pending, albums.Count, alreadyPresent, reused, trackCount);
+                InjectMissingAlbums(tracks, albums, trackCount, enumerateLimit);
             }
             catch (Exception ex)
             {
                 MelonLogger.Warning($"[TrackSelector.Set] 처리 실패: {ex.GetType().Name}: {ex.Message}");
             }
+        }
+
+        private static void InjectMissingAlbums(object tracks, IReadOnlyList<CustomAlbum> albums, int trackCount, int enumerateLimit)
+        {
+            // 앨범마다 기존 복제본을 재사용한다. 목록(정렬·필터로 새로 만든 목록 포함)에 이미 들어 있는 복제본은
+            // 다시 넣지 않는다 — 첫 항목 검사만으로는 정렬된 목록 중간의 복제본을 못 보고 중복 삽입할 수 있다.
+            // 1회 순회로 목록에 이미 든 커스텀 트랙 포인터와 복제 원본 후보(비커스텀)를 함께 수집한다.
+            (HashSet<IntPtr> presentClonePtrs, List<object> nonCustomTracks) = CollectPresentClonesAndCandidates(tracks, trackCount, enumerateLimit);
+
+            IntPtr?[] clonePtrs = CollectClonePointers(albums);
+
+            List<int> missingAlbums = CustomTrackInjectionLogic.FindAlbumsMissingFromList(clonePtrs, presentClonePtrs);
+            int alreadyPresent = albums.Count - missingAlbums.Count;
+            if (missingAlbums.Count == 0)
+            {
+                HookHealth.ReportCurrent(InjectionHealthFeature, albums.Count, albums.Count);
+                if (EnableTrackSelectorVerboseLogging)
+                {
+                    MelonLogger.Msg("[TrackSelector.Set] 모든 커스텀 트랙이 이미 목록에 있어 추가 주입을 건너뜁니다.");
+                }
+                return;
+            }
+
+            // 새로 복제해야 하는 앨범이 있을 때만 복제 원본을 찾는다(재사용만 하면 원본 탐색 불필요).
+            object? source = null;
+            Type? concreteTrackType = null;
+            Type? concreteMetaType = null;
+            if (HasAnyNullClonePtr(missingAlbums, clonePtrs))
+            {
+                source = ResolveCloneSourceAndTypes(nonCustomTracks, out concreteTrackType, out concreteMetaType);
+            }
+
+            List<(object Track, CustomAlbum Album)> pending = BuildPendingCustomTracks(
+                albums, missingAlbums, source, concreteTrackType, concreteMetaType, out int reused);
+
+            if (pending.Count == 0)
+            {
+                MelonLogger.Warning("[TrackSelector.Set] 넣을 커스텀 트랙이 없어(복제 실패/원본 없음) 주입을 건너뜁니다.");
+                HookHealth.ReportCurrent(InjectionHealthFeature, alreadyPresent, albums.Count, source is null ? "복제 원본(startingpoint) 또는 복제 형식 없음" : "트랙 복제 실패");
+                return;
+            }
+
+            InsertPendingCustomTracks(tracks, pending, albums.Count, alreadyPresent, reused, trackCount);
         }
 
         private static IntPtr?[] CollectClonePointers(IReadOnlyList<CustomAlbum> albums)
