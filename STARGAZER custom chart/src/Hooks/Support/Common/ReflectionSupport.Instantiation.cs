@@ -1,6 +1,5 @@
 using System;
 using System.Reflection;
-using System.Text;
 using MelonLoader;
 using UnityEngine;
 
@@ -146,27 +145,7 @@ namespace STARGAZER_custom_chart
         }
 
         private static string DescribeParameters(ParameterInfo[]? parameters)
-        {
-            if (parameters is null)
-            {
-                return "?";
-            }
-
-            var sb = new StringBuilder();
-            for (int i = 0; i < parameters.Length; i++)
-            {
-                if (i > 0)
-                {
-                    sb.Append(", ");
-                }
-
-                sb.Append(parameters[i].ParameterType.FullName);
-                sb.Append(' ');
-                sb.Append(parameters[i].Name);
-            }
-
-            return sb.ToString();
-        }
+            => parameters is null ? "?" : JoinWithSeparator(parameters, ", ", static p => $"{p.ParameterType.FullName} {p.Name}");
 
         private static bool TryInvokeSingleArgCallback(object? callback, object? arg, string logTag)
         {
