@@ -54,67 +54,35 @@ namespace STARGAZER_custom_chart
 
         internal static SniffedAudioFormat Sniff(ReadOnlySpan<byte> head)
         {
-            if (head.Length >= 4 && StartsWithAscii(head, "OggS"))
-            {
-                if (IndexOfAscii(head, "OpusHead") >= 0)
-                {
-                    return SniffedAudioFormat.OggOpus;
-                }
+            if (StartsWithAscii(head, "OggS")) return SniffOgg(head);
+            if (MatchesAsciiAt(head, 4, "ftyp") && head.Length >= 12) return SniffedAudioFormat.Mp4; // ISO BMFF: 4바이트 상자 크기 뒤에 "ftyp"
+            if (StartsWithAscii(head, "fLaC")) return SniffedAudioFormat.Flac;
+            if (StartsWithAscii(head, "RIFF") && MatchesAsciiAt(head, 8, "WAVE")) return SniffedAudioFormat.Wav;
+            if (StartsWithAscii(head, "FORM") && (MatchesAsciiAt(head, 8, "AIFF") || MatchesAsciiAt(head, 8, "AIFC"))) return SniffedAudioFormat.Aiff;
+            if (StartsWithAscii(head, "ID3")) return SniffedAudioFormat.Mpeg; // ID3v2 태그
+            return SniffFrameSync(head);
+        }
 
-                // Vorbis 식별 헤더는 패킷 형식 바이트 0x01 + "vorbis".
-                int vorbis = IndexOfAscii(head, "vorbis");
-                if (vorbis > 0 && head[vorbis - 1] == 0x01)
-                {
-                    return SniffedAudioFormat.OggVorbis;
-                }
+        private static SniffedAudioFormat SniffOgg(ReadOnlySpan<byte> head)
+        {
+            if (IndexOfAscii(head, "OpusHead") >= 0) return SniffedAudioFormat.OggOpus;
 
-                return SniffedAudioFormat.OggOther;
-            }
+            // Vorbis 식별 헤더는 패킷 형식 바이트 0x01 + "vorbis".
+            int vorbis = IndexOfAscii(head, "vorbis");
+            return vorbis > 0 && head[vorbis - 1] == 0x01 ? SniffedAudioFormat.OggVorbis : SniffedAudioFormat.OggOther;
+        }
 
-            // ISO BMFF(MP4/M4A): 4바이트 상자 크기 뒤에 "ftyp".
-            if (head.Length >= 12 && MatchesAsciiAt(head, 4, "ftyp"))
-            {
-                return SniffedAudioFormat.Mp4;
-            }
+        // 태그 없이 프레임 동기 비트로 시작하는 파일.
+        private static SniffedAudioFormat SniffFrameSync(ReadOnlySpan<byte> head)
+        {
+            if (head.Length < 2 || head[0] != 0xFF) return SniffedAudioFormat.Unknown;
 
-            if (head.Length >= 4 && StartsWithAscii(head, "fLaC"))
-            {
-                return SniffedAudioFormat.Flac;
-            }
+            // AAC ADTS: 12비트 동기(0xFFF) + 레이어 00. 예전 11비트 검사((b1 & 0xE0) == 0xE0)는 이것도 MPEG로 봤다.
+            if ((head[1] & 0xF6) == 0xF0) return SniffedAudioFormat.AacAdts;
 
-            if (head.Length >= 12 && StartsWithAscii(head, "RIFF") && MatchesAsciiAt(head, 8, "WAVE"))
-            {
-                return SniffedAudioFormat.Wav;
-            }
-
-            if (head.Length >= 12 && StartsWithAscii(head, "FORM")
-                && (MatchesAsciiAt(head, 8, "AIFF") || MatchesAsciiAt(head, 8, "AIFC")))
-            {
-                return SniffedAudioFormat.Aiff;
-            }
-
-            // MP3: ID3v2 태그 또는 MPEG 프레임 동기(11비트 1).
-            if (head.Length >= 3 && StartsWithAscii(head, "ID3"))
-            {
-                return SniffedAudioFormat.Mpeg;
-            }
-
-            if (head.Length >= 2 && head[0] == 0xFF)
-            {
-                // AAC ADTS: 12비트 동기(0xFFF) + 레이어 00. 예전 11비트 검사((b1 & 0xE0) == 0xE0)는 이것도 MPEG로 봤다.
-                if ((head[1] & 0xF6) == 0xF0)
-                {
-                    return SniffedAudioFormat.AacAdts;
-                }
-
-                // MPEG 오디오 프레임: 11비트 동기 + 버전 01(예약) 아님 + 레이어 00(예약) 아님.
-                if ((head[1] & 0xE0) == 0xE0 && (head[1] & 0x18) != 0x08 && (head[1] & 0x06) != 0)
-                {
-                    return SniffedAudioFormat.Mpeg;
-                }
-            }
-
-            return SniffedAudioFormat.Unknown;
+            // MPEG 오디오 프레임: 11비트 동기 + 버전 01(예약) 아님 + 레이어 00(예약) 아님.
+            bool isMpeg = (head[1] & 0xE0) == 0xE0 && (head[1] & 0x18) != 0x08 && (head[1] & 0x06) != 0;
+            return isMpeg ? SniffedAudioFormat.Mpeg : SniffedAudioFormat.Unknown;
         }
 
         // Unity가 UnityWebRequestMultimedia로 디코딩할 수 없는 형식이면 사용자 안내 문구를, 아니면 null을 돌려준다.

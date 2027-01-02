@@ -35,7 +35,7 @@ namespace STARGAZER_custom_chart
         private static int _lastScanAssemblyCount = -1;
         private static bool _lockTypeEnumValidated;
         private static bool _lockTypeEnumMatches = true;
-        private static string _lockTypeEnumHealthNote = "ELockType.NONE 값 변경됨";
+        private static string? _lockTypeEnumHealthNote;
 
         public static void Initialize(HarmonyLib.Harmony harmony)
         {
@@ -127,41 +127,12 @@ namespace STARGAZER_custom_chart
             }
 
             _lockTypeEnumValidated = true;
-            try
+            string? problem = PatchResolutionLogic.DescribeEnumMismatch(lockTypeEnum, typeof(ELockType), "NONE", (int)ELockType.NONE);
+            _lockTypeEnumMatches = problem is null;
+            _lockTypeEnumHealthNote = problem;
+            if (problem is not null && _warned.Add("enum.ELockType"))
             {
-                // ResolveGameType이 짧은 이름 폴백으로 다른 ELockType을 골랐다면 프리픽스의 ref ELockType과 반환 타입이 어긋난다.
-                // Harmony 패치 예외(또는 잘못된 크기 쓰기)를 기다리지 않고 LockType 패치만 미리 뺀다.
-                if (lockTypeEnum != typeof(ELockType))
-                {
-                    _lockTypeEnumMatches = false;
-                    _lockTypeEnumHealthNote = "ELockType 타입 불일치";
-                    if (_warned.Add("enum.ELockType.Identity"))
-                    {
-                        MelonLogger.Warning($"[UnlockAllPatch] 런타임 LockType 열거형({lockTypeEnum.FullName})이 컴파일 시 인터롭 타입({typeof(ELockType).FullName})과 달라 LockType 패치를 건너뜁니다.");
-                    }
-
-                    return false;
-                }
-
-                int runtimeValue = Convert.ToInt32(Enum.Parse(lockTypeEnum, "NONE"));
-                if (runtimeValue != (int)ELockType.NONE)
-                {
-                    _lockTypeEnumMatches = false;
-                    _lockTypeEnumHealthNote = "ELockType.NONE 값 변경됨";
-                    if (_warned.Add("enum.ELockType.NONE"))
-                    {
-                        MelonLogger.Warning($"[UnlockAllPatch] ELockType.NONE 값이 변경되어({(int)ELockType.NONE} -> {runtimeValue}) LockType 패치를 건너뜁니다.");
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                _lockTypeEnumMatches = false;
-                _lockTypeEnumHealthNote = "ELockType.NONE 검증 실패";
-                if (_warned.Add("enum.ELockType.Parse"))
-                {
-                    MelonLogger.Warning($"[UnlockAllPatch] ELockType.NONE 검증 실패로 LockType 패치를 건너뜁니다: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
-                }
+                MelonLogger.Warning($"[UnlockAllPatch] LockType 패치를 건너뜁니다: {problem}");
             }
 
             return _lockTypeEnumMatches;

@@ -573,5 +573,20 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(typeof(object), PickFor<ExactAndWideCtors>(typeof(OtherArg))!.GetParameters()[0].ParameterType);
             Assert.Null(PickFor<AmbiguousCtors>(typeof(OtherArg)));
         }
+
+        private enum CompiledEnum { None, Blue = 3 }
+        private enum OtherEnum { None, Blue = 3 }
+
+        [Theory]
+        [InlineData(typeof(CompiledEnum), "Blue", 3, null)]
+        [InlineData(typeof(CompiledEnum), "Blue", 0, "값이 바뀌었습니다(0 -> 3)")]
+        [InlineData(typeof(CompiledEnum), "Gold", 3, "Gold 이(가) 없습니다")]
+        [InlineData(typeof(OtherEnum), "Blue", 3, "인터롭 타입")]
+        public void DescribeEnumMismatch_ReportsEveryDifference(System.Type runtimeEnum, string member, int expected, string? reason)
+        {
+            string? actual = PatchResolutionLogic.DescribeEnumMismatch(runtimeEnum, typeof(CompiledEnum), member, expected);
+            if (reason is null) Assert.Null(actual);
+            else Assert.Contains(reason, actual);
+        }
     }
 }

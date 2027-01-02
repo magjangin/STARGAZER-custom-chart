@@ -77,10 +77,19 @@ namespace STARGAZER_custom_chart
                 WarnNoteMotionOnce("frame", ex);
             }
             UpdateCustomBga();
+            if (CustomConfig.SmokeTest)
+            {
+                SmokeTest.Tick();
+            }
         }
 
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)
         {
+            if (CustomConfig.SmokeTest)
+            {
+                SmokeTest.OnSceneLoaded();
+            }
+
             try
             {
                 if (!SaveGuardLogic.ShouldPreservePlaySession(sceneName))

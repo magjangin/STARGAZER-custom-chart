@@ -17,8 +17,6 @@ namespace STARGAZER_custom_chart
     /// </summary>
     public static class JudgeAllPerfectPatch
     {
-        private const int TotalPatchCount = 4;
-
         private const string JudgementExtensionTypeName = "Il2CppStargazer.Play.Extensions.JudgementExtension";
         private const string TravelPlayerTypeName = "Il2CppStargazer.Play.TravelPlayer";
         private const string JudgementWidgetTypeName = "Il2CppStargazer.Play.Widgets.JudgementWidget";
@@ -30,16 +28,45 @@ namespace STARGAZER_custom_chart
         private const BindingFlags JudgementExtensionMethodFlags =
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
-        private static readonly string[] FromTimeDifferenceNames = { "FromTimeDiffernce", "FromTimeDifference" };
-        private static readonly (string TypeName, bool IsByRef)[] FromTimeDifferenceParams = { ("Single", false), ("Single", false), ("Single", true) };
-        private static readonly string[] TryJudgeHeadNames = { "TryJudgeHead" };
-        private static readonly (string TypeName, bool IsByRef)[] TryJudgeHeadParams = { ("LaneIndex", false), ("Single", false), ("EJudgements", true) };
-        private static readonly string[] BufferProcessNames = { "BufferProcess" };
-        private static readonly string[] WatchNames = { "Watch" };
-        private static readonly (string TypeName, bool IsByRef)[] TickEventDataParams = { ("TickEventData", false) };
+        private const BindingFlags InstanceMethodFlags =
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+
+        /// <summary>판정 훅 하나: 어느 타입의 어떤 모양 메서드에 우리 핸들러를 거는지.</summary>
+        private sealed record JudgeTarget(
+            string TypeLabel,
+            Func<Type?> ResolveType,
+            BindingFlags Flags,
+            string[] ExactNames,
+            string PreferredNameFragment,
+            string ReturnTypeName,
+            (string TypeName, bool IsByRef)[] Parameters,
+            string HookMethodName,
+            bool IsPrefix,
+            string Description);
+
+        // 대상 타입은 컴파일 타임 typeof 대신 ResolveGameType(네임스페이스 변경 시 짧은 이름 폴백)으로 찾는다.
+        private static readonly JudgeTarget[] Targets =
+        {
+            new JudgeTarget(JudgementExtensionTypeName, static () => StargazerCustomChartMod.ResolveGameType(JudgementExtensionTypeName),
+                JudgementExtensionMethodFlags, new[] { "FromTimeDiffernce", "FromTimeDifference" }, "TimeDiffer",
+                "EJudgements", new[] { ("Single", false), ("Single", false), ("Single", true) },
+                nameof(FromTimeDiffernce_Postfix), IsPrefix: false, "BLUE 고정"),
+            new JudgeTarget(JudgementExtensionTypeName, static () => StargazerCustomChartMod.ResolveGameType(JudgementExtensionTypeName),
+                JudgementExtensionMethodFlags, new[] { "TryJudgeHead" }, "JudgeHead",
+                "Boolean", new[] { ("LaneIndex", false), ("Single", false), ("EJudgements", true) },
+                nameof(TryJudgeHead_Postfix), IsPrefix: false, "BLUE 고정"),
+            new JudgeTarget(TravelPlayerTypeName + "+INNER_Result", ResolveInnerResultType,
+                InstanceMethodFlags, new[] { "BufferProcess" }, "Buffer",
+                "Void", new[] { ("TickEventData", false) },
+                nameof(BufferProcess_Prefix), IsPrefix: true, "결과/점수 BLUE 집계"),
+            new JudgeTarget(JudgementWidgetTypeName, static () => StargazerCustomChartMod.ResolveGameType(JudgementWidgetTypeName),
+                InstanceMethodFlags, new[] { "Watch" }, "Watch",
+                "Void", new[] { ("TickEventData", false) },
+                nameof(JudgementWidget_Watch_Prefix), IsPrefix: true, "UI 블루 이펙트"),
+        };
 
         // 이미 걸린 패치의 이름. Initialize는 OnInitializeMelon / OnLateInitializeMelon / OnSceneWasLoaded에서
-        // 여러 번 불리므로, 4개가 모두 걸릴 때까지는 빠진 것만 다시 시도하고 이미 건 것은 다시 걸지 않는다.
+        // 여러 번 불리므로, 모두 걸릴 때까지는 빠진 것만 다시 시도하고 이미 건 것은 다시 걸지 않는다.
         private static readonly HashSet<string> _patched = new HashSet<string>(StringComparer.Ordinal);
 
         // 같은 경고를 씬 로드마다 반복하지 않도록 키별로 한 번만 남긴다.
@@ -48,11 +75,11 @@ namespace STARGAZER_custom_chart
         private static int _lastScanAssemblyCount = -1;
         private static bool _judgementEnumValidated;
         private static bool _judgementEnumMatches = true;
-        private static string _judgementEnumHealthNote = "EJudgements.BLUE 값 변경됨";
+        private static string? _judgementEnumHealthNote;
 
         public static void Initialize(HarmonyLib.Harmony harmony)
         {
-            if (_patched.Count >= TotalPatchCount) return;
+            if (_patched.Count >= Targets.Length) return;
 
             // FromTimeDiffernce/TryJudgeHead/Watch/BufferProcess는 노트 판정마다 불리는 핫패스다.
             // 설정은 게임 재시작 시에만 바뀌므로(config.txt 안내 문구), 꺼져 있으면 아예 걸지 않아 트램펄린 비용을 0으로 만든다.
@@ -69,7 +96,7 @@ namespace STARGAZER_custom_chart
 
             if (!ValidateJudgementEnumConstant())
             {
-                HookHealth.Report("올 퍼펙트 판정", _patched.Count, TotalPatchCount, _judgementEnumHealthNote);
+                HookHealth.Report("올 퍼펙트 판정", _patched.Count, Targets.Length, _judgementEnumHealthNote);
                 return;
             }
 
@@ -81,80 +108,27 @@ namespace STARGAZER_custom_chart
             _lastScanAssemblyCount = currentAssemblyCount;
 
             int patchedBefore = _patched.Count;
-            PatchAllJudgeTargets(harmony);
 
-            HookHealth.Report("올 퍼펙트 판정", _patched.Count, TotalPatchCount);
-            if (_patched.Count >= TotalPatchCount)
+            // 각 패치를 개별 try/catch로 격리해 한 타입이 바뀌어도 나머지 판정 훅이 살아남도록 한다.
+            foreach (JudgeTarget target in Targets)
+            {
+                if (!_patched.Contains(target.HookMethodName))
+                {
+                    TryPatch(harmony, target);
+                }
+            }
+
+            HookHealth.Report("올 퍼펙트 판정", _patched.Count, Targets.Length);
+            if (_patched.Count >= Targets.Length)
             {
                 MelonLogger.Msg($"=================================================");
-                MelonLogger.Msg($" [JudgeAllPerfectPatch] 올 퍼펙트 시스템 초기화 완료 ({_patched.Count}/{TotalPatchCount})");
+                MelonLogger.Msg($" [JudgeAllPerfectPatch] 올 퍼펙트 시스템 초기화 완료 ({_patched.Count}/{Targets.Length})");
                 MelonLogger.Msg($" AllPerfect 활성 상태: {CustomConfig.AllPerfect}");
                 MelonLogger.Msg($"=================================================");
             }
             else if (_patched.Count != patchedBefore || WarnOnceKey("partial"))
             {
-                MelonLogger.Warning($"[JudgePatch] 올 퍼펙트 패치가 {_patched.Count}/{TotalPatchCount}개만 적용됐습니다. 다음 초기화 시점(후기 초기화/씬 로드)에 빠진 패치만 다시 시도합니다.");
-            }
-        }
-
-        private static void PatchAllJudgeTargets(HarmonyLib.Harmony harmony)
-        {
-            // 대상 타입은 컴파일 타임 typeof 대신 ResolveGameType(네임스페이스 변경 시 짧은 이름 폴백)으로 찾고,
-            // 각 패치를 개별 try/catch로 격리해 한 타입이 바뀌어도 나머지 판정 훅이 살아남도록 한다.
-            Type? judgeExtType = StargazerCustomChartMod.ResolveGameType(JudgementExtensionTypeName);
-
-            // 1. FromTimeDiffernce 패치 (RVA: 0x437510)
-            PatchJudgeTargetIfMissing(
-                harmony, judgeExtType, JudgementExtensionTypeName, JudgementExtensionMethodFlags,
-                FromTimeDifferenceNames, "TimeDiffer", "EJudgements", FromTimeDifferenceParams,
-                nameof(FromTimeDiffernce_Postfix), isPrefix: false, "BLUE 고정");
-
-            // 2. TryJudgeHead 패치 (RVA: 0x437CC0)
-            PatchJudgeTargetIfMissing(
-                harmony, judgeExtType, JudgementExtensionTypeName, JudgementExtensionMethodFlags,
-                TryJudgeHeadNames, "JudgeHead", "Boolean", TryJudgeHeadParams,
-                nameof(TryJudgeHead_Postfix), isPrefix: false, "BLUE 고정");
-
-            // 3. TravelPlayer.INNER_Result.BufferProcess 패치 (RVA: 0x41A070)
-            if (!_patched.Contains(nameof(BufferProcess_Prefix)))
-            {
-                TryPatchJudgeTarget(
-                    harmony, ResolveInnerResultType(), $"{TravelPlayerTypeName}+INNER_Result",
-                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance,
-                    BufferProcessNames, "Buffer", "Void", TickEventDataParams,
-                    nameof(BufferProcess_Prefix), isPrefix: true, "결과/점수 BLUE 집계");
-            }
-
-            // 4. JudgementWidget.Watch 패치 (RVA: 0x41CDD0)
-            if (!_patched.Contains(nameof(JudgementWidget_Watch_Prefix)))
-            {
-                TryPatchJudgeTarget(
-                    harmony, StargazerCustomChartMod.ResolveGameType(JudgementWidgetTypeName), JudgementWidgetTypeName,
-                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance,
-                    WatchNames, "Watch", "Void", TickEventDataParams,
-                    nameof(JudgementWidget_Watch_Prefix), isPrefix: true, "UI 블루 이펙트");
-            }
-        }
-
-        private static void PatchJudgeTargetIfMissing(
-            HarmonyLib.Harmony harmony,
-            Type? targetType,
-            string targetTypeLabel,
-            BindingFlags flags,
-            string[] exactNames,
-            string preferredNameFragment,
-            string expectedReturnTypeName,
-            (string TypeName, bool IsByRef)[] expectedParams,
-            string hookMethodName,
-            bool isPrefix,
-            string description)
-        {
-            if (!_patched.Contains(hookMethodName))
-            {
-                TryPatchJudgeTarget(
-                    harmony, targetType, targetTypeLabel, flags, exactNames,
-                    preferredNameFragment, expectedReturnTypeName, expectedParams,
-                    hookMethodName, isPrefix, description);
+                MelonLogger.Warning($"[JudgePatch] 올 퍼펙트 패치가 {_patched.Count}/{Targets.Length}개만 적용됐습니다. 다음 초기화 시점(후기 초기화/씬 로드)에 빠진 패치만 다시 시도합니다.");
             }
         }
 
@@ -189,68 +163,53 @@ namespace STARGAZER_custom_chart
             }
         }
 
-        private static void TryPatchJudgeTarget(
-            HarmonyLib.Harmony harmony,
-            Type? targetType,
-            string targetTypeLabel,
-            BindingFlags flags,
-            string[] exactNames,
-            string preferredNameFragment,
-            string expectedReturnTypeName,
-            (string TypeName, bool IsByRef)[] expectedParams,
-            string hookMethodName,
-            bool isPrefix,
-            string description)
+        private static void TryPatch(HarmonyLib.Harmony harmony, JudgeTarget target)
         {
+            string name = target.ExactNames[0];
             try
             {
+                Type? targetType = target.ResolveType();
                 if (targetType is null)
                 {
-                    WarnOnce($"type.{targetTypeLabel}", $"[JudgePatch] {targetTypeLabel} 타입을 찾지 못했습니다.");
+                    WarnOnce($"type.{target.TypeLabel}", $"[JudgePatch] {target.TypeLabel} 타입을 찾지 못했습니다.");
                     return;
                 }
 
                 var (method, fallbackReason) = PatchResolutionLogic.ResolveMethodByShortSignature(
                     targetType,
-                    flags,
-                    exactNames,
-                    preferredNameFragment,
-                    expectedReturnTypeName,
-                    expectedParams);
+                    target.Flags,
+                    target.ExactNames,
+                    target.PreferredNameFragment,
+                    target.ReturnTypeName,
+                    target.Parameters);
 
                 if (method is null)
                 {
-                    WarnOnce(exactNames[0], $"[JudgePatch] {targetType.Name}.{exactNames[0]} 메서드를 찾지 못했습니다.");
+                    WarnOnce(name, $"[JudgePatch] {targetType.Name}.{name} 메서드를 찾지 못했습니다.");
                     return;
                 }
 
-                if (fallbackReason is not null && WarnOnceKey($"resolve.{targetType.Name}.{exactNames[0]}"))
+                if (fallbackReason is not null)
                 {
-                    MelonLogger.Warning($"[JudgePatch][resolve] {targetType.Name}.{exactNames[0]} 대체 해석({fallbackReason}): {method.Name}");
+                    WarnOnce($"resolve.{targetType.Name}.{name}", $"[JudgePatch][resolve] {targetType.Name}.{name} 대체 해석({fallbackReason}): {method.Name}");
                 }
 
-                MethodInfo? hookMethod = typeof(JudgeAllPerfectPatch).GetMethod(hookMethodName, BindingFlags.Static | BindingFlags.NonPublic);
+                MethodInfo? hookMethod = typeof(JudgeAllPerfectPatch).GetMethod(target.HookMethodName, BindingFlags.Static | BindingFlags.NonPublic);
                 if (hookMethod is null)
                 {
-                    WarnOnce($"hook.{hookMethodName}", $"[JudgePatch] 내부 훅 메서드 {hookMethodName} 을(를) 찾지 못했습니다.");
+                    WarnOnce($"hook.{target.HookMethodName}", $"[JudgePatch] 내부 훅 메서드 {target.HookMethodName} 을(를) 찾지 못했습니다.");
                     return;
                 }
 
-                if (isPrefix)
-                {
-                    harmony.Patch(method, prefix: new HarmonyMethod(hookMethod));
-                }
-                else
-                {
-                    harmony.Patch(method, postfix: new HarmonyMethod(hookMethod));
-                }
+                var hook = new HarmonyMethod(hookMethod);
+                harmony.Patch(method, prefix: target.IsPrefix ? hook : null, postfix: target.IsPrefix ? null : hook);
 
-                _patched.Add(hookMethodName);
-                MelonLogger.Msg($"[JudgePatch] ✓ {targetType.Name}.{method.Name} ({description}) 패치 성공");
+                _patched.Add(target.HookMethodName);
+                MelonLogger.Msg($"[JudgePatch] ✓ {targetType.Name}.{method.Name} ({target.Description}) 패치 성공");
             }
             catch (Exception ex)
             {
-                WarnOnce($"patch.{hookMethodName}", $"[JudgePatch] {targetTypeLabel}.{exactNames[0]} 패치 중 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
+                WarnOnce($"patch.{target.HookMethodName}", $"[JudgePatch] {target.TypeLabel}.{name} 패치 중 예외: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
             }
         }
 
@@ -278,34 +237,12 @@ namespace STARGAZER_custom_chart
             }
 
             _judgementEnumValidated = true;
-            try
+            string? problem = PatchResolutionLogic.DescribeEnumMismatch(resolvedEnum, typeof(EJudgements), "BLUE", (int)EJudgements.BLUE);
+            _judgementEnumMatches = problem is null;
+            if (problem is not null)
             {
-                // 짧은 이름 폴백으로 다른 EJudgements를 골랐다면 핸들러의 ref EJudgements와 타입이 어긋나므로 검증 실패로 본다.
-                if (resolvedEnum != typeof(EJudgements))
-                {
-                    _judgementEnumMatches = false;
-                    _judgementEnumHealthNote = "EJudgements 타입 불일치";
-                    WarnOnce("enum.EJudgements.Identity",
-                        $"[JudgePatch] 런타임 판정 열거형({resolvedEnum.FullName})이 컴파일 시 인터롭 타입({typeof(EJudgements).FullName})과 달라 올 퍼펙트 패치를 비활성화합니다.");
-                    return false;
-                }
-
-                object parsed = Enum.Parse(resolvedEnum, "BLUE");
-                int runtimeValue = Convert.ToInt32(parsed);
-                if (runtimeValue != (int)EJudgements.BLUE)
-                {
-                    _judgementEnumMatches = false;
-                    _judgementEnumHealthNote = "EJudgements.BLUE 값 변경됨";
-                    WarnOnce("enum.EJudgements.BLUE",
-                        $"[JudgePatch] EJudgements.BLUE 값이 변경되어({(int)EJudgements.BLUE} -> {runtimeValue}) 올 퍼펙트 패치를 비활성화합니다.");
-                }
-            }
-            catch (Exception ex)
-            {
-                _judgementEnumMatches = false;
-                _judgementEnumHealthNote = "EJudgements.BLUE 열거형 검증 실패";
-                WarnOnce("enum.EJudgements.Parse",
-                    $"[JudgePatch] EJudgements.BLUE 열거형 검증 실패로 올 퍼펙트 패치를 비활성화합니다: {StargazerCustomChartMod.FormatExceptionMessage(ex)}");
+                _judgementEnumHealthNote = problem;
+                WarnOnce("enum.EJudgements", $"[JudgePatch] 올 퍼펙트 패치를 비활성화합니다: {problem}");
             }
 
             return _judgementEnumMatches;

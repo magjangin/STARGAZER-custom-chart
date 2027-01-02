@@ -110,6 +110,7 @@ void = 8
 | `FocusedHarmonyInvocationLogging` | `true` | `VerboseInvocationLogging` 有効時に主要フックのみ出力 |
 | `RuntimeProbeLogging` | `false` | ランタイムプローブ詳細ログ出力の有無 |
 | `TrackSelectorVerboseLogging` | `false` | `TrackSelector.Set` 注入詳細ログ出力の有無 |
+| `SmokeTest` | `false` | 無人チェック（`true` = 起動すると無音でカスタム曲を 1 曲自動演奏し、ログに `[SmokeTest] PASS`/`FAIL` を残す。記録は保存されず、終わるまでゲーム画面を前面に置く必要がある） |
 
 ### ノーツ演出
 

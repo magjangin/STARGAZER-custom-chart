@@ -38,6 +38,23 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(32, settings.JacketCacheMaxEntries);
         }
 
+        // 무인 점검은 늘 자동 연주로 돌고, 사용자의 설정 파일은 고치지 않는다.
+        [Fact]
+        public void LoadFromFolder_SmokeTest_ForcesAutoPlayInMemoryOnly()
+        {
+            Assert.False(CustomConfig.LoadFromFolder(_tempDir).SmokeTest);
+            string path = Path.Combine(_tempDir, "config.txt");
+            string text = File.ReadAllText(path).Replace("SmokeTest=false", "SmokeTest=true").Replace("AllPerfect=false", "AllPerfect=true");
+            File.WriteAllText(path, text);
+
+            CustomConfig.Settings settings = CustomConfig.LoadFromFolder(_tempDir);
+
+            Assert.True(settings.SmokeTest);
+            Assert.True(settings.AutoPlay);
+            Assert.False(settings.AllPerfect);
+            Assert.Equal(text, File.ReadAllText(path));
+        }
+
         // 다른 커스텀 모드의 config.txt에서 되던 표기가 여기서도 돼야 한다.
         [Theory]
         [InlineData("켬", true)]

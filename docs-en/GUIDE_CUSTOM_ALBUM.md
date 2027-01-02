@@ -110,6 +110,7 @@ If a key name is misspelled (e.g., `AllPerfet`), that line is ignored and `Melon
 | `FocusedHarmonyInvocationLogging` | `true` | Log only key hooks when `VerboseInvocationLogging` is enabled |
 | `RuntimeProbeLogging` | `false` | Whether to output detailed runtime probe logs |
 | `TrackSelectorVerboseLogging` | `false` | Whether to output detailed `TrackSelector.Set` injection logs |
+| `SmokeTest` | `false` | Unattended check (`true` = on launch, auto-plays one custom song with the sound muted and logs `[SmokeTest] PASS`/`FAIL`. Nothing is saved; keep the game window in front until it ends) |
 
 ### Note Effects
 
