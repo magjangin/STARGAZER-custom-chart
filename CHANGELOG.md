@@ -2,6 +2,29 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.9.2] - 2027-01-02
+
+구조 정리·중복 제거·리소스 정리 진단 통일·순수 로직 단위 테스트 보강을 진행했습니다. 플레이 동작은 그대로입니다.
+
+### 리팩토링
+- **긴 파일 분할**: `CustomAlbum.cs` → `CustomAlbum.Discovery.cs`(탐색·순위 헬퍼), `NoteMotionSupport.cs` → `NoteMotionSupport.Helpers.cs`(상태·레인·프레임·프루닝 헬퍼)로 분리해 모든 `src/` 파일을 426줄(비공백 기준) 이하로 정리했습니다.
+- **중복 통합·메서드 분해**:
+  - `HookRuntimeSupport.FormatKeyValuePairs<TValue>` 공용화로 `HookNoteProbes.BmsInject`·`LevelSelectorDisplaySupport`·`CustomAlbumRegistry`의 키-값 요약 포맷터 중복을 제거했습니다.
+  - `FileStampPathLogic.IsDisallowedFileName`을 추출해 `CustomAlbum`·`CustomAlbumRegistry`·`HasDisallowedRelativePathSegment`의 AppleDouble(`._*`)·Windows 예약 장치명 필터를 통합했습니다.
+  - `CustomConfig.Load`를 `ApplyCoreSettings`·`ApplyNoteMotionSettings`·`ApplyDiagnosticAndCacheSettings`로 분해하고, `EndsWithNewLine` 바이트 판별을 순수 메서드 `BufferEndsWithNewLine`으로 분리했습니다.
+  - `CompiledMemberHelper.TryGetInstanceMethodParams`, `ApplyTemplateExpressionHolder`, `FindUniqueCandidate<T>`, `FindMatchingMember<TMember>`, `ChartHasAnyNotes`, `FormatSkippedChannels` 헬퍼로 리플렉션·BMS 주입 보일러플레이트를 정리했습니다.
+  - `PatchTargetSupport.Resolution.PickBestByNameAndSignature`가 후보 0건일 때 중간 리스트를 할당하지 않도록 줄였고, `TrackSelectorReflectionSupport.cs`의 미사용 `using System.Collections.Generic;`을 제거했습니다.
+
+### 개선
+- `CustomBgmSupport.EvictBgmCacheEntry`가 `DisposeQuietly`를 재사용하고, `CustomBgaSupport.CleanupCustomBga`·`CustomJacketSupport.EvictJacketCacheEntry`의 정리 실패도 `LogRepeatedHookFailure`로 일관되게 기록하도록 바꿨습니다.
+- `CustomJacketSupport.TryReadJacketBytes`의 중복 길이 검증을 `ValidateJacketLength`로 통합하고, `RecordRecentServedJacket`이 `RemoveRecentServedJacket`을 재사용하도록 정리했습니다.
+
+### 테스트
+- `FileStampPathLogic.IsDisallowedFileName`(12건), `CustomConfig.BufferEndsWithNewLine`(18건), `CustomAlbum` BGA 경로 탈출·예약명·BMS 헤더 폴백·차트 우선순위·PMS 제외(5건) 단위 테스트를 추가했습니다(425 → 460개 통과).
+
+### 확인
+- 오프라인 빌드·단위 테스트 검증(이번 회차 실기 게임 실행 점검은 미실시): Release 빌드(`-warnaserror -p:SkipDeploy=true`) 경고 0·오류 0, 단위 테스트 460/460 통과, `tools/bodycheck`(`--self-test` 및 게임 인터롭 포함) 통과, `scripts/check_text_hygiene.py` 통과.
+
 ## [1.9.1] - 2027-01-02
 
 ### 수정
