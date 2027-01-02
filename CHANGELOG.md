@@ -2,6 +2,35 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.9.3] - 2027-01-02
+
+장문 파일·테스트 분할, 순수 탐색 로직 분리, 중복 헬퍼 통합, 안전성·성능·업데이트 내성 보강 및 단위 테스트 확장을 진행했습니다. 플레이 동작은 그대로입니다.
+
+### 리팩토링
+- **긴 파일 분할 (전 소스 484줄 이하, 전 테스트 496줄 이하)**:
+  - `PatchTargetSupport.Resolution.cs` → `PatchTargetSupport.TypeLookup.cs`(타입 해석·짧은 이름 색인) 분리
+  - `SafeTextReader.cs` → `SafeTextReader.FileIo.cs`(파일 공유 읽기·원자적 쓰기·줄 스트리밍) 분리 및 `TryGetEncodingPair` 중복 제거
+  - `PatchResolutionLogicTests.cs` → `PatchResolutionLogicTests.DispatchAndTypes.cs`(디스패처·중첩 타입·생성자·열거형 검증) 분리
+- **순수 로직 추출**: `CustomAlbum.Discovery.cs`의 확장자 순위·난이도 접미사·이미지 판별 순수 규칙을 `AlbumDiscoveryLogic.cs`로 분리했습니다.
+- **중복 통합·메서드 분해**:
+  - `HookInvocationSupport.DualWrapper`가 기존 `FindUniqueCandidate<T>`를 재사용하고, `ReflectionSupport.Instantiation.DescribeParameters`가 `JoinWithSeparator<T>`를 재사용하도록 통합했습니다.
+  - `TrackUnlockAllPatch`의 `IsParameterlessConcreteGetter`·`WarnIfTargetTypePresent`·`WarnOnce` 중복을 통합하고(깨진 인터롭 `ReturnType` 예외 격리 포함), `JudgeAllPerfectPatch.ForceBlueJudgement`에서 `ForceBlueTickData`를 분리했습니다.
+  - `CustomBgmSupport`에서 `CollectPinnedBgmPaths`·`AddPinnedAlbumAudioPaths`, `CustomBgmSupport.Loader`에서 `MapSniffedAudioType`·`CacheDecodedAudioClip` 헬퍼를 분리했습니다.
+
+### 안정성 · 성능 · 업데이트 내성
+- `SmokeTest`: `playtest-notes.txt` 저장을 `SafeTextReader.WriteAllTextAtomic`으로 교체하고 `tracks[i]`/`note`에 IL2CPP `Pointer != IntPtr.Zero` 생존 가드를 보강했습니다.
+- `CustomBgaSupport.Sync`: `TryStartBgaPlayback`·`CorrectBgaDrift`에 `double.IsFinite(videoLength)` 가드를 일관되게 추가했습니다(1회 조회).
+- `PatchResolutionLogic.MethodMatching.PickSingleArgumentConstructor`: 첫 생성자가 정확히 일치할 때 `assignable` 리스트를 지연 할당하도록 줄였습니다.
+- `ReflectionSupport.Instantiation.TryInvokeSingleArgCallback`: 리플렉션 폴백에 `[ThreadStatic]` 1인자 버퍼를 재사용하고 `finally`에서 비워 참조 누수를 막았습니다.
+- `HookInvocationSupport`: `FindAutoPlaySetter`에 `!IsGenericMethodDefinition && !ContainsGenericParameters` 가드를 추가하고 `BuildInvocationSignature`의 `StringBuilder` 초기 용량을 128로 잡았습니다.
+- `CustomBgmSupport`·`TrackSelectorHookSupport`·`FocusedTrackViewerProbe`: 예외 로그를 `FormatExceptionMessage`로 통일했습니다.
+
+### 테스트
+- `AlbumDiscoveryLogicTests`(26건), `BmsControlFlowTests`(5건), `PatchResolutionLogicTests.DispatchAndTypes`(3건: 디스패처 테이블 정합성·상태 머신 클로저·중첩 타입 해석) 단위 테스트를 추가했습니다(460 → 494개 통과).
+
+### 확인
+- 오프라인 빌드·단위 테스트 검증(이번 회차 실기 게임 실행 점검은 미실시): Release 빌드(`-warnaserror -p:SkipDeploy=true`) 경고 0·오류 0, 단위 테스트 494/494 통과, `tools/bodycheck`(`--self-test` 및 게임 인터롭 포함) 통과, `scripts/check_text_hygiene.py` 통과.
+
 ## [1.9.2] - 2027-01-02
 
 구조 정리·중복 제거·리소스 정리 진단 통일·순수 로직 단위 테스트 보강을 진행했습니다. 플레이 동작은 그대로입니다.
