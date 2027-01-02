@@ -317,5 +317,84 @@ namespace STARGAZER_custom_chart.Tests
             Assert.NotNull(album);
             Assert.EndsWith("bga.mp4", album!.BgaPath);
         }
+
+        [Fact]
+        public void TryLoad_RejectsBgaPathTraversal_AndFallsBackToCandidate()
+        {
+            string outsideBga = Path.Combine(Path.GetDirectoryName(_tempDir)!, "sgz_outside_" + Guid.NewGuid().ToString("N") + ".mp4");
+            try
+            {
+                File.WriteAllText(outsideBga, "outside-video");
+                File.WriteAllText(Path.Combine(_tempDir, "bga.mp4"), "local-video");
+                File.WriteAllText(Path.Combine(_tempDir, "info.txt"), "title = Test\nbga = ../" + Path.GetFileName(outsideBga) + "\n");
+                File.WriteAllText(Path.Combine(_tempDir, "chart.bms"), "#BPM 120");
+
+                CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+                Assert.NotNull(album);
+                Assert.EndsWith("bga.mp4", album!.BgaPath);
+            }
+            finally
+            {
+                if (File.Exists(outsideBga))
+                {
+                    File.Delete(outsideBga);
+                }
+            }
+        }
+
+        [Fact]
+        public void TryLoad_RejectsReservedDeviceNameInInfoBga_AndFallsBackToCandidate()
+        {
+            File.WriteAllText(Path.Combine(_tempDir, "bga.mp4"), "valid-mp4");
+            File.WriteAllText(Path.Combine(_tempDir, "info.txt"), "title = Test\nbga = CON.mp4\n");
+            File.WriteAllText(Path.Combine(_tempDir, "chart.bms"), "#BPM 120");
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.EndsWith("bga.mp4", album!.BgaPath);
+        }
+
+        [Fact]
+        public void TryLoad_UsesBmsHeaderFallback_WhenInfoTitleOrArtistMissing()
+        {
+            File.WriteAllText(Path.Combine(_tempDir, "chart.bms"), "#TITLE BmsTitle\n#ARTIST BmsArtist\n#BPM 120\n");
+            File.WriteAllText(Path.Combine(_tempDir, "info.txt"), "title = InfoTitle\n");
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.Equal("InfoTitle", album!.DisplayName);
+            Assert.Equal("BmsArtist", album.Artist);
+        }
+
+        [Fact]
+        public void TryLoad_WithoutGeneralChart_FallsBackStellarThenCosmicThenVoid()
+        {
+            File.WriteAllText(Path.Combine(_tempDir, "void.bms"), "#BPM 120");
+            File.WriteAllText(Path.Combine(_tempDir, "cosmic.bms"), "#BPM 120");
+            CustomAlbum? albumCosmic = CustomAlbum.TryLoad(_tempDir);
+            Assert.NotNull(albumCosmic);
+            Assert.EndsWith("cosmic.bms", albumCosmic!.BmsPath);
+
+            File.WriteAllText(Path.Combine(_tempDir, "stellar.bms"), "#BPM 120");
+            CustomAlbum? albumStellar = CustomAlbum.TryLoad(_tempDir);
+            Assert.NotNull(albumStellar);
+            Assert.EndsWith("stellar.bms", albumStellar!.BmsPath);
+        }
+
+        [Fact]
+        public void TryLoad_IgnoresPmsChartExtension()
+        {
+            File.WriteAllText(Path.Combine(_tempDir, "chart.pms"), "#BPM 120");
+            File.WriteAllText(Path.Combine(_tempDir, "music.ogg"), "dummy");
+
+            CustomAlbum? album = CustomAlbum.TryLoad(_tempDir);
+
+            Assert.NotNull(album);
+            Assert.Null(album!.BmsPath);
+            Assert.True(album.IsPlayable);
+        }
     }
 }
