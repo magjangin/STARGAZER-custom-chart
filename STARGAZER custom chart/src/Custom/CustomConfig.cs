@@ -255,37 +255,9 @@ namespace STARGAZER_custom_chart
                 WarnUnknownKeys(presentKeys);
                 AppendMissingEntries(filePath, presentKeys);
 
-                settings.AutoPlay = ReadBool(values, "autoplay", settings.AutoPlay);
-                settings.AllPerfect = ReadBool(values, "AllPerfect", settings.AllPerfect);
-                settings.AllPerfectCustomOnly = ReadBool(values, "AllPerfectCustomOnly", settings.AllPerfectCustomOnly);
-                settings.UnlockAll = ReadBool(values, "UnlockAll", settings.UnlockAll);
-
-                settings.NoteSway = ReadBool(values, "NoteSway", settings.NoteSway);
-                settings.NoteSwayAmplitude = ClampFloatSetting(values, "NoteSwayAmplitude", settings.NoteSwayAmplitude, 0f, 10000f);
-                settings.NoteSwaySpeed = ClampFloatSetting(values, "NoteSwaySpeed", settings.NoteSwaySpeed, 0f, 100f);
-                settings.NoteSwayDamping = ReadBool(values, "NoteSwayDamping", settings.NoteSwayDamping);
-                settings.NoteSwayDampingTime = ClampFloatSetting(values, "NoteSwayDampingTime", settings.NoteSwayDampingTime, 0f, 60f);
-
-                settings.NoteSpeedChaos = ReadBool(values, "NoteSpeedChaos", settings.NoteSpeedChaos);
-                settings.NoteSpeedChaosMin = ReadFloat(values, "NoteSpeedChaosMin", settings.NoteSpeedChaosMin);
-                settings.NoteSpeedChaosMax = ReadFloat(values, "NoteSpeedChaosMax", settings.NoteSpeedChaosMax);
-                settings.NoteSpeedChaosPerLane = ReadBool(values, "NoteSpeedChaosPerLane", settings.NoteSpeedChaosPerLane);
-                NormalizeSpeedChaosRange(settings);
-
-                settings.VerboseInvocationLogging = ReadBool(values, "VerboseInvocationLogging", settings.VerboseInvocationLogging);
-                settings.FocusedHarmonyInvocationLogging = ReadBool(values, "FocusedHarmonyInvocationLogging", settings.FocusedHarmonyInvocationLogging);
-                settings.RuntimeProbeLogging = ReadBool(values, "RuntimeProbeLogging", settings.RuntimeProbeLogging);
-                settings.TrackSelectorVerboseLogging = ReadBool(values, "TrackSelectorVerboseLogging", settings.TrackSelectorVerboseLogging);
-                settings.BgmCacheMaxEntries = ReadNonNegativeCacheLimit(values, "BgmCacheMaxEntries", settings.BgmCacheMaxEntries);
-                settings.JacketCacheMaxEntries = ReadNonNegativeCacheLimit(values, "JacketCacheMaxEntries", settings.JacketCacheMaxEntries);
-                settings.BgaEnabled = ReadBool(values, "BgaEnabled", settings.BgaEnabled);
-                settings.SmokeTest = ReadBool(values, "SmokeTest", settings.SmokeTest);
-                if (settings.SmokeTest)
-                {
-                    // 점검은 늘 같은 조건으로 돈다. 파일의 값은 그대로 둔다.
-                    settings.AutoPlay = true;
-                    settings.AllPerfect = false;
-                }
+                ApplyCoreSettings(settings, values);
+                ApplyNoteMotionSettings(settings, values);
+                ApplyDiagnosticAndCacheSettings(settings, values);
 
                 LogSettingsSummary(settings);
             }
@@ -295,6 +267,47 @@ namespace STARGAZER_custom_chart
             }
 
             return settings;
+        }
+
+        private static void ApplyCoreSettings(Settings settings, Dictionary<string, string> values)
+        {
+            settings.AutoPlay = ReadBool(values, "autoplay", settings.AutoPlay);
+            settings.AllPerfect = ReadBool(values, "AllPerfect", settings.AllPerfect);
+            settings.AllPerfectCustomOnly = ReadBool(values, "AllPerfectCustomOnly", settings.AllPerfectCustomOnly);
+            settings.UnlockAll = ReadBool(values, "UnlockAll", settings.UnlockAll);
+        }
+
+        private static void ApplyNoteMotionSettings(Settings settings, Dictionary<string, string> values)
+        {
+            settings.NoteSway = ReadBool(values, "NoteSway", settings.NoteSway);
+            settings.NoteSwayAmplitude = ClampFloatSetting(values, "NoteSwayAmplitude", settings.NoteSwayAmplitude, 0f, 10000f);
+            settings.NoteSwaySpeed = ClampFloatSetting(values, "NoteSwaySpeed", settings.NoteSwaySpeed, 0f, 100f);
+            settings.NoteSwayDamping = ReadBool(values, "NoteSwayDamping", settings.NoteSwayDamping);
+            settings.NoteSwayDampingTime = ClampFloatSetting(values, "NoteSwayDampingTime", settings.NoteSwayDampingTime, 0f, 60f);
+
+            settings.NoteSpeedChaos = ReadBool(values, "NoteSpeedChaos", settings.NoteSpeedChaos);
+            settings.NoteSpeedChaosMin = ReadFloat(values, "NoteSpeedChaosMin", settings.NoteSpeedChaosMin);
+            settings.NoteSpeedChaosMax = ReadFloat(values, "NoteSpeedChaosMax", settings.NoteSpeedChaosMax);
+            settings.NoteSpeedChaosPerLane = ReadBool(values, "NoteSpeedChaosPerLane", settings.NoteSpeedChaosPerLane);
+            NormalizeSpeedChaosRange(settings);
+        }
+
+        private static void ApplyDiagnosticAndCacheSettings(Settings settings, Dictionary<string, string> values)
+        {
+            settings.VerboseInvocationLogging = ReadBool(values, "VerboseInvocationLogging", settings.VerboseInvocationLogging);
+            settings.FocusedHarmonyInvocationLogging = ReadBool(values, "FocusedHarmonyInvocationLogging", settings.FocusedHarmonyInvocationLogging);
+            settings.RuntimeProbeLogging = ReadBool(values, "RuntimeProbeLogging", settings.RuntimeProbeLogging);
+            settings.TrackSelectorVerboseLogging = ReadBool(values, "TrackSelectorVerboseLogging", settings.TrackSelectorVerboseLogging);
+            settings.BgmCacheMaxEntries = ReadNonNegativeCacheLimit(values, "BgmCacheMaxEntries", settings.BgmCacheMaxEntries);
+            settings.JacketCacheMaxEntries = ReadNonNegativeCacheLimit(values, "JacketCacheMaxEntries", settings.JacketCacheMaxEntries);
+            settings.BgaEnabled = ReadBool(values, "BgaEnabled", settings.BgaEnabled);
+            settings.SmokeTest = ReadBool(values, "SmokeTest", settings.SmokeTest);
+            if (settings.SmokeTest)
+            {
+                // 점검은 늘 같은 조건으로 돈다. 파일의 값은 그대로 둔다.
+                settings.AutoPlay = true;
+                settings.AllPerfect = false;
+            }
         }
 
         private static Settings CreateDefaultSettings()

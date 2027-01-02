@@ -316,5 +316,29 @@ namespace STARGAZER_custom_chart.Tests
             string content = File.ReadAllText(configPath);
             Assert.Contains("UnlockAll=", content);
         }
+
+        [Theory]
+        [InlineData(65001, new byte[] { 0x0A }, true)]
+        [InlineData(65001, new byte[] { 0x0D }, true)]
+        [InlineData(65001, new byte[] { 0x41 }, false)]
+        [InlineData(65001, new byte[] { }, false)]
+        [InlineData(1200, new byte[] { 0x0A, 0x00 }, true)]
+        [InlineData(1200, new byte[] { 0x0D, 0x00 }, true)]
+        [InlineData(1200, new byte[] { 0x00, 0x0A }, false)]
+        [InlineData(1200, new byte[] { 0x0A }, false)]
+        [InlineData(1201, new byte[] { 0x00, 0x0A }, true)]
+        [InlineData(1201, new byte[] { 0x00, 0x0D }, true)]
+        [InlineData(1201, new byte[] { 0x0A, 0x00 }, false)]
+        [InlineData(12000, new byte[] { 0x0A, 0x00, 0x00, 0x00 }, true)]
+        [InlineData(12000, new byte[] { 0x0D, 0x00, 0x00, 0x00 }, true)]
+        [InlineData(12000, new byte[] { 0x00, 0x00, 0x00, 0x0A }, false)]
+        [InlineData(12000, new byte[] { 0x0A, 0x00 }, false)]
+        [InlineData(12001, new byte[] { 0x00, 0x00, 0x00, 0x0A }, true)]
+        [InlineData(12001, new byte[] { 0x00, 0x00, 0x00, 0x0D }, true)]
+        [InlineData(12001, new byte[] { 0x0A, 0x00, 0x00, 0x00 }, false)]
+        public void BufferEndsWithNewLine_HandlesAllSupportedEncodingsAndTruncatedTails(int codePage, byte[] tail, bool expected)
+        {
+            Assert.Equal(expected, CustomConfig.BufferEndsWithNewLine(tail, codePage));
+        }
     }
 }
