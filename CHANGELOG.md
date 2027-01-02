@@ -2,6 +2,21 @@
 
 > 릴리즈 버전 항목은 `## [x.y.z] - 날짜` 형식으로 쓴다. `tools/release.ps1`이 이 항목을 찾아 GitHub 릴리즈 노트 본문으로 쓴다(csproj `<Version>`·`AssemblyInfo.cs` MelonInfo와 버전이 같아야 함). 날짜 항목은 작업 기록이다.
 
+## [1.8.15] - 2027-01-02
+
+600줄을 넘던 소스·테스트 파일을 분할하고 중복 I/O·세터 호출·긴 초기화 함수를 정리했습니다. 플레이 동작은 그대로입니다.
+
+### 리팩토링
+- **600줄 초과 파일 0건 달성**: `CustomBgaSupport.cs` → `CustomBgaSupport.Sync.cs`, `BmsChart.PostProcess.cs` → `BmsChart.Helpers.cs`, `LevelSelectorDisplaySupport.cs` → `LevelSelectorDisplaySupport.Setters.cs`, `BmsChartTests.EdgeCases.cs` → `BmsChartTests.BpmAndLimits.cs`로 분할했습니다.
+- **중복 I/O·헬퍼 통합**: 음원 헤더 판별을 `AudioFormatLogic.SniffFile`(부분 읽기 루프 포함)로 통합하고 `CustomAlbum`·`CustomBgmSupport.Loader`에서 재사용했으며, `CustomJacketSupport`가 `SafeTextReader.ReadStreamChunk`를 공유하도록 정리했습니다.
+- **긴 메서드 분해**: `LevelSelectorDisplaySupport`의 단일 문자열 세터 캐시 호출을 `TryInvokeCachedStringSetter`로 통합하고 `ApplyCustomLevelDisplay`, `JudgeAllPerfectPatch.Initialize`, `TrackUnlockAllPatch.Initialize`, `HookNoteProbes.BmsInject.TryBuildMeasureArea`, `SafeTextReader.DetectStreamEncoding`, `CustomBgmSupport.Loader.StartCustomAudioClipLoad`, `CustomBgaSupport.Sync`의 시각 클램프·탐색 헬퍼를 분리했습니다.
+
+### 개선
+- `JudgeAllPerfectPatch`·`TrackUnlockAllPatch`의 열거형 검증 실패 시 `[Health]` 상태 문구를 원인별로 정확히 구분했습니다(`타입 불일치` / `값 변경됨` / `검증 실패`).
+
+### 테스트
+- `AudioFormatLogic.SniffFile`(빈 파일·짧은 파일·공유 쓰기 핸들·512바이트 초과) 및 `SafeTextReader.ReadStreamChunk`(오프셋·EOF) 단위 테스트를 추가했습니다(416 → 418개 통과).
+
 ## [1.8.14] - 2027-01-01
 
 곡 정보 파일을 더 너그럽게 읽습니다. 플레이 동작은 그대로입니다.

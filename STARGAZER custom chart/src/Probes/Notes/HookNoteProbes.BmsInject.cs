@@ -232,11 +232,6 @@ namespace STARGAZER_custom_chart
             NotePropertyInjectorMetadata? propMeta,
             BmsInjectStats stats)
         {
-            // Retry 시 Pattern 인스턴스가 재사용되면 이전 주입 차트의 0번 마디가 templateArea가 될 수 있다.
-            // 0번 마디가 비-4/4(#00002:0.5)였더라도 마디 길이 기준은 항상 표준 4/4(4/1)를 쓴다.
-            const int BaseMeasureBeats = 4;
-            const int BaseMeasureSplit = 1;
-
             object? newArea = TryInstantiateArea(areaType, layer, areaMeta);
             if (newArea is null)
             {
@@ -244,30 +239,8 @@ namespace STARGAZER_custom_chart
                 return null;
             }
 
-            object areaLength = templateLength;
-            (int lengthNum, int lengthDenom) = BmsInjectionMath.ComputeMeasureLengthFraction(
-                measure.LengthRatio,
-                BaseMeasureBeats,
-                BaseMeasureSplit);
-
-            object? customLength = CreateBeatInfo(beatInfoType, beatInfoMeta);
-            if (customLength is not null && TryWriteBeatInfoPosition(customLength, beatInfoMeta, lengthNum, lengthDenom))
-            {
-                areaLength = customLength;
-            }
-            else if (LogOnce($"BmsInject.AreaLengthFallback.{areaType.FullName}"))
-            {
-                MelonLogger.Warning($"[BmsInject] 마디 {measure.Index} 전용 length BeatInfo 생성/기록에 실패해 템플릿 길이를 사용합니다.");
-            }
-
-            if (areaMeta.FastAreaBpmSetter is not null) areaMeta.FastAreaBpmSetter(newArea, measure.Bpm);
-            else TrySetValueByNameCandidates(newArea, AreaBpmNames, measure.Bpm);
-
-            if (areaMeta.FastLengthSetter is not null) areaMeta.FastLengthSetter(newArea, areaLength);
-            else TrySetValueByNameCandidates(newArea, LengthNames, areaLength);
-
-            if (areaMeta.FastTargetLayerSetter is not null) areaMeta.FastTargetLayerSetter(newArea, layer);
-            else TrySetValueByNameCandidates(newArea, TargetLayerNames, layer);
+            object areaLength = ResolveAreaLength(measure, areaType, beatInfoType, templateLength, beatInfoMeta);
+            ApplyAreaFields(newArea, measure, areaLength, layer, areaMeta);
 
             object? notesValue = UnwrapAliveIl2Cpp(areaMeta.FastNotesGetter is not null
                 ? areaMeta.FastNotesGetter(newArea)
@@ -278,23 +251,69 @@ namespace STARGAZER_custom_chart
                 return null;
             }
 
-            MethodInfo? notesAddMethod = areaMeta.NotesAddMethod;
-            Action<object, object?>? notesFastAdd = areaMeta.NotesFastAdd;
-            if (notesAddMethod is null)
-            {
-                CollectionAccessor notesAccessor = GetCollectionAccessor(notesValue.GetType());
-                notesAddMethod = notesAccessor.AddMethod;
-                notesFastAdd = notesAccessor.FastAdd;
-                areaMeta.NotesAddMethod ??= notesAddMethod;
-                areaMeta.NotesFastAdd ??= notesFastAdd;
-            }
-
+            (Action<object, object?>? notesFastAdd, MethodInfo? notesAddMethod) = ResolveNotesAddAccessor(notesValue, areaMeta);
             PopulateMeasureNotes(
                 measure, newArea, notesValue, notesFastAdd, notesAddMethod,
                 noteType, beatInfoType, templateNote, templateExprHolder,
                 laneUids, beatInfoMeta, noteMeta, propMeta, stats);
 
             return newArea;
+        }
+
+        private static object ResolveAreaLength(
+            BmsMeasure measure,
+            Type areaType,
+            Type beatInfoType,
+            object templateLength,
+            BeatInfoInjectorMetadata beatInfoMeta)
+        {
+            // Retry 시 Pattern 인스턴스가 재사용되면 이전 주입 차트의 0번 마디가 templateArea가 될 수 있다.
+            // 0번 마디가 비-4/4(#00002:0.5)였더라도 마디 길이 기준은 항상 표준 4/4(4/1)를 쓴다.
+            const int BaseMeasureBeats = 4;
+            const int BaseMeasureSplit = 1;
+
+            (int lengthNum, int lengthDenom) = BmsInjectionMath.ComputeMeasureLengthFraction(
+                measure.LengthRatio,
+                BaseMeasureBeats,
+                BaseMeasureSplit);
+
+            object? customLength = CreateBeatInfo(beatInfoType, beatInfoMeta);
+            if (customLength is not null && TryWriteBeatInfoPosition(customLength, beatInfoMeta, lengthNum, lengthDenom))
+            {
+                return customLength;
+            }
+
+            if (LogOnce($"BmsInject.AreaLengthFallback.{areaType.FullName}"))
+            {
+                MelonLogger.Warning($"[BmsInject] 마디 {measure.Index} 전용 length BeatInfo 생성/기록에 실패해 템플릿 길이를 사용합니다.");
+            }
+
+            return templateLength;
+        }
+
+        private static void ApplyAreaFields(object newArea, BmsMeasure measure, object areaLength, object layer, AreaInjectorMetadata areaMeta)
+        {
+            if (areaMeta.FastAreaBpmSetter is not null) areaMeta.FastAreaBpmSetter(newArea, measure.Bpm);
+            else TrySetValueByNameCandidates(newArea, AreaBpmNames, measure.Bpm);
+
+            if (areaMeta.FastLengthSetter is not null) areaMeta.FastLengthSetter(newArea, areaLength);
+            else TrySetValueByNameCandidates(newArea, LengthNames, areaLength);
+
+            if (areaMeta.FastTargetLayerSetter is not null) areaMeta.FastTargetLayerSetter(newArea, layer);
+            else TrySetValueByNameCandidates(newArea, TargetLayerNames, layer);
+        }
+
+        private static (Action<object, object?>? FastAdd, MethodInfo? AddMethod) ResolveNotesAddAccessor(object notesValue, AreaInjectorMetadata areaMeta)
+        {
+            if (areaMeta.NotesAddMethod is not null)
+            {
+                return (areaMeta.NotesFastAdd, areaMeta.NotesAddMethod);
+            }
+
+            CollectionAccessor notesAccessor = GetCollectionAccessor(notesValue.GetType());
+            areaMeta.NotesAddMethod ??= notesAccessor.AddMethod;
+            areaMeta.NotesFastAdd ??= notesAccessor.FastAdd;
+            return (notesAccessor.FastAdd, notesAccessor.AddMethod);
         }
 
         private static void PopulateMeasureNotes(

@@ -36,31 +36,10 @@ namespace STARGAZER_custom_chart
                 return CustomAudioLoadState.Unavailable;
             }
 
-            if (CustomBgmFailedCache.TryGetValue(fullPath, out DateTime failedWriteUtc))
+            CustomAudioLoadState? cachedState = CheckBgmCacheOrInProgress(fullPath, lastWriteUtc, out readyClip);
+            if (cachedState is { } resolved)
             {
-                if (failedWriteUtc == lastWriteUtc)
-                {
-                    return CustomAudioLoadState.Unavailable;
-                }
-
-                CustomBgmFailedCache.Remove(fullPath);
-            }
-
-            if (CustomBgmClipCache.TryGetValue(fullPath, out BgmCacheEntry? cached))
-            {
-                if (cached.Clip != null && cached.Clip.Pointer != IntPtr.Zero && cached.LastWriteUtc == lastWriteUtc)
-                {
-                    cached.LastAccessSeq = ++_bgmAccessSeq;
-                    readyClip = cached.Clip;
-                    return CustomAudioLoadState.Ready;
-                }
-
-                EvictBgmCacheEntry(fullPath);
-            }
-
-            if (CustomBgmLoadsInProgress.Contains(fullPath))
-            {
-                return CustomAudioLoadState.Loading;
+                return resolved;
             }
 
             // 새로 디코딩할 때만(캐시 적중 경로 제외) 파일 머리를 읽어 실제 형식을 본다(AudioFormatLogic 주석 참고).
@@ -88,6 +67,34 @@ namespace STARGAZER_custom_chart
             }
         }
 
+        private static CustomAudioLoadState? CheckBgmCacheOrInProgress(string fullPath, DateTime lastWriteUtc, out AudioClip? readyClip)
+        {
+            readyClip = null;
+            if (CustomBgmFailedCache.TryGetValue(fullPath, out DateTime failedWriteUtc))
+            {
+                if (failedWriteUtc == lastWriteUtc)
+                {
+                    return CustomAudioLoadState.Unavailable;
+                }
+
+                CustomBgmFailedCache.Remove(fullPath);
+            }
+
+            if (CustomBgmClipCache.TryGetValue(fullPath, out BgmCacheEntry? cached))
+            {
+                if (cached.Clip != null && cached.Clip.Pointer != IntPtr.Zero && cached.LastWriteUtc == lastWriteUtc)
+                {
+                    cached.LastAccessSeq = ++_bgmAccessSeq;
+                    readyClip = cached.Clip;
+                    return CustomAudioLoadState.Ready;
+                }
+
+                EvictBgmCacheEntry(fullPath);
+            }
+
+            return CustomBgmLoadsInProgress.Contains(fullPath) ? CustomAudioLoadState.Loading : null;
+        }
+
         private static AudioType ResolveAudioType(string path)
         {
             ReadOnlySpan<char> ext = Path.GetExtension(path.AsSpan());
@@ -106,14 +113,7 @@ namespace STARGAZER_custom_chart
             SniffedAudioFormat sniffed;
             try
             {
-                Span<byte> head = stackalloc byte[AudioFormatLogic.SniffLength];
-                int read;
-                using (var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                {
-                    read = stream.Read(head);
-                }
-
-                sniffed = AudioFormatLogic.Sniff(head.Slice(0, read));
+                sniffed = AudioFormatLogic.SniffFile(fullPath);
             }
             catch (Exception ex)
             {

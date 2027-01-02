@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Text;
 using Xunit;
 
@@ -108,6 +109,48 @@ namespace STARGAZER_custom_chart.Tests
         {
             var format = Enum.Parse<SniffedAudioFormat>(formatName);
             Assert.Equal(expected, AudioFormatLogic.ContradictsExtension(format, extension));
+        }
+
+        [Fact]
+        public void SniffFile_ReadsShortEmptyAndSharedWriteFiles()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), "sgz_sniff_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                string emptyPath = Path.Combine(tempDir, "empty.ogg");
+                File.WriteAllBytes(emptyPath, Array.Empty<byte>());
+                Assert.Equal(SniffedAudioFormat.Unknown, AudioFormatLogic.SniffFile(emptyPath));
+
+                string vorbisPath = Path.Combine(tempDir, "vorbis.ogg");
+                byte[] vorbisHead = OggFirstPage(Concat(new byte[] { 0x01 }, "vorbis\0\0\0\0"));
+                File.WriteAllBytes(vorbisPath, vorbisHead);
+                Assert.Equal(SniffedAudioFormat.OggVorbis, AudioFormatLogic.SniffFile(vorbisPath));
+
+                string flacSharedPath = Path.Combine(tempDir, "shared.flac");
+                using (var writer = new FileStream(flacSharedPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    byte[] flacHead = Encoding.ASCII.GetBytes("fLaC\0\0\0\"");
+                    writer.Write(flacHead, 0, flacHead.Length);
+                    writer.Flush();
+
+                    Assert.Equal(SniffedAudioFormat.Flac, AudioFormatLogic.SniffFile(flacSharedPath));
+                }
+
+                string paddedOpusPath = Path.Combine(tempDir, "opus_long.ogg");
+                byte[] opusHead = OggFirstPage(Encoding.ASCII.GetBytes("OpusHead\u0001\u0002"));
+                var padded = new byte[AudioFormatLogic.SniffLength + 128];
+                opusHead.CopyTo(padded, 0);
+                File.WriteAllBytes(paddedOpusPath, padded);
+                Assert.Equal(SniffedAudioFormat.OggOpus, AudioFormatLogic.SniffFile(paddedOpusPath));
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir))
+                {
+                    Directory.Delete(tempDir, recursive: true);
+                }
+            }
         }
     }
 }

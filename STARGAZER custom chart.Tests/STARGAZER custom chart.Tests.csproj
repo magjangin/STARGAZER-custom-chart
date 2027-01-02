@@ -24,6 +24,7 @@
     <Compile Include="..\STARGAZER custom chart\src\Bms\BmsChart.Definitions.cs" Link="Source\BmsChart.Definitions.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Bms\BmsChart.Measures.cs" Link="Source\BmsChart.Measures.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Bms\BmsChart.PostProcess.cs" Link="Source\BmsChart.PostProcess.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Bms\BmsChart.Helpers.cs" Link="Source\BmsChart.Helpers.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Core\GameVersionLogic.cs" Link="Source\GameVersionLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Custom\CustomAlbum.cs" Link="Source\CustomAlbum.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Custom\CustomConfig.cs" Link="Source\CustomConfig.cs" />

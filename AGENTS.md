@@ -4,7 +4,7 @@
 - **Steam App ID**: `3446490` / **Steam Build ID**: `21205351` (Depot `3446491`, Manifest `9032179953170623906`, 게임 `1.0.7.001`)
 - **검증 상태**: xUnit(`net8.0`) + `bodycheck`(`net8.0` 도구가 모드 본체를 `net6.0` 참조로 컴파일 검사) + 실기 스모크/플레이 검증 완료 (상세: [CHANGELOG.md](CHANGELOG.md))
 
-## 핵심 불변 규칙 (Always-On Invariants)
+## 핵심 불변 규칙 (Always-On Invariants · Do-Not-Touch 보호 구역)
 
 1. **고정 빌드 & 일관성 유지**: `GameVersionLogic.PinnedSteamBuildId`(`21205351`)와 본 문서의 Steam App/Build ID는 항상 일치시켜야 하며(`RepositoryConsistencyTests` 강제), Steam `.acf` 파일은 에이전트가 임의로 수정하지 않는다.
 2. **오프라인 영구 보존**: Goldberg Emulator(`SteamInternal_SteamAPI_Init` 지원 7.3MB `steam_api64.dll` + `steam_appid.txt`) 구성을 유지하며 일반 1.6MB 릴리즈로 교체하지 않는다.
