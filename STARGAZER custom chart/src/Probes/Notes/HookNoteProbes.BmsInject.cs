@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Text;
 using MelonLoader;
 
 namespace STARGAZER_custom_chart
@@ -470,28 +469,6 @@ namespace STARGAZER_custom_chart
         }
 
         private static string FormatSoundKinds(IReadOnlyDictionary<string, BmsNoteKind> soundKinds)
-        {
-            if (soundKinds.Count == 0)
-            {
-                return "<none>";
-            }
-
-            var sb = new StringBuilder();
-            bool first = true;
-            foreach (KeyValuePair<string, BmsNoteKind> kvp in soundKinds)
-            {
-                if (!first)
-                {
-                    sb.Append(", ");
-                }
-
-                first = false;
-                sb.Append(kvp.Key);
-                sb.Append('=');
-                sb.Append(kvp.Value);
-            }
-
-            return sb.ToString();
-        }
+            => FormatKeyValuePairs(soundKinds, "=", ", ", emptyText: "<none>");
     }
 }

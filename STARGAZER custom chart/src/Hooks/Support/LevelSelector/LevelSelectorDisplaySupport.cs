@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using MelonLoader;
 using UnityEngine;
 
@@ -303,29 +302,7 @@ namespace STARGAZER_custom_chart
         }
 
         private static string FormatLevelSummary(IReadOnlyDictionary<string, string> levels)
-        {
-            if (levels.Count == 0)
-            {
-                return string.Empty;
-            }
-
-            var sb = new StringBuilder();
-            bool first = true;
-            foreach (KeyValuePair<string, string> kvp in levels)
-            {
-                if (!first)
-                {
-                    sb.Append(", ");
-                }
-
-                first = false;
-                sb.Append(kvp.Key);
-                sb.Append('=');
-                sb.Append(kvp.Value);
-            }
-
-            return sb.ToString();
-        }
+            => FormatKeyValuePairs(levels, "=", ", ");
 
         // 플레이 화면(Play.Widgets.CurrentTrackViewer). 여기 levelText는 LevelItem이 아니라
         // TextProvider라서 DoTextSetter(string)로 직접 쓴다.

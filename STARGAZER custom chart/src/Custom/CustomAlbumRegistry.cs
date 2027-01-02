@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using MelonLoader;
 
 namespace STARGAZER_custom_chart
@@ -118,11 +117,11 @@ namespace STARGAZER_custom_chart
 
                 string levelBms = album.LevelBmsPaths.Count == 0
                     ? string.Empty
-                    : FormatKeyValueSummary(" levelBms=", album.LevelBmsPaths, ':', describeValue: true);
+                    : StargazerCustomChartMod.FormatKeyValuePairs(album.LevelBmsPaths, ":", "/", " levelBms=", string.Empty, Describe);
 
                 string levels = album.Info is null || album.Info.Levels.Count == 0
                     ? "<none>"
-                    : FormatKeyValueSummary(string.Empty, album.Info.Levels, '=', describeValue: false);
+                    : StargazerCustomChartMod.FormatKeyValuePairs(album.Info.Levels, "=", "/");
 
                 MelonLogger.Msg($"[Album] {album.Name}: title={album.DisplayName} artist={album.Artist} "
                     + $"bms={Describe(album.BmsPath)}{levelBms} music={Describe(album.MusicPath)} jacket={Describe(album.JacketPath)} "
@@ -130,30 +129,6 @@ namespace STARGAZER_custom_chart
             }
 
             MelonLogger.Msg($"[Album] 총 {albums.Count}개 앨범을 찾았습니다.");
-        }
-
-        private static string FormatKeyValueSummary(
-            string prefix,
-            IReadOnlyDictionary<string, string> entries,
-            char separator,
-            bool describeValue)
-        {
-            var sb = new StringBuilder(prefix);
-            bool first = true;
-            foreach (KeyValuePair<string, string> kvp in entries)
-            {
-                if (!first)
-                {
-                    sb.Append('/');
-                }
-
-                first = false;
-                sb.Append(kvp.Key);
-                sb.Append(separator);
-                sb.Append(describeValue ? Describe(kvp.Value) : kvp.Value);
-            }
-
-            return sb.ToString();
         }
 
         private static CustomAlbum? TryLoadAlbum(string directoryPath)
