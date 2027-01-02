@@ -118,13 +118,7 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                int frame = CurrentNoteMotionFrame();
-                if (_noteMotionLastActiveFrame != frame)
-                {
-                    _noteMotionLastActiveFrame = frame;
-                    _noteMotionActiveTick++;
-                }
-
+                int frame = AdvanceNoteMotionFrame();
                 bool hasKnown = NoteMotionStates.TryGetValue(note.Pointer, out NoteMotionState? known);
                 if (hasKnown && known!.LastFrame == frame)
                 {
@@ -157,12 +151,7 @@ namespace STARGAZER_custom_chart
                     UpdateNoteVelocity(state, basePosition, deltatime);
                 }
 
-                state.BasePosition = basePosition;
-                state.LastDeltatime = deltatime;
-                state.HasBase = true;
-                state.LastFrame = frame;
-                state.LastActiveTick = _noteMotionActiveTick;
-
+                state.RememberBase(basePosition, deltatime, frame, _noteMotionActiveTick);
                 (float offsetX, float offsetY) = ComputeNoteMotionOffset(state, deltatime);
                 if ((offsetX != 0f || offsetY != 0f) && float.IsFinite(offsetX) && float.IsFinite(offsetY))
                 {
@@ -178,6 +167,19 @@ namespace STARGAZER_custom_chart
             {
                 WarnNoteMotionOnce("postfix", ex);
             }
+        }
+
+        /// <summary>지금 프레임 번호. 프레임이 바뀐 첫 호출에서만 활성 틱을 하나 올린다.</summary>
+        private static int AdvanceNoteMotionFrame()
+        {
+            int frame = CurrentNoteMotionFrame();
+            if (_noteMotionLastActiveFrame != frame)
+            {
+                _noteMotionLastActiveFrame = frame;
+                _noteMotionActiveTick++;
+            }
+
+            return frame;
         }
 
         private static (float X, float Y) ComputeNoteMotionOffset(NoteMotionState state, float deltatime)
@@ -510,6 +512,15 @@ namespace STARGAZER_custom_chart
             public float SwayPhase;
             public bool SwayOnX = true;
             public float ChaosFactor = 1f;
+
+            public void RememberBase(Vector2 basePosition, float deltatime, int frame, int activeTick)
+            {
+                BasePosition = basePosition;
+                LastDeltatime = deltatime;
+                HasBase = true;
+                LastFrame = frame;
+                LastActiveTick = activeTick;
+            }
         }
 
         private sealed class NoteMotionLane

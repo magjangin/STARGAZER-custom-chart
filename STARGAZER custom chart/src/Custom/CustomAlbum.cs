@@ -148,19 +148,8 @@ namespace STARGAZER_custom_chart
             }
 
             var album = new CustomAlbum(directoryPath);
-            string[] files;
-            try
-            {
-                // macOS 부속 파일(._이름)과 Windows 예약 장치 이름(CON/NUL/COM1 등)은 진짜 파일 대신 골라지지 않게 제외한다.
-                files = Array.FindAll(Directory.GetFiles(directoryPath), static f =>
-                {
-                    string name = Path.GetFileName(f);
-                    return !name.StartsWith("._", StringComparison.Ordinal)
-                        && !FileStampPathLogic.IsWindowsReservedDeviceName(name);
-                });
-                Array.Sort(files, StringComparer.OrdinalIgnoreCase);
-            }
-            catch
+            string[]? files = ListUsableFiles(directoryPath);
+            if (files is null)
             {
                 return null;
             }
@@ -186,21 +175,45 @@ namespace STARGAZER_custom_chart
             album.Info = infoPath is null ? null : CustomTrackInfo.TryParse(infoPath);
             album.BgaPath = ResolveBgaPath(directoryPath, byName, album.Info?.Bga);
 
-            var warnedLargePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            album.WarnIfTooLarge(album.BmsPath, "BMS", warnedLargePaths);
-            foreach (string levelBms in album._levelBmsPaths.Values)
-            {
-                album.WarnIfTooLarge(levelBms, "BMS", warnedLargePaths);
-            }
-            album.WarnIfTooLarge(infoPath, "info", warnedLargePaths);
-
-            var sniffedAudioPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            album.WarnIfUnplayableAudio(album.MusicPath, "음원", sniffedAudioPaths);
-            album.WarnIfUnplayableAudio(album.PreviewPath, "프리뷰", sniffedAudioPaths);
-
+            album.WarnAboutUnusableFiles(infoPath);
             album.LoadBmsHeaderFallback();
 
             return album;
+        }
+
+        /// <summary>폴더의 파일을 이름순으로. macOS 부속 파일(._이름)과 Windows 예약 장치 이름(CON/NUL/COM1 등)은 진짜 파일 대신 골라지지 않게 뺀다.</summary>
+        private static string[]? ListUsableFiles(string directoryPath)
+        {
+            try
+            {
+                string[] files = Array.FindAll(Directory.GetFiles(directoryPath), static f =>
+                {
+                    string name = Path.GetFileName(f);
+                    return !name.StartsWith("._", StringComparison.Ordinal)
+                        && !FileStampPathLogic.IsWindowsReservedDeviceName(name);
+                });
+                Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+                return files;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private void WarnAboutUnusableFiles(string? infoPath)
+        {
+            var warnedLargePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            WarnIfTooLarge(BmsPath, "BMS", warnedLargePaths);
+            foreach (string levelBms in _levelBmsPaths.Values)
+            {
+                WarnIfTooLarge(levelBms, "BMS", warnedLargePaths);
+            }
+            WarnIfTooLarge(infoPath, "info", warnedLargePaths);
+
+            var sniffedAudioPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            WarnIfUnplayableAudio(MusicPath, "음원", sniffedAudioPaths);
+            WarnIfUnplayableAudio(PreviewPath, "프리뷰", sniffedAudioPaths);
         }
 
         private static string? ResolveBgaPath(string directoryPath, Dictionary<string, string> byName, string? infoBga)

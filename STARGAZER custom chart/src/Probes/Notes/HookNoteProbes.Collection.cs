@@ -54,53 +54,14 @@ namespace STARGAZER_custom_chart
                 return cached;
             }
 
-            PropertyInfo? countProp = null;
-            try
-            {
-                countProp = type.GetProperty("Count", InstanceMemberFlags)
-                    ?? type.GetProperty("Length", InstanceMemberFlags);
-            }
-            catch
-            {
-                PropertyInfo[] props = PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags);
-                for (int i = 0; i < props.Length; i++)
-                {
-                    PropertyInfo p = props[i];
-                    if (p.CanRead && PatchResolutionLogic.SafeGetIndexParameters(p) is { Length: 0 }
-                        && (string.Equals(p.Name, "Count", StringComparison.Ordinal) || string.Equals(p.Name, "Length", StringComparison.Ordinal)))
-                    {
-                        countProp = p;
-                        break;
-                    }
-                }
-            }
-
+            PropertyInfo? countProp = FindCountProperty(type);
             MethodInfo[] methods = PatchResolutionLogic.SafeGetMethods(type, InstanceMemberFlags);
-
-            MethodInfo? getItemMethod = null;
-            try
-            {
-                getItemMethod = type.GetMethod("get_Item", InstanceMemberFlags, null, SingleIntParamTypes, null);
-            }
-            catch
-            {
-                getItemMethod = FindCollectionMethod(methods, "get_Item", 1, typeof(int));
-            }
-
+            MethodInfo? getItemMethod = FindExactCollectionMethod(type, methods, "get_Item", SingleIntParamTypes);
+            MethodInfo? clearMethod = FindExactCollectionMethod(type, methods, "Clear", Type.EmptyTypes);
             MethodInfo? addMethod = FindCollectionMethod(methods, "Add", 1, firstParamType: null);
             Type? addItemType = addMethod is not null && PatchResolutionLogic.SafeGetParameters(addMethod) is { Length: 1 } addParams
                 ? addParams[0].ParameterType
                 : null;
-
-            MethodInfo? clearMethod = null;
-            try
-            {
-                clearMethod = type.GetMethod("Clear", InstanceMemberFlags, null, Type.EmptyTypes, null);
-            }
-            catch
-            {
-                clearMethod = FindCollectionMethod(methods, "Clear", 0, firstParamType: null);
-            }
 
             var resolved = new CollectionAccessor(
                 countProp,
@@ -114,6 +75,33 @@ namespace STARGAZER_custom_chart
                 CompiledMemberHelper.BuildCollectionClear(clearMethod));
             CollectionAccessorCache.TryAdd(type, resolved);
             return resolved;
+        }
+
+        private static PropertyInfo? FindCountProperty(Type type)
+        {
+            try
+            {
+                return type.GetProperty("Count", InstanceMemberFlags)
+                    ?? type.GetProperty("Length", InstanceMemberFlags);
+            }
+            catch
+            {
+                // 같은 이름이 여럿이거나 못 읽는 형식이 섞여 있으면 하나씩 확인한다.
+                return Array.Find(PatchResolutionLogic.SafeGetProperties(type, InstanceMemberFlags), static p =>
+                    p.CanRead && PatchResolutionLogic.SafeGetIndexParameters(p) is { Length: 0 } && p.Name is "Count" or "Length");
+            }
+        }
+
+        private static MethodInfo? FindExactCollectionMethod(Type type, MethodInfo[] methods, string name, Type[] parameters)
+        {
+            try
+            {
+                return type.GetMethod(name, InstanceMemberFlags, null, parameters, null);
+            }
+            catch
+            {
+                return FindCollectionMethod(methods, name, parameters.Length, parameters.Length > 0 ? parameters[0] : null);
+            }
         }
 
         private static MethodInfo? FindCollectionMethod(MethodInfo[] methods, string name, int paramCount, Type? firstParamType)
