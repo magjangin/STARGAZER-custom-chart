@@ -126,6 +126,17 @@ namespace STARGAZER_custom_chart
                 || prefix.Equals("LPT", StringComparison.OrdinalIgnoreCase);
         }
 
+        // macOS AppleDouble("._*") 또는 Windows 예약 장치 이름(CON/NUL/COM1 등) 여부.
+        internal static bool IsDisallowedFileName(string? fileName)
+            => !string.IsNullOrWhiteSpace(fileName) && IsDisallowedFileName(fileName.AsSpan());
+
+        internal static bool IsDisallowedFileName(ReadOnlySpan<char> fileName)
+        {
+            ReadOnlySpan<char> trimmed = fileName.Trim();
+            return trimmed.Length > 0
+                && (trimmed.StartsWith("._", StringComparison.Ordinal) || IsWindowsReservedDeviceName(trimmed));
+        }
+
         // 상대 경로(info.txt의 bga= 등)의 각 세그먼트에 macOS AppleDouble("._*") 또는 Windows 예약 장치 이름이 포함됐는지 검사한다.
         internal static bool HasDisallowedRelativePathSegment(string? relativePath)
         {
@@ -140,9 +151,7 @@ namespace STARGAZER_custom_chart
             {
                 int sep = span.Slice(start).IndexOfAny('/', '\\');
                 ReadOnlySpan<char> segment = sep < 0 ? span.Slice(start) : span.Slice(start, sep);
-                ReadOnlySpan<char> trimmed = segment.Trim();
-                if (trimmed.Length > 0
-                    && (trimmed.StartsWith("._", StringComparison.Ordinal) || IsWindowsReservedDeviceName(trimmed)))
+                if (IsDisallowedFileName(segment))
                 {
                     return true;
                 }

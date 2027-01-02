@@ -87,5 +87,23 @@ namespace STARGAZER_custom_chart.Tests
             Assert.True(FileStampPathLogic.IsWindowsReservedDeviceName("LPT" + (char)0x00B2));
             Assert.True(FileStampPathLogic.IsWindowsReservedDeviceName("COM" + (char)0x00B3));
         }
+
+        [Theory]
+        [InlineData("._chart.bms", true)]
+        [InlineData(" ._music.ogg ", true)]
+        [InlineData("._", true)]
+        [InlineData("CON.bms", true)]
+        [InlineData("nul", true)]
+        [InlineData("lpt1 .ogg", true)]
+        [InlineData("chart.bms", false)]
+        [InlineData(".hidden.txt", false)]
+        [InlineData("song..ogg", false)]
+        [InlineData("", false)]
+        [InlineData("   ", false)]
+        [InlineData(null, false)]
+        public void IsDisallowedFileName_RejectsAppleDoubleAndReservedNames(string? fileName, bool expected)
+        {
+            Assert.Equal(expected, FileStampPathLogic.IsDisallowedFileName(fileName));
+        }
     }
 }

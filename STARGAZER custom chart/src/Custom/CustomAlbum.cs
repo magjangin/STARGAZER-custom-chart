@@ -117,12 +117,9 @@ namespace STARGAZER_custom_chart
         {
             try
             {
-                string[] files = Array.FindAll(Directory.GetFiles(directoryPath), static f =>
-                {
-                    string name = Path.GetFileName(f);
-                    return !name.StartsWith("._", StringComparison.Ordinal)
-                        && !FileStampPathLogic.IsWindowsReservedDeviceName(name);
-                });
+                string[] files = Array.FindAll(
+                    Directory.GetFiles(directoryPath),
+                    static f => !FileStampPathLogic.IsDisallowedFileName(Path.GetFileName(f)));
                 Array.Sort(files, StringComparer.OrdinalIgnoreCase);
                 return files;
             }
