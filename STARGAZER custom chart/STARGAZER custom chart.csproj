@@ -11,6 +11,8 @@
     <LangVersion>latest</LangVersion>
     <ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>None</ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>
     <GamePath Condition="'$(GamePath)' == ''">H:\steam\steamapps\common\Sixtar Gate STARGAZER</GamePath>
+    <!-- 빌드한 폴더의 경로(Windows 계정 이름이 들어갈 수 있다)를 DLL에 남기지 않는다 -->
+    <PathMap>$(MSBuildProjectDirectory)\=mod\</PathMap>
   </PropertyGroup>
 
   <ItemGroup>
