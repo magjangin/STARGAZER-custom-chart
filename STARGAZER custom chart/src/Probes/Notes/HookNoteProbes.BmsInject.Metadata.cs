@@ -226,17 +226,8 @@ namespace STARGAZER_custom_chart
             return NotePropertyMetaCache.GetOrAdd(propType, type =>
             {
                 ConstructorInfo? defaultCtor = SafeGetDefaultConstructor(type);
-                PropertyInfo? exprProp = ResolveWritableProperty(type, "expressionHolder")
-                    ?? ResolveWritableProperty(type, "ExpressionHolder");
-                FieldInfo? exprField = exprProp is null
-                    ? (ResolveFieldWithHierarchy(type, "expressionHolder") ?? ResolveFieldWithHierarchy(type, "ExpressionHolder"))
-                    : null;
-
-                PropertyInfo? linkedProp = ResolveWritableProperty(type, "linked")
-                    ?? ResolveWritableProperty(type, "Linked");
-                FieldInfo? linkedField = linkedProp is null
-                    ? (ResolveFieldWithHierarchy(type, "linked") ?? ResolveFieldWithHierarchy(type, "Linked"))
-                    : null;
+                (PropertyInfo? exprProp, FieldInfo? exprField) = ResolveWritableMember(type, "expressionHolder", "ExpressionHolder");
+                (PropertyInfo? linkedProp, FieldInfo? linkedField) = ResolveWritableMember(type, "linked", "Linked");
 
                 // 업데이트로 linked 이름이 바뀐 경우 None/StartPoint/EndPoint를 가진 유일 enum 멤버로 폴백한다.
                 if (linkedProp is null && linkedField is null)
@@ -250,26 +241,8 @@ namespace STARGAZER_custom_chart
                         out linkedField);
                 }
 
-                Type? linkedEnumType = linkedProp?.PropertyType ?? linkedField?.FieldType;
-                object? linkedNone = null;
-                object? linkedStart = null;
-                object? linkedEnd = null;
-                if (linkedEnumType is not null && linkedEnumType.IsEnum)
-                {
-                    try
-                    {
-                        linkedNone = Enum.Parse(linkedEnumType, "None");
-                        linkedStart = Enum.Parse(linkedEnumType, "StartPoint");
-                        linkedEnd = Enum.Parse(linkedEnumType, "EndPoint");
-                    }
-                    catch (Exception ex)
-                    {
-                        if (LogOnce($"BmsInject.LinkedEnum.{linkedEnumType.FullName}"))
-                        {
-                            MelonLogger.Warning($"[BmsInject] Linked enum 파싱 실패({linkedEnumType.FullName}): {ex.Message}");
-                        }
-                    }
-                }
+                (object? linkedNone, object? linkedStart, object? linkedEnd) =
+                    ReadLinkedStates(linkedProp?.PropertyType ?? linkedField?.FieldType);
 
                 return new NotePropertyInjectorMetadata
                 {
@@ -286,6 +259,41 @@ namespace STARGAZER_custom_chart
                     LinkedEnd = linkedEnd,
                 };
             });
+        }
+
+        /// <summary>쓸 수 있는 속성을 먼저 찾고, 어느 이름으로도 없을 때만 필드를 찾는다.</summary>
+        private static (PropertyInfo? Property, FieldInfo? Field) ResolveWritableMember(Type type, string name, string alternateName)
+        {
+            PropertyInfo? property = ResolveWritableProperty(type, name) ?? ResolveWritableProperty(type, alternateName);
+            return property is not null
+                ? (property, null)
+                : (null, ResolveFieldWithHierarchy(type, name) ?? ResolveFieldWithHierarchy(type, alternateName));
+        }
+
+        private static (object? None, object? Start, object? End) ReadLinkedStates(Type? enumType)
+        {
+            object? none = null;
+            object? start = null;
+            if (enumType is null || !enumType.IsEnum)
+            {
+                return (null, null, null);
+            }
+
+            try
+            {
+                none = Enum.Parse(enumType, "None");
+                start = Enum.Parse(enumType, "StartPoint");
+                return (none, start, Enum.Parse(enumType, "EndPoint"));
+            }
+            catch (Exception ex)
+            {
+                if (LogOnce($"BmsInject.LinkedEnum.{enumType.FullName}"))
+                {
+                    MelonLogger.Warning($"[BmsInject] Linked enum 파싱 실패({enumType.FullName}): {ex.Message}");
+                }
+
+                return (none, start, null);
+            }
         }
     }
 }

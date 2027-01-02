@@ -7,6 +7,9 @@ namespace STARGAZER_custom_chart
     internal sealed partial class BmsChart
     {
         // 채널 02의 MaxMeasureLengthRatio(1000)와 동일하게 상한을 두어 극대 값(#STOP01 1e308 등)으로 인한 비정상 정지 구간을 막는다.
+        /// <summary>이름과 값 사이의 빈칸. 전각 공백(일본어·한국어 입력)과 줄바꿈 없는 공백(웹에서 복사)도 빈칸이다.</summary>
+        private static readonly char[] Blanks = { ' ', '\t', '\u3000', '\u00A0' };
+
         private const double MaxStopUnits = 192.0 * MaxMeasureLengthRatio;
 
         /// <summary>마디 데이터보다 먼저 모두 읽어야 하는 헤더 정의(#WAV·#BPM·#STOP·#LNOBJ)와 마디 데이터 줄 위치.</summary>
@@ -71,7 +74,7 @@ namespace STARGAZER_custom_chart
 
         private static void ReadWavDefinition(ReadOnlySpan<char> rest, ChartDefinitions definitions)
         {
-            int spaceIndex = rest.IndexOfAny(' ', '\t');
+            int spaceIndex = rest.IndexOfAny(Blanks);
             if (spaceIndex <= 0 || char.IsWhiteSpace(rest[0]))
             {
                 return;
@@ -97,7 +100,7 @@ namespace STARGAZER_custom_chart
                 return;
             }
 
-            int spaceIndex = rest.IndexOfAny(' ', '\t');
+            int spaceIndex = rest.IndexOfAny(Blanks);
             if (spaceIndex > 0)
             {
                 ReadOnlySpan<char> id = rest.Slice(0, spaceIndex).Trim();
@@ -121,7 +124,7 @@ namespace STARGAZER_custom_chart
         // 정지 정의(#STOP01 48 / #STOP001 48). 채널 09가 참조하며 1 = 4/4 마디의 1/192이다.
         private static void ReadStopDefinition(ReadOnlySpan<char> rest, ChartDefinitions definitions)
         {
-            int spaceIndex = rest.IndexOfAny(' ', '\t');
+            int spaceIndex = rest.IndexOfAny(Blanks);
             if (spaceIndex is not (2 or 3)
                 || !IsAsciiAlphaNumeric(rest.Slice(0, spaceIndex))
                 || !TryParseNumber(rest.Slice(spaceIndex + 1).Trim(), out double units)

@@ -383,24 +383,7 @@ namespace STARGAZER_custom_chart
                 instance = aliveInstance;
 
                 object? playData = UnwrapAliveIl2Cpp(TryGetMemberByType(resultData, "TravelArgs", ResultPlayDataNames));
-                object? playTrack = UnwrapAliveIl2Cpp(playData is null ? null : TryGetMemberByType(playData, "ITrackData", ResultPlayTrackNames));
-                CustomAlbum? album = playTrack is not null
-                    ? TryGetAlbumForTrack(playTrack)
-                    : (IsCustomChartPlayActive ? CurrentPlayAlbum : null);
-                CustomTrackInfo? info = album?.Info;
-                if (info is null || info.Levels.Count == 0)
-                {
-                    return;
-                }
-
-                string? enumText = playData is not null ? TryGetMemberByType(playData, "ELevels", ResultPlayLevelNames)?.ToString() : null;
-                string? levelKey = LevelKeyResolutionLogic.ResolveLevelKey(
-                    enumText,
-                    objectName: null,
-                    orderIndex: -1,
-                    fallbackKey: CustomChartPlayLevelKey,
-                    knownLevels: info.Levels);
-                if (levelKey is null || !info.Levels.TryGetValue(levelKey, out string? levelValue))
+                if (!TryGetPlayedLevel(playData, out string levelKey, out string levelValue))
                 {
                     return;
                 }
@@ -421,6 +404,37 @@ namespace STARGAZER_custom_chart
             {
                 MelonLogger.Warning($"[CustomLevel][Result] 난이도 표시 덮어쓰기 실패: {ex.GetType().Name}: {ex.Message}");
             }
+        }
+
+        /// <summary>방금 끝난 플레이의 난이도 이름과, info.txt가 그 난이도에 정한 표시 글자. 커스텀 곡이 아니면 false.</summary>
+        private static bool TryGetPlayedLevel(object? playData, out string levelKey, out string levelValue)
+        {
+            levelKey = string.Empty;
+            levelValue = string.Empty;
+            object? playTrack = UnwrapAliveIl2Cpp(playData is null ? null : TryGetMemberByType(playData, "ITrackData", ResultPlayTrackNames));
+            CustomAlbum? album = playTrack is not null
+                ? TryGetAlbumForTrack(playTrack)
+                : (IsCustomChartPlayActive ? CurrentPlayAlbum : null);
+            CustomTrackInfo? info = album?.Info;
+            if (info is null || info.Levels.Count == 0)
+            {
+                return false;
+            }
+
+            string? key = LevelKeyResolutionLogic.ResolveLevelKey(
+                playData is not null ? TryGetMemberByType(playData, "ELevels", ResultPlayLevelNames)?.ToString() : null,
+                objectName: null,
+                orderIndex: -1,
+                fallbackKey: CustomChartPlayLevelKey,
+                knownLevels: info.Levels);
+            if (key is null || !info.Levels.TryGetValue(key, out string? value))
+            {
+                return false;
+            }
+
+            levelKey = key;
+            levelValue = value;
+            return true;
         }
     }
 }

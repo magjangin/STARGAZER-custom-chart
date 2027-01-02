@@ -38,6 +38,18 @@ namespace STARGAZER_custom_chart.Tests
             Assert.Equal(0.5, chart.Measures[2].LengthRatio, 6);
         }
 
+        [Theory]
+        [InlineData('\u3000')]
+        [InlineData('\u00A0')]
+        public void TryParse_ReadsHeadersSeparatedByFullWidthBlanks(char blank)
+        {
+            BmsChart? chart = BmsChart.TryParse(WriteBms($"blank_{(int)blank:X4}.bms",
+                $"#BPM{blank}160\n#BPM01{blank}240\n#STOP01{blank}96\n#WAV01{blank}tap.wav\n#00016:01\n#00108:01\n#00116:01"));
+
+            Assert.Equal(new[] { 160.0, 240.0 }, chart!.Measures.Select(m => m.Bpm));
+            Assert.Empty(chart.Warnings);
+        }
+
         [Fact]
         public void TryParse_RejectsNonFiniteBpmAndRatio_AndClampsTinyFraction()
         {
