@@ -39,6 +39,7 @@
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\FileStampPathLogic.cs" Link="Source\FileStampPathLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\RepeatedLogLogic.cs" Link="Source\RepeatedLogLogic.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.cs" Link="Source\SafeTextReader.cs" />
+    <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.FileIo.cs" Link="Source\SafeTextReader.FileIo.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\SafeTextReader.EncodingDetection.cs" Link="Source\SafeTextReader.EncodingDetection.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\Common\TextNormalizer.cs" Link="Source\TextNormalizer.cs" />
     <Compile Include="..\STARGAZER custom chart\src\Hooks\Support\LevelSelector\LevelKeyResolutionLogic.cs" Link="Source\LevelKeyResolutionLogic.cs" />
