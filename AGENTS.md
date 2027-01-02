@@ -4,6 +4,8 @@
 - **Steam App ID**: `3446490` / **Steam Build ID**: `21205351` (Depot `3446491`, Manifest `9032179953170623906`, 게임 `1.0.7.001`)
 - **검증 상태**: xUnit(`net8.0`) + `bodycheck`(`net8.0` 도구가 모드 본체를 `net6.0` 참조로 컴파일 검사) + 실기 스모크/플레이 검증 완료 (상세: [CHANGELOG.md](CHANGELOG.md))
 
+> **게시 대기 (2027-01-02):** `v1.9.1`은 코드만 `main`에 있다. 빌드와 오프라인 시험은 통과했지만 게임 점검을 못 해서 태그·릴리스·설치본 교체를 하지 않았다. 지금 게시본은 `v1.9.0`이다. 게임 점검을 통과한 DLL을 다시 빌드하지 말고 그대로 게시한 뒤 이 줄을 지울 것.
+
 ## 핵심 불변 규칙 (Always-On Invariants · Do-Not-Touch 보호 구역)
 
 1. **고정 빌드 & 일관성 유지**: `GameVersionLogic.PinnedSteamBuildId`(`21205351`)와 본 문서의 Steam App/Build ID는 항상 일치시켜야 하며(`RepositoryConsistencyTests` 강제), Steam `.acf` 파일은 에이전트가 임의로 수정하지 않는다.
