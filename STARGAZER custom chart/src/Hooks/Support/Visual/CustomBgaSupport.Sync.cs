@@ -102,7 +102,7 @@ namespace STARGAZER_custom_chart
 
             double startTime = ClampPlaybackTime(musicSource.time);
             double videoLength = videoPlayer.length;
-            if (BgaSyncLogic.IsPastVideoEnd(startTime, videoLength))
+            if (double.IsFinite(videoLength) && BgaSyncLogic.IsPastVideoEnd(startTime, videoLength))
             {
                 // 준비 지연 또는 짧은 BGA로 음원이 이미 영상 끝을 지난 경우 Play()가 0초부터 재생되지 않게 건너뛴다.
                 _customBgaMusicSource = musicSource;
@@ -238,12 +238,14 @@ namespace STARGAZER_custom_chart
 
             double musicTime = music.time;
             double videoTime = videoPlayer.time;
+            double videoLength = videoPlayer.length;
             double drift = videoTime - musicTime;
             if (double.IsFinite(musicTime)
                 && double.IsFinite(videoTime)
+                && double.IsFinite(videoLength)
                 && Math.Abs(drift) > 0.25
                 && Time.unscaledTime >= _customBgaNextResyncTime
-                && !BgaSyncLogic.IsPastVideoEnd(musicTime, videoPlayer.length))
+                && !BgaSyncLogic.IsPastVideoEnd(musicTime, videoLength))
             {
                 videoPlayer.time = Math.Max(0.0, musicTime);
                 _customBgaNextResyncTime = Time.unscaledTime + 1.5f;

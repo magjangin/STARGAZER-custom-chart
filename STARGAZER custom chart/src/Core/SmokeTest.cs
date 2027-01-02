@@ -93,13 +93,19 @@ namespace STARGAZER_custom_chart
                 int chosen = -1;
                 for (int i = 0; i < tracks.Count; i++)
                 {
-                    if (tracks[i].TrackDisplayName == TestSongTitle)
+                    var track = tracks[i];
+                    if (track == null || track.Pointer == IntPtr.Zero)
+                    {
+                        continue;
+                    }
+
+                    if (track.TrackDisplayName == TestSongTitle)
                     {
                         chosen = i;
                         break;
                     }
 
-                    if (chosen < 0 && TryGetAlbumForTrack(tracks[i]) is not null)
+                    if (chosen < 0 && TryGetAlbumForTrack(track) is not null)
                     {
                         chosen = i;
                     }
@@ -138,7 +144,9 @@ namespace STARGAZER_custom_chart
                     return;
                 }
 
-                File.WriteAllLines(Path.Combine(MelonEnvironment.UserDataDirectory, "playtest-notes.txt"), Notes);
+                string notesPath = Path.Combine(MelonEnvironment.UserDataDirectory, "playtest-notes.txt");
+                string payload = Notes.Count > 0 ? string.Join(Environment.NewLine, Notes) + Environment.NewLine : string.Empty;
+                SafeTextReader.WriteAllTextAtomic(notesPath, payload);
                 Finish(Notes.Count > 0 && _notBest == 0, $"'{_song}' 연주를 마침, 판정된 노트 {Notes.Count}개, 최고 판정이 아닌 노트 {_notBest}개");
             }
 
@@ -162,7 +170,7 @@ namespace STARGAZER_custom_chart
                 {
                     // EJudgements의 최고 판정 값은 0이다.
                     var note = data?.noteObject?.Reference;
-                    if (note == null)
+                    if (note == null || note.Pointer == IntPtr.Zero)
                     {
                         return;
                     }
